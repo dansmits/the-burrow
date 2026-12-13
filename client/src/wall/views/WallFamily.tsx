@@ -49,7 +49,7 @@ function due(p: PanelProgress) {
 
 /** The Remembrall counts the old wall carried: due now, studied today, known by heart, one row per person. */
 export function WallRemembrall({ people }: { people: readonly PanelProgress[] }) {
-  if (people.length === 0) return <p className="wall-pane-empty">Nobody has verses on the wall yet.</p>;
+  if (people.length === 0) return <p className="wall-pane-empty">Nobody is learning anything on the wall yet.</p>;
   return (
     <section className="wall-remembrall" aria-label="The Remembrall">
       <p className="label">The Remembrall</p>
