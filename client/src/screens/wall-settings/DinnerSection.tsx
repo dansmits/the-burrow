@@ -18,6 +18,7 @@ import {
   DINNER_HUB, DINNER_PATH, DISH_LETTERS, dayName, dayTile, dinnerProblem, typedDish, type DinnerPage,
 } from './dinner-days.ts';
 import './dinner-section.css';
+import { assistantName } from '../../assistant.ts';
 
 export const READY: boolean = true;
 
@@ -143,7 +144,7 @@ export function DinnerSectionView(props: DinnerSectionViewProps) {
                   <span className="dinner-text">
                     {tonight ? <span className="dinner-tonight">Tonight</span> : null}
                     {row.dish ? <b>{row.dish}</b> : <span className="dinner-none">Nothing yet</span>}
-                    {row.dish && row.via === 'voice' ? <span className="dinner-pat"><i aria-hidden="true" />said to Pat</span> : null}
+                    {row.dish && row.via === 'voice' ? <span className="dinner-pat"><i aria-hidden="true" />said to {assistantName()}</span> : null}
                   </span>
                   <span className="dinner-change" aria-hidden="true">Change</span>
                 </button>

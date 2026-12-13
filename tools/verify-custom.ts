@@ -90,6 +90,13 @@ function validateSingleFamilyFile(familyPath: string, labelName: string): Verify
     }
   }
 
+  if (data?.assistantName !== undefined) {
+    const name = typeof data.assistantName === 'string' ? data.assistantName.replace(/\s+/g, ' ').trim() : '';
+    if (!name || Array.from(name).length > 8 || !/^\p{L}[\p{L}\p{M} '’-]*$/u.test(name)) {
+      issues.push({ check: 'family', message: `${labelName}: "assistantName" must be 1 to 8 letters (spaces, apostrophes and hyphens allowed), starting with a letter` });
+    }
+  }
+
   if (!Array.isArray(data?.members) || data.members.length === 0) {
     issues.push({ check: 'family', message: `${labelName}: "members" must be a non-empty array` });
     return issues;

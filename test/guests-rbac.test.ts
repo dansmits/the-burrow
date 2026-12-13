@@ -38,6 +38,7 @@ const BRANDING = {
   dailyTitle: 'The Daily Burrow',
   coinName: 'Burrow Koin',
   wallTitle: 'The Burrow',
+  assistantName: 'Pat',
 };
 
 const MEMBER_WIDGETS = {

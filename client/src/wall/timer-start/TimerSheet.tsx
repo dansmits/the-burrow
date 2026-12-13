@@ -21,6 +21,7 @@ import { NumberPad } from '../kit/NumberPad.tsx';
 import { problemWords, typedMinutes, type TimerSheetState, type TimerTap } from './flow.ts';
 import { lengthParts, nameWord, TIMER_LENGTHS, TIMER_NAME_CHOICES, TYPED_DIGITS, TYPED_MAX_MINUTES } from './presets.ts';
 import './wall-timer-start.css';
+import { assistantName, heyAssistant } from '../../assistant.ts';
 
 /** The header's button: wide while the header has no timers, round beside them. */
 export function TimerButtonView({ beside, onOpen }: { beside: boolean; onOpen: (stage: HTMLElement | null) => void }) {
@@ -95,7 +96,7 @@ export function startWords(state: TimerSheetState): { go: boolean; line: string 
 /** The voice line under START: the timer by its name, as Pat knows it. */
 export function voiceLine(state: TimerSheetState): ReactNode {
   const name = nameWord(state.name);
-  return <>It rings out loud, and Pat knows it:<br />“Hey Pat, cancel the {name ? `${name.toLowerCase()} ` : ''}timer”</>;
+  return <>It rings out loud, and {assistantName()} knows it:<br />“{heyAssistant()}, cancel the {name ? `${name.toLowerCase()} ` : ''}timer”</>;
 }
 
 export function TimerSheetView({ state, onTap, onTouch }: TimerSheetViewProps) {

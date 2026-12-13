@@ -90,6 +90,8 @@ export type FamilyConfig = {
   coinName: string;
   /** The kitchen wall's header word ("The Smits"); absent, the wall says "The Burrow". */
   wallTitle?: string;
+  /** What the house calls its voice assistant ("Jarvis"); absent, she is Pat. */
+  assistantName?: string;
   members: SeedUser[];
   zones: [string, string[]][];
   habits: [string, number, number][];
@@ -101,7 +103,23 @@ export type HouseBranding = {
   dailyTitle: string;
   coinName: string;
   wallTitle: string;
+  assistantName: string;
 };
+
+/**
+ * A usable assistant name, or null: one to 8 characters of letters, spaces,
+ * apostrophes and hyphens, starting with a letter. It is the dock button's word
+ * and goes into lines like "Say “Hey Jarvis, set a timer”", so it is a name,
+ * never markup. Eight is what the dock button holds in its widest letters
+ * (8 W's at 1920×1080). The limit is inside the function for the same
+ * load-order reason as cleanWallTitle's.
+ */
+export function cleanAssistantName(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const name = raw.replace(/\s+/g, ' ').trim();
+  if (!name || Array.from(name).length > 8) return null;
+  return /^\p{L}[\p{L}\p{M} '’-]*$/u.test(name) ? name : null;
+}
 
 /**
  * A usable wall title, or null: a non-empty line of at most 12 characters, because the
@@ -130,6 +148,7 @@ export function readFamilyConfig(configPath = resolveFamilyConfigPath()): Family
     dailyTitle: typeof raw.dailyTitle === 'string' && raw.dailyTitle.trim() ? raw.dailyTitle.trim() : 'The Daily Burrow',
     coinName: typeof raw.coinName === 'string' && raw.coinName.trim() ? raw.coinName.trim() : 'Burrow Koin',
     ...(cleanWallTitle(raw.wallTitle) ? { wallTitle: cleanWallTitle(raw.wallTitle)! } : {}),
+    ...(cleanAssistantName(raw.assistantName) ? { assistantName: cleanAssistantName(raw.assistantName)! } : {}),
     members: (raw.members ?? []).map((m, idx) => {
       const pronoun = normalizePronoun(m.pronoun);
       return {
@@ -161,6 +180,7 @@ export function readBranding(configPath?: string): HouseBranding {
     dailyTitle: process.env.BURROW_DAILY_TITLE?.trim() || cfg.dailyTitle,
     coinName: process.env.BURROW_COIN_NAME?.trim() || cfg.coinName,
     wallTitle: cleanWallTitle(process.env.BURROW_WALL_TITLE) ?? cfg.wallTitle ?? 'The Burrow',
+    assistantName: cleanAssistantName(process.env.BURROW_ASSISTANT_NAME) ?? cfg.assistantName ?? 'Pat',
   };
 }
 

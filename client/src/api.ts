@@ -108,6 +108,8 @@ export type HouseBranding = {
   coinName: string;
   /** The kitchen wall's header word; older servers send none, and the wall says "The Burrow". */
   wallTitle?: string;
+  /** What the house calls its voice assistant; older servers send none, and she is Pat. */
+  assistantName?: string;
 };
 
 export type SessionPayload = {
