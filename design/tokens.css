@@ -107,6 +107,16 @@
   --pat-orb-3:     #b8912a;
   --pat-orb-4:     #5a4310;
   --pat-orb-halo:  rgba(246,201,90,.8);
+  /* The assistant's HUD orb (assistantOrb: "hud"): cyan rings, amber accents, her name across. */
+  --pat-hud-core-1:    #dff8ff;
+  --pat-hud-core-2:    #39c6f0;
+  --pat-hud-core-3:    #0b4a66;
+  --pat-hud-deep:      #04121c;
+  --pat-hud-line:      #6fe0ff;
+  --pat-hud-line-2:    rgba(111,224,255,.45);
+  --pat-hud-line-3:    rgba(111,224,255,.18);
+  --pat-hud-amber:     #f5b83d;
+  --pat-hud-glow:      rgba(57,198,240,.55);
 
   /* The wall's kit (run ISA wall-kit, approved mockups beats-1 and beats-4).
      The same in every look: the note is written on cream paper and Burrow Koin is gold in

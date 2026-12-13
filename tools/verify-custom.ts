@@ -97,6 +97,10 @@ function validateSingleFamilyFile(familyPath: string, labelName: string): Verify
     }
   }
 
+  if (data?.assistantOrb !== undefined && data.assistantOrb !== 'classic' && data.assistantOrb !== 'hud') {
+    issues.push({ check: 'family', message: `${labelName}: "assistantOrb" must be "classic" or "hud"` });
+  }
+
   if (!Array.isArray(data?.members) || data.members.length === 0) {
     issues.push({ check: 'family', message: `${labelName}: "members" must be a non-empty array` });
     return issues;

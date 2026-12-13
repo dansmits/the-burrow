@@ -39,6 +39,7 @@ const BRANDING = {
   coinName: 'Burrow Koin',
   wallTitle: 'The Burrow',
   assistantName: 'Pat',
+  assistantOrb: 'classic',
 };
 
 const MEMBER_WIDGETS = {

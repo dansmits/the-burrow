@@ -23,6 +23,33 @@ export function rememberedAssistantName(): string {
 
 let current = rememberedAssistantName();
 
+/** How the wall draws her orb: the gold orb, or the ringed HUD with her name across it. */
+export type AssistantOrb = 'classic' | 'hud';
+
+/** The orb this browser last heard the house ask for, or the gold one. */
+export function rememberedAssistantOrb(): AssistantOrb {
+  return rememberedHouseWord('assistantOrb') === 'hud' ? 'hud' : 'classic';
+}
+
+let orb: AssistantOrb = rememberedAssistantOrb();
+
+/** The orb the dock draws. */
+export function assistantOrb(): AssistantOrb {
+  return orb;
+}
+
+/** Take the orb from a branding payload, and remember it; anything but "hud" is the gold orb. */
+export function setAssistantOrb(value: string | undefined | null): void {
+  orb = value === 'hud' ? 'hud' : 'classic';
+  rememberHouseWord('assistantOrb', orb === 'hud' ? 'hud' : undefined);
+}
+
+/** Her name as the HUD orb spells it across its face: "Jarvis" is "J.A.R.V.I.S.". */
+export function assistantInitials(): string {
+  const letters = Array.from(current.normalize('NFC').replace(/[^\p{L}]/gu, '').toUpperCase());
+  return letters.length ? `${letters.join('.')}.` : '';
+}
+
 /** The assistant's name as written in a sentence: "Jarvis". */
 export function assistantName(): string {
   return current;
@@ -45,10 +72,12 @@ export function setAssistantName(name: string | undefined | null): void {
 }
 
 /**
- * Take the name from a read that may carry no branding at all. A signed-out
- * session ({user: null}, which is what the wall's own session read gets) says
- * nothing about the name, so it leaves the name the panel gave alone.
+ * Take her name and orb from a read that may carry no branding at all. A
+ * signed-out session ({user: null}, which is what the wall's own session read
+ * gets) says nothing about her, so it leaves what the panel gave alone.
  */
-export function setAssistantNameFrom(branding: { assistantName?: string } | undefined | null): void {
-  if (branding) setAssistantName(branding.assistantName);
+export function setAssistantFrom(branding: { assistantName?: string; assistantOrb?: string } | undefined | null): void {
+  if (!branding) return;
+  setAssistantName(branding.assistantName);
+  setAssistantOrb(branding.assistantOrb);
 }
