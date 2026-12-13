@@ -15,6 +15,7 @@
 const KEYS = {
   assistantName: 'burrow.house.assistantName',
   wallTitle: 'burrow.house.wallTitle',
+  assistantOrb: 'burrow.house.assistantOrb',
 } as const;
 
 export type HouseWord = keyof typeof KEYS;

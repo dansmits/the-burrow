@@ -92,6 +92,8 @@ export type FamilyConfig = {
   wallTitle?: string;
   /** What the house calls its voice assistant ("Jarvis"); absent, she is Pat. */
   assistantName?: string;
+  /** How the wall draws the assistant's orb: 'classic' (the gold orb) or 'hud' (rings with her name across). */
+  assistantOrb?: AssistantOrb;
   members: SeedUser[];
   zones: [string, string[]][];
   habits: [string, number, number][];
@@ -104,7 +106,16 @@ export type HouseBranding = {
   coinName: string;
   wallTitle: string;
   assistantName: string;
+  assistantOrb: AssistantOrb;
 };
+
+/** The assistant's orb styles: the gold orb every house starts with, or a ringed HUD with her name across it. */
+export type AssistantOrb = 'classic' | 'hud';
+
+/** A known orb style, or null. */
+export function cleanAssistantOrb(raw: unknown): AssistantOrb | null {
+  return raw === 'classic' || raw === 'hud' ? raw : null;
+}
 
 /**
  * A usable assistant name, or null: one to 8 characters of letters, spaces,
@@ -149,6 +160,7 @@ export function readFamilyConfig(configPath = resolveFamilyConfigPath()): Family
     coinName: typeof raw.coinName === 'string' && raw.coinName.trim() ? raw.coinName.trim() : 'Burrow Koin',
     ...(cleanWallTitle(raw.wallTitle) ? { wallTitle: cleanWallTitle(raw.wallTitle)! } : {}),
     ...(cleanAssistantName(raw.assistantName) ? { assistantName: cleanAssistantName(raw.assistantName)! } : {}),
+    ...(cleanAssistantOrb(raw.assistantOrb) ? { assistantOrb: cleanAssistantOrb(raw.assistantOrb)! } : {}),
     members: (raw.members ?? []).map((m, idx) => {
       const pronoun = normalizePronoun(m.pronoun);
       return {
@@ -181,6 +193,7 @@ export function readBranding(configPath?: string): HouseBranding {
     coinName: process.env.BURROW_COIN_NAME?.trim() || cfg.coinName,
     wallTitle: cleanWallTitle(process.env.BURROW_WALL_TITLE) ?? cfg.wallTitle ?? 'The Burrow',
     assistantName: cleanAssistantName(process.env.BURROW_ASSISTANT_NAME) ?? cfg.assistantName ?? 'Pat',
+    assistantOrb: cleanAssistantOrb(process.env.BURROW_ASSISTANT_ORB) ?? cfg.assistantOrb ?? 'classic',
   };
 }
 

@@ -323,13 +323,120 @@
 @keyframes wall-pat-breathe { 50% { transform: scale(1.07); } }
 @keyframes wall-pat-halo { 50% { opacity: 1; } }
 
+/* ---------- the HUD orb (assistantOrb "hud"), approved mockup var/mockup-jarvis-orb.html ----------
+   Rings of ticks and segments turn round a dark centre with her name across it.
+   Original artwork in CSS and SVG; every colour is a --pat-hud-* token. */
+.wall-pat-button[data-pat-orb="hud"] {
+  border-color: var(--pat-hud-line-2);
+  background:
+    radial-gradient(ellipse at 22% 50%, var(--pat-hud-line-3), transparent 60%),
+    linear-gradient(180deg, var(--pat-door-1), var(--pat-door-2));
+}
+.wall-pat-hud {
+  position: relative;
+  flex: none;
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--pat-hud-core-3) 0 34%, var(--pat-hud-deep) 62%);
+  box-shadow: 0 0 30px var(--pat-hud-glow), inset 0 0 18px var(--pat-hud-line-3);
+}
+.wall-pat-hud svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.wall-pat-hud svg * { fill: none; }
+.wall-pat-hud-fine { stroke: var(--pat-hud-line-2); stroke-width: 5; stroke-dasharray: .9 4.16; }
+.wall-pat-hud-long { stroke: var(--pat-hud-line); stroke-width: 8; stroke-dasharray: 1.4 29; }
+.wall-pat-hud-edge { stroke: var(--pat-hud-line-3); stroke-width: 1; }
+.wall-pat-hud-segments { stroke: var(--pat-hud-line-2); stroke-width: 9; stroke-dasharray: 22 4 9 4 30 6 14 4; }
+.wall-pat-hud-lit { stroke: var(--pat-hud-line); stroke-width: 9; }
+.wall-pat-hud-ring { stroke: var(--pat-hud-line-3); stroke-width: 2; }
+.wall-pat-hud-arc { stroke: var(--pat-hud-amber); stroke-width: 3; stroke-linecap: round; }
+.wall-pat-hud svg .wall-pat-hud-dot { fill: var(--pat-hud-amber); }
+.wall-pat-hud-ticks,
+.wall-pat-hud-band,
+.wall-pat-hud-inner {
+  transform-origin: 50% 50%;
+  transform-box: view-box;
+  will-change: transform;
+}
+.wall-pat-hud-ticks { animation: wall-pat-run 40s linear infinite; }
+.wall-pat-hud-band  { animation: wall-pat-run 14s linear infinite reverse; }
+.wall-pat-hud-inner { animation: wall-pat-run 9s linear infinite; }
+/* A dark centre with a breathing cyan rim, so her name reads across it. */
+.wall-pat-hud-core {
+  position: absolute;
+  inset: 30%;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--pat-hud-deep) 0 55%, var(--pat-hud-core-3) 100%);
+  box-shadow: 0 0 16px var(--pat-hud-core-2), 0 0 0 2px var(--pat-hud-line-2), inset 0 0 12px var(--pat-hud-core-2);
+}
+/* The rim breathes as a glow painted once that fades in and out (opacity only, like the gold orb's halo). */
+.wall-pat-hud-core::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  box-shadow: 0 0 26px var(--pat-hud-core-2), 0 0 0 2px var(--pat-hud-line), inset 0 0 20px var(--pat-hud-core-2);
+  opacity: 0;
+  animation: wall-pat-halo 3.2s ease-in-out infinite;
+}
+.wall-pat-hud-name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  text-align: center;
+  font: 700 16px/1 'Helvetica Neue', Arial, sans-serif;
+  letter-spacing: .06em;
+  white-space: nowrap;
+  color: var(--pat-hud-core-1);
+  text-shadow: 0 0 6px var(--pat-hud-core-2), 0 0 2px var(--pat-hud-deep);
+}
+/* Seven and eight letters ("A.B.C.D.E.F.G.H.") still fit across the orb. */
+.wall-pat-hud-name[data-letters="7"] { font-size: 14px; letter-spacing: .04em; }
+.wall-pat-hud-name[data-letters="8"] { font-size: 12px; letter-spacing: .02em; }
+.wall-pat-hud .wall-pat-orb-mark { left: 16px; right: 16px; top: 65px; box-shadow: 0 0 0 3px var(--pat-hud-line); }
+
+.wall-pat-button[data-pat-orb="hud"][data-pat-status="active"] .wall-pat-hud {
+  box-shadow: 0 0 44px var(--pat-hud-glow), 0 0 0 2px var(--pat-hud-line), inset 0 0 18px var(--pat-hud-line-3);
+}
+.wall-pat-button[data-pat-status="active"] .wall-pat-hud-ticks { animation-duration: 8s; }
+.wall-pat-button[data-pat-status="active"] .wall-pat-hud-band  { animation-duration: 3s; }
+.wall-pat-button[data-pat-status="active"] .wall-pat-hud-inner { animation-duration: 1.6s; }
+.wall-pat-button[data-pat-status="active"] .wall-pat-hud-core::after { animation-duration: .9s; }
+.wall-pat-button[data-pat-status="active"] .wall-pat-hud-name {
+  text-shadow: 0 0 10px var(--pat-hud-core-2), 0 0 4px var(--pat-hud-core-2);
+}
+/* Not able to answer here: the HUD holds still and dims, like the gold orb. */
+.wall-pat-button[data-pat-status="away"] .wall-pat-hud,
+.wall-pat-button[data-pat-status="waiting"] .wall-pat-hud,
+.wall-pat-button[data-pat-status="muted"] .wall-pat-hud,
+.wall-pat-button[data-pat-status="nohouse"] .wall-pat-hud { opacity: .6; }
+.wall-pat-button[data-pat-status="away"] .wall-pat-hud *,
+.wall-pat-button[data-pat-status="waiting"] .wall-pat-hud *,
+.wall-pat-button[data-pat-status="muted"] .wall-pat-hud *,
+.wall-pat-button[data-pat-status="nohouse"] .wall-pat-hud *,
+.wall-pat-button[data-pat-status="away"] .wall-pat-hud-core::after,
+.wall-pat-button[data-pat-status="waiting"] .wall-pat-hud-core::after,
+.wall-pat-button[data-pat-status="muted"] .wall-pat-hud-core::after,
+.wall-pat-button[data-pat-status="nohouse"] .wall-pat-hud-core::after { animation: none; }
+
 @media (prefers-reduced-motion: reduce) {
   .wall-pat-pulse,
   .wall-pat-spin,
   .wall-pat-bars i,
   .wall-pat-dots i,
   .wall-pat-orb,
-  .wall-pat-orb-halo {
+  .wall-pat-orb-halo,
+  .wall-pat-hud *,
+  .wall-pat-hud-core::after {
     animation: none !important;
   }
 }

@@ -110,6 +110,8 @@ export type HouseBranding = {
   wallTitle?: string;
   /** What the house calls its voice assistant; older servers send none, and she is Pat. */
   assistantName?: string;
+  /** How the wall draws her orb; older servers send none, and it is the gold orb. */
+  assistantOrb?: 'classic' | 'hud';
 };
 
 export type SessionPayload = {

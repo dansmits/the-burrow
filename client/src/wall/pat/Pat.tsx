@@ -31,7 +31,7 @@ import {
   type PatState,
 } from './machine.ts';
 import '../wall-pat.css';
-import { assistantName, assistantWord } from '../../assistant.ts';
+import { assistantInitials, assistantName, assistantOrb, assistantWord } from '../../assistant.ts';
 
 interface PatContextValue {
   state: PatState;
@@ -181,25 +181,65 @@ export function PatButton() {
 export function PatButtonView({ state, onTap }: { state: PatState; onTap: () => void }) {
   const status = patButtonStatus(state);
   const line = patButtonLine(state);
+  const orb = assistantOrb();
   return (
     <button
       type="button"
       className="wall-pat-button"
       data-pat="button"
       data-pat-status={status}
+      data-pat-orb={orb}
       aria-pressed={patActive(state)}
       aria-label={`${assistantName()}: ${line}`}
       onClick={onTap}
     >
-      <span className="wall-pat-orb" aria-hidden="true">
-        <i className="wall-pat-orb-halo" />
-        <i className="wall-pat-orb-mark" />
-      </span>
+      {orb === 'hud' ? <HudOrb /> : (
+        <span className="wall-pat-orb" aria-hidden="true">
+          <i className="wall-pat-orb-halo" />
+          <i className="wall-pat-orb-mark" />
+        </span>
+      )}
       <span className="wall-pat-door-words">
         <b>{assistantWord()}</b>
         <span>{line}</span>
       </span>
     </button>
+  );
+}
+
+/**
+ * The HUD orb (assistantOrb "hud"): three rings of ticks and segments that turn,
+ * faster while she is listening or speaking, round a dark centre with her name
+ * spelt across it. The SVG only draws; the button around it takes the tap.
+ * How it moves for each status lives in wall-pat.css, keyed on the button's
+ * data-pat-status like the gold orb.
+ */
+function HudOrb() {
+  const initials = assistantInitials();
+  return (
+    <span className="wall-pat-hud" aria-hidden="true">
+      <svg viewBox="0 0 124 124" focusable="false">
+        <g className="wall-pat-hud-ticks">
+          <circle cx="62" cy="62" r="58" className="wall-pat-hud-fine" />
+          <circle cx="62" cy="62" r="58" className="wall-pat-hud-long" />
+          <circle cx="62" cy="62" r="61.5" className="wall-pat-hud-edge" />
+        </g>
+        <g className="wall-pat-hud-band">
+          <circle cx="62" cy="62" r="48" className="wall-pat-hud-segments" />
+          <path d="M 62 14 A 48 48 0 0 1 96 28" className="wall-pat-hud-lit" />
+        </g>
+        <g className="wall-pat-hud-inner">
+          <circle cx="62" cy="62" r="37" className="wall-pat-hud-ring" />
+          <path d="M 30 44 A 37 37 0 0 0 30 80" className="wall-pat-hud-arc" />
+          <circle cx="62" cy="25" r="2.2" className="wall-pat-hud-dot" />
+          <circle cx="74" cy="27" r="2.2" className="wall-pat-hud-dot" />
+          <circle cx="85" cy="32" r="2.2" className="wall-pat-hud-dot" />
+        </g>
+      </svg>
+      <i className="wall-pat-hud-core" />
+      <b className="wall-pat-hud-name" data-letters={Math.min(8, Math.max(1, initials.length / 2))}>{initials}</b>
+      <i className="wall-pat-orb-mark" />
+    </span>
   );
 }
 
