@@ -83,6 +83,13 @@ function validateSingleFamilyFile(familyPath: string, labelName: string): Verify
     }
   }
 
+  if (data?.wallTitle !== undefined) {
+    const title = typeof data.wallTitle === 'string' ? data.wallTitle.replace(/\s+/g, ' ').trim() : '';
+    if (!title || Array.from(title).length > 12) {
+      issues.push({ check: 'family', message: `${labelName}: "wallTitle" must be a non-empty string of at most 12 characters (it shares the wall header row)` });
+    }
+  }
+
   if (!Array.isArray(data?.members) || data.members.length === 0) {
     issues.push({ check: 'family', message: `${labelName}: "members" must be a non-empty array` });
     return issues;

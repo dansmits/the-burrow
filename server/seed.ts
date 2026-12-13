@@ -83,10 +83,13 @@ export type SeedUser = {
   earnsKoin?: boolean;
 };
 
+
 export type FamilyConfig = {
   houseName: string;
   dailyTitle: string;
   coinName: string;
+  /** The kitchen wall's header word ("The Smits"); absent, the wall says "The Burrow". */
+  wallTitle?: string;
   members: SeedUser[];
   zones: [string, string[]][];
   habits: [string, number, number][];
@@ -97,7 +100,26 @@ export type HouseBranding = {
   houseName: string;
   dailyTitle: string;
   coinName: string;
+  wallTitle: string;
 };
+
+/**
+ * A usable wall title, or null: a non-empty line of at most 12 characters, because the
+ * wall header's big word shares one row with the pills, the date and the clock.
+ * The limit lives inside this function on purpose: readFamilyConfig runs while this
+ * module is still loading (modules/tasks/seed.ts imports it), before any module-level
+ * const below it exists.
+ */
+export function cleanWallTitle(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const title = raw.replace(/\s+/g, ' ').trim();
+  return title && Array.from(title).length <= wallTitleMax() ? title : null;
+}
+
+/** The wall title's limit in characters (a function, so it is ready before module consts are). */
+export function wallTitleMax(): number {
+  return 12;
+}
 
 export function readFamilyConfig(configPath = resolveFamilyConfigPath()): FamilyConfig {
   const raw = JSON.parse(readFileSync(configPath, 'utf8')) as Partial<FamilyConfig> & {
@@ -107,6 +129,7 @@ export function readFamilyConfig(configPath = resolveFamilyConfigPath()): Family
     houseName: typeof raw.houseName === 'string' && raw.houseName.trim() ? raw.houseName.trim() : 'The Burrow',
     dailyTitle: typeof raw.dailyTitle === 'string' && raw.dailyTitle.trim() ? raw.dailyTitle.trim() : 'The Daily Burrow',
     coinName: typeof raw.coinName === 'string' && raw.coinName.trim() ? raw.coinName.trim() : 'Burrow Koin',
+    ...(cleanWallTitle(raw.wallTitle) ? { wallTitle: cleanWallTitle(raw.wallTitle)! } : {}),
     members: (raw.members ?? []).map((m, idx) => {
       const pronoun = normalizePronoun(m.pronoun);
       return {
@@ -137,6 +160,7 @@ export function readBranding(configPath?: string): HouseBranding {
     houseName: process.env.BURROW_HOUSE_NAME?.trim() || cfg.houseName,
     dailyTitle: process.env.BURROW_DAILY_TITLE?.trim() || cfg.dailyTitle,
     coinName: process.env.BURROW_COIN_NAME?.trim() || cfg.coinName,
+    wallTitle: cleanWallTitle(process.env.BURROW_WALL_TITLE) ?? cfg.wallTitle ?? 'The Burrow',
   };
 }
 

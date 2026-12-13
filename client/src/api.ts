@@ -106,6 +106,8 @@ export type HouseBranding = {
   houseName: string;
   dailyTitle: string;
   coinName: string;
+  /** The kitchen wall's header word; older servers send none, and the wall says "The Burrow". */
+  wallTitle?: string;
 };
 
 export type SessionPayload = {
