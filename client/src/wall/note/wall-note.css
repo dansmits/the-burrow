@@ -108,19 +108,31 @@
 }
 
 /* ---------- the paper and the sheet ---------- */
+/* The note is cream paper in every look: on the paper and the slip, the card inks are the
+   paper's own (design/tokens.css --kit-paper-*), so a dark-card look (Workshop) keeps every
+   word and pen line on it readable. */
+.wall-note-paper,
+.wall-note-slip {
+  --surface: var(--kit-paper);
+  --ink: var(--kit-paper-ink);
+  --ink-2: var(--kit-paper-ink-2);
+  --line-soft: var(--kit-paper-line);
+  --gold-ink: var(--kit-paper-gold);
+  --accent-ink: var(--kit-paper-action);
+}
 .wall-note-paper {
   position: relative;
   overflow: clip;
   border-radius: 8px;
-  background: var(--surface);
-  color: var(--ink);
+  background: var(--kit-paper);
+  color: var(--kit-paper-ink);
   box-shadow: 0 0 0 2px var(--line), 0 0 0 8px var(--wall-shade-1), 0 18px 40px var(--wall-shade-2);
 }
 .wall-note-paper::before {
   content: '';
   position: absolute;
   inset: 12px;
-  border: 1.5px solid var(--line-soft);
+  border: 1.5px solid var(--kit-paper-line);
   border-radius: 4px;
   pointer-events: none;
 }
@@ -336,8 +348,8 @@
   overflow: clip;
   border: 0;
   border-radius: 6px;
-  background: var(--surface);
-  color: var(--ink);
+  background: var(--kit-paper);
+  color: var(--kit-paper-ink);
   box-shadow: 0 0 0 2px var(--line), 0 12px 26px var(--wall-shade-2);
   font: inherit;
   cursor: pointer;
@@ -355,7 +367,7 @@
   border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, var(--kit-koin-1), var(--gold) 58%, var(--gold-ink));
 }
-.wall-note-slip-label { color: var(--gold-ink); font: 600 20px/1.2 var(--wall-serif); letter-spacing: .24em; }
+.wall-note-slip-label { color: var(--kit-paper-gold); font: 600 20px/1.2 var(--wall-serif); letter-spacing: .24em; }
 /* The note small: the board's sheet in proportion, 200 by 122. */
 .wall-note-slip-sheet {
   position: relative;
@@ -363,8 +375,8 @@
   width: 200px;
   height: 122px;
   margin-top: 10px;
-  border-top: 1.5px solid var(--line-soft);
-  border-bottom: 1.5px solid var(--line-soft);
+  border-top: 1.5px solid var(--kit-paper-line);
+  border-bottom: 1.5px solid var(--kit-paper-line);
 }
 .wall-note-slip-ink { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .wall-note-slip-none {
@@ -377,7 +389,7 @@
   width: 200px;
   height: 122px;
   margin-top: 10px;
-  border: 1.5px dashed var(--line-soft);
+  border: 1.5px dashed var(--kit-paper-line);
   border-radius: 4px;
 }
 /* The kit's painted note for a card, in a box of its own size whether the kit holds it or not. */
@@ -389,8 +401,8 @@
   align-items: center;
   gap: 8px;
   margin-top: auto;
-  color: var(--accent-ink);
+  color: var(--kit-paper-action);
   font-size: 22px;
   font-weight: 600;
 }
-.wall-note-slip-foot .wall-note-mark { width: 26px; height: 26px; stroke: var(--accent-ink); stroke-width: 4; }
+.wall-note-slip-foot .wall-note-mark { width: 26px; height: 26px; stroke: var(--kit-paper-action); stroke-width: 4; }

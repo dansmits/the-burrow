@@ -1,0 +1,54 @@
+/* The house's own looks on the kitchen wall's ground (Wall settings → Theme).
+   Ornament only: each look repaints the ground behind the cards with its tokens
+   (design/tokens.css) and moves nothing. No colour literal; nothing animates. */
+
+:root[data-theme="workshop"] .app.panel.wall {
+  background-image:
+    radial-gradient(ellipse at 50% 0%, var(--lab-glow) 0%, transparent 55%),
+    repeating-linear-gradient(0deg, var(--lab-grid) 0 1px, transparent 1px 96px),
+    repeating-linear-gradient(90deg, var(--lab-grid) 0 1px, transparent 1px 96px),
+    repeating-linear-gradient(0deg, var(--lab-grid-fine) 0 1px, transparent 1px 24px),
+    repeating-linear-gradient(90deg, var(--lab-grid-fine) 0 1px, transparent 1px 24px),
+    radial-gradient(ellipse at 50% 40%, var(--bg) 0%, var(--bg-2) 100%);
+  background-size: auto;
+  background-position: 0 0;
+}
+:root[data-theme="backyard"] .app.panel.wall {
+  background-image:
+    radial-gradient(ellipse 260px 70px at 14% 9%, var(--yard-cloud) 0 60%, transparent 62%),
+    radial-gradient(ellipse 180px 54px at 20% 6%, var(--yard-cloud) 0 60%, transparent 62%),
+    radial-gradient(ellipse 300px 80px at 63% 11%, var(--yard-cloud) 0 60%, transparent 62%),
+    radial-gradient(ellipse 200px 60px at 70% 7%, var(--yard-cloud) 0 60%, transparent 62%),
+    radial-gradient(ellipse 1400px 260px at 30% 108%, var(--yard-grass) 0 70%, transparent 71%),
+    radial-gradient(ellipse 1300px 240px at 85% 112%, var(--yard-grass-2) 0 70%, transparent 71%),
+    linear-gradient(180deg, var(--yard-sky) 0%, var(--bg) 55%, var(--bg-2) 100%);
+  background-size: auto;
+  background-position: 0 0;
+}
+
+:root[data-theme="spring"] .app.panel.wall {
+  background-image:
+    radial-gradient(circle at 20% 30%, var(--season-a) 0 5px, transparent 6px),
+    radial-gradient(circle at 70% 70%, var(--season-a) 0 4px, transparent 5px),
+    radial-gradient(circle at 45% 50%, var(--season-b) 0 3px, transparent 4px),
+    radial-gradient(ellipse at 50% 0%, oklch(from var(--bg) calc(l + .06) c h) 0%, var(--bg) 50%, var(--bg-2) 100%);
+  background-size: 210px 180px, 260px 240px, 170px 150px, auto;
+  background-position: 0 0, 60px 40px, 120px 90px, 0 0;
+}
+:root[data-theme="summer"] .app.panel.wall {
+  background-image:
+    radial-gradient(circle 420px at 92% 0%, var(--season-a) 0%, transparent 70%),
+    repeating-radial-gradient(ellipse 120px 26px at 50% 100%, transparent 0 18px, var(--season-b) 18px 20px, transparent 20px 26px),
+    radial-gradient(ellipse at 50% 0%, oklch(from var(--bg) calc(l + .06) c h) 0%, var(--bg) 50%, var(--bg-2) 100%);
+  background-size: auto, 240px 52px, auto;
+  background-position: 0 0, 0 0, 0 0;
+}
+:root[data-theme="fall"] .app.panel.wall {
+  background-image:
+    radial-gradient(ellipse 7px 4px at 20% 30%, var(--season-a) 0 98%, transparent 100%),
+    radial-gradient(ellipse 6px 3px at 65% 72%, var(--season-b) 0 98%, transparent 100%),
+    radial-gradient(ellipse 5px 3px at 40% 55%, var(--season-a) 0 98%, transparent 100%),
+    radial-gradient(ellipse at 50% 0%, oklch(from var(--bg) calc(l + .05) c h) 0%, var(--bg) 50%, var(--bg-2) 100%);
+  background-size: 230px 200px, 190px 260px, 150px 170px, auto;
+  background-position: 0 0, 70px 30px, 110px 120px, 0 0;
+}

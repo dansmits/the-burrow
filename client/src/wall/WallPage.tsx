@@ -3,14 +3,11 @@ import { api, call, type MapCommandResult, type MapDevice, type PensievePanelBlo
 import { pensieveSrc } from '../pensieve.ts';
 import { wallSlides } from '../screens/PensieveWall.tsx';
 import { WallMemories } from './memories/Memories.tsx';
-import { BASE_SEASON, isSeasonTheme, type SeasonPayload } from '../../../shared/christmas.ts';
+import { BASE_SEASON, type SeasonPayload } from '../../../shared/christmas.ts';
+import { seasonFromDocument, usePaintedSeason } from '../season-paint.ts';
 import { createAnswerOrder } from '../answer-order.ts';
 
-function seasonFromDocument(): SeasonPayload {
-  if (typeof document === 'undefined') return BASE_SEASON;
-  const theme = document.documentElement.dataset.theme;
-  return isSeasonTheme(theme) ? { name: 'christmas', theme } : BASE_SEASON;
-}
+
 import { WALL_H, WALL_W, type WallDoor, type WallPanel, type WallView, type WallViewHostProps } from './contract.ts';
 import { HomeBoard } from './home/HomeBoard.tsx';
 import { CLOCK_TICK_MS, houseDay, houseLostLine } from './home/header.ts';
@@ -27,7 +24,8 @@ import { WallFacesProvider } from './people/faces.tsx';
 import { wallPlacesOn, wallPlacesToday } from './home/places.ts';
 import { VoiceUndoLayer } from './views/add-event/VoiceUndo.tsx';
 import './wall.css';
-import { setAssistantFrom } from '../assistant.ts';
+import './wall-themes.css';
+import { setAssistantFrom, setHouseTheme } from '../assistant.ts';
 import { rememberHouseWord } from '../house-memory.ts';
 
 /** A view the stage shows under everything: the home board or a door, never the memories viewer. */
@@ -161,6 +159,8 @@ function WallStage() {
   // document and is read again with every wall refresh, so an open wall
   // follows a parent's switch on its next read.
   const [season, setSeason] = useState<SeasonPayload>(() => seasonFromDocument());
+  // The wall wears the house's theme: a parent's switch repaints it on the next read.
+  usePaintedSeason(season);
   // The view under everything: the home board or a door. The memories viewer is
   // a layer over it, held apart, so closing the viewer shows this view as it was.
   const [view, setViewState] = useState<WallBaseView>('home');
@@ -195,6 +195,7 @@ function WallStage() {
     load: (signal) => call<WallPanel>('/api/panel', { signal }),
     apply: (next, asked) => {
       setAssistantFrom(next.branding);
+      setHouseTheme(next.season?.theme);
       rememberHouseWord('wallTitle', next.branding?.wallTitle);
       setBoard({ panel: next, asked });
       setSeason(next.season ?? BASE_SEASON);

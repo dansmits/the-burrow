@@ -5,13 +5,20 @@
  * works without the seasonal Christmas module.
  */
 
-export const SEASON_NAMES = ['base', 'halloween', 'christmas'] as const;
+export const SEASON_NAMES = ['base', 'halloween', 'christmas', 'spring', 'summer', 'fall', 'workshop', 'backyard'] as const;
 export type SeasonName = (typeof SEASON_NAMES)[number];
 export const SEASON_THEMES = SEASON_NAMES;
 export type SeasonTheme = SeasonName;
 
-export const THEME_NAMES = ['base', 'halloween', 'christmas', 'christmas-evergreen', 'christmas-gingerbread'] as const;
+export const THEME_NAMES = ['base', 'halloween', 'christmas', 'christmas-evergreen', 'christmas-gingerbread', 'spring', 'summer', 'fall', 'workshop', 'backyard'] as const;
 export type ThemeName = (typeof THEME_NAMES)[number];
+
+/** Every theme word design/tokens.css paints, and the season each belongs to (the Christmas looks are Christmas). */
+export function seasonOfTheme(theme: string | undefined): SeasonPayload | null {
+  if (!theme || !(THEME_NAMES as readonly string[]).includes(theme)) return null;
+  const name = theme.startsWith('christmas') ? 'christmas' : theme as SeasonName;
+  return { name, theme: theme as ThemeName };
+}
 
 export const SEASON_CHOICES = ['auto', 'off', 'christmas', 'halloween'] as const;
 export type SeasonChoice = (typeof SEASON_CHOICES)[number];
@@ -36,6 +43,11 @@ export function isChristmasSeason(season: Pick<SeasonPayload, 'name'>): boolean 
 
 export function isSeasonTheme(raw: string | undefined): raw is SeasonTheme {
   return raw !== undefined && (SEASON_THEMES as readonly string[]).includes(raw);
+}
+
+/** Any theme word the house can wear, a Christmas look included. */
+export function isThemeName(raw: string | undefined): raw is ThemeName {
+  return raw !== undefined && (THEME_NAMES as readonly string[]).includes(raw);
 }
 
 export const PLACES = {

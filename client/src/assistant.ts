@@ -33,9 +33,17 @@ export function rememberedAssistantOrb(): AssistantOrb {
 
 let orb: AssistantOrb = rememberedAssistantOrb();
 
-/** The orb the dock draws. */
+/** The theme the house wears; the Workshop look always draws the HUD orb. */
+let houseTheme = typeof document === 'undefined' ? '' : document.documentElement.dataset.theme ?? '';
+
+/** Take the house's theme from a read (the wall's panel), for the orb. */
+export function setHouseTheme(theme: string | undefined | null): void {
+  houseTheme = theme ?? '';
+}
+
+/** The orb the dock draws: the house's choice, or the HUD whenever the house wears Workshop. */
 export function assistantOrb(): AssistantOrb {
-  return orb;
+  return orb === 'hud' || houseTheme === 'workshop' ? 'hud' : 'classic';
 }
 
 /** Take the orb from a branding payload, and remember it; anything but "hud" is the gold orb. */
