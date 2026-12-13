@@ -25,6 +25,7 @@ describe('ISC-13 configurable house branding and zero hardcoded legacy branding'
       houseName: 'The Burrow',
       dailyTitle: 'The Daily Burrow',
       coinName: 'Burrow Koin',
+      wallTitle: 'The Burrow',
     });
 
     const tmp = mkdtempSync(join(tmpdir(), 'burrow-branding-test-'));
@@ -49,6 +50,7 @@ describe('ISC-13 configurable house branding and zero hardcoded legacy branding'
         houseName: 'The Oak House',
         dailyTitle: 'The Daily Oak',
         coinName: 'Oak Koin',
+        wallTitle: 'The Burrow',
       });
 
       const app = createApp(join(tmp, 'test.sqlite'));
@@ -62,6 +64,7 @@ describe('ISC-13 configurable house branding and zero hardcoded legacy branding'
         houseName: 'The Oak House',
         dailyTitle: 'The Daily Oak',
         coinName: 'Oak Koin',
+        wallTitle: 'The Burrow',
       });
       app.db.close();
     } finally {
