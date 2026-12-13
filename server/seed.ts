@@ -51,8 +51,21 @@ export function familyConfigPath(): string {
   return resolveFamilyConfigPath();
 }
 
-const VERSES = join(repoRoot(), 'data', 'family-verses.md');
-const CATECHISM = join(repoRoot(), 'data', 'family-catechism.md');
+/**
+ * A house's own memory material, found the way its roster is: next to the
+ * database first (the Docker volume), then in data/. Absent, the tracked demo
+ * files are used. A house that brings its own `family-verses.local.md` (for
+ * example a quote of the week: `## Author` then the quote) does not inherit the
+ * demo catechism: it gets one only from its own `family-catechism.local.md`.
+ */
+export function resolveMemoryFiles(): { verses: string; catechism: string | null; local: boolean } {
+  const dataDir = join(repoRoot(), 'data');
+  const dbDir = dirname(process.env.BURROW_DB || join(import.meta.dir, '../var/burrow.sqlite'));
+  const local = (name: string) => [join(dbDir, name), join(dataDir, name)].find((p) => existsSync(p)) ?? null;
+  const verses = local('family-verses.local.md');
+  if (!verses) return { verses: join(dataDir, 'family-verses.md'), catechism: join(dataDir, 'family-catechism.md'), local: false };
+  return { verses, catechism: local('family-catechism.local.md'), local: true };
+}
 
 export type SeedUser = {
   name: string;
@@ -222,18 +235,19 @@ export function parseCatechism(markdown: string): { heading: string; body: strin
 
 export function seedContent(db: DB): { verses: number; catechism: number } {
   const members = readFamilyConfig().members;
+  const files = resolveMemoryFiles();
   const verseDeck = upsertDeck(
     db,
     'Family Verses',
     'What the family is memorising together.',
   );
-  const sections = parseSections(readFileSync(VERSES, 'utf8'));
+  const sections = parseSections(readFileSync(files.verses, 'utf8'));
   sections.forEach((s, i) => {
     upsertNote(db, verseDeck, {
       reference: s.heading,
       text: s.body.replace(/\s+/g, ' ').trim(),
       kind: 'verse',
-      source: 'family-verses.md',
+      source: files.local ? 'family-verses.local.md' : 'family-verses.md',
       sort: i,
     });
   });
@@ -243,14 +257,14 @@ export function seedContent(db: DB): { verses: number; catechism: number } {
   let catechism = 0;
   let catechismRaw: string | null = null;
   try {
-    catechismRaw = readFileSync(CATECHISM, 'utf8');
+    if (files.catechism) catechismRaw = readFileSync(files.catechism, 'utf8');
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
   }
   if (catechismRaw !== null) {
     const qs = parseCatechism(catechismRaw);
     if (qs.length === 0) {
-      throw new Error(`${CATECHISM} exists but no questions parsed out of it — check the format`);
+      throw new Error(`${files.catechism} exists but no questions parsed out of it — check the format`);
     }
     const catDeck = upsertDeck(db, 'Catechism', 'Questions and answers.');
     qs.forEach((s, i) => {
@@ -258,7 +272,7 @@ export function seedContent(db: DB): { verses: number; catechism: number } {
         prompt: s.heading,
         text: s.body.replace(/\s+/g, ' ').trim(),
         kind: 'basic',
-        source: 'family-catechism.md',
+        source: files.local ? 'family-catechism.local.md' : 'family-catechism.md',
         sort: i,
       });
       catechism++;
