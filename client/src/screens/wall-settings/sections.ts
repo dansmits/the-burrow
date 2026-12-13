@@ -3,8 +3,9 @@
  * A-R2; approved mockup beats-9-parents.html): one section per thing a parent
  * sets for the kitchen wall from a signed-in phone, each its lane's file.
  *
- * The page /wall-settings lists the sections that are on, in the mockup's
- * order, and /wall-settings/<id> opens one. A section is on only while its
+ * The page /wall-settings lists the sections that are on, grouped into the
+ * cards of WALL_SETTINGS_GROUPS (approved mockup var/mockup-wall-settings.html),
+ * and /wall-settings/<id> opens one. A section is on only while its
  * lane's file says READY; while every one is off there is no such page and
  * both addresses are what any unknown address is today.
  */
@@ -25,10 +26,21 @@ import * as note from './NoteSection.tsx';
 /** What every section is handed: the signed-in parent and the app's navigation. */
 export type WallSettingsSectionProps = { me: Person; go: (href: string) => void };
 
+/** The hub's three cards, in the order they are drawn. 'koin' takes the house's coin name as its heading. */
+export type WallSettingsGroup = 'koin' | 'wall' | 'itself';
+export const WALL_SETTINGS_GROUPS: readonly { id: WallSettingsGroup; heading: string | null }[] = [
+  { id: 'koin', heading: null },
+  { id: 'wall', heading: 'On the wall' },
+  { id: 'itself', heading: 'The wall itself' },
+];
+
 export type WallSettingsSection = {
   id: string;
-  /** The hub row's words, as the mockup names it. */
+  /** The hub row's words. A `Koin` in it is said with the house's own coin name (`hubLabel`). */
   label: string;
+  /** The hub row's second line: what the section is for, in that section's own words. */
+  hint: string;
+  group: WallSettingsGroup;
   lane: string;
   ready: boolean;
   Section: ComponentType<WallSettingsSectionProps>;
@@ -37,18 +49,23 @@ export type WallSettingsSection = {
 export const WALL_SETTINGS_PATH = '/wall-settings';
 
 export const WALL_SETTINGS_SECTIONS: readonly WallSettingsSection[] = [
-  { id: 'asks', label: 'Asks', lane: 'G', ready: asks.READY, Section: asks.AsksSection },
-  { id: 'give', label: 'Give or take Koin', lane: 'G', ready: give.READY, Section: give.GiveSection },
-  { id: 'pay', label: 'What jobs pay', lane: 'G', ready: pay.READY, Section: pay.PaySection },
-  { id: 'shop', label: 'The shop', lane: 'G', ready: shop.READY, Section: shop.ShopSection },
-  { id: 'earners', label: 'Who earns Koin', lane: 'G', ready: earners.READY, Section: earners.EarnersSection },
-  { id: 'faces', label: 'Faces', lane: 'C', ready: faces.READY, Section: faces.FacesSection },
-  { id: 'countdowns', label: 'Countdowns', lane: 'D4', ready: countdowns.READY, Section: countdowns.CountdownsSection },
-  { id: 'dinner', label: 'Dinner', lane: 'D10', ready: dinner.READY, Section: dinner.DinnerSection },
-  { id: 'night', label: 'Night hours', lane: 'F', ready: night.READY, Section: night.NightHoursSection },
-  { id: 'calendar', label: 'Adding events at the wall', lane: 'H', ready: calendar.READY, Section: calendar.CalendarSection },
-  { id: 'note', label: 'The note', lane: 'E', ready: note.READY, Section: note.NoteSection },
+  { id: 'asks', label: 'Asks', hint: 'Rewards the kids asked for at the wall', group: 'koin', lane: 'G', ready: asks.READY, Section: asks.AsksSection },
+  { id: 'give', label: 'Give or take Koin', hint: 'Add or take away by hand', group: 'koin', lane: 'G', ready: give.READY, Section: give.GiveSection },
+  { id: 'pay', label: 'What jobs pay', hint: 'What each chore and habit earns', group: 'koin', lane: 'G', ready: pay.READY, Section: pay.PaySection },
+  { id: 'shop', label: 'The shop', hint: 'Rewards the kids can ask for', group: 'koin', lane: 'G', ready: shop.READY, Section: shop.ShopSection },
+  { id: 'earners', label: 'Who earns Koin', hint: 'Which kids collect them', group: 'koin', lane: 'G', ready: earners.READY, Section: earners.EarnersSection },
+  { id: 'dinner', label: 'Dinner', hint: 'One line a day', group: 'wall', lane: 'D10', ready: dinner.READY, Section: dinner.DinnerSection },
+  { id: 'countdowns', label: 'Countdowns', hint: 'Count down to anything coming', group: 'wall', lane: 'D4', ready: countdowns.READY, Section: countdowns.CountdownsSection },
+  { id: 'note', label: 'The note', hint: "The family's note on the kitchen wall", group: 'wall', lane: 'E', ready: note.READY, Section: note.NoteSection },
+  { id: 'faces', label: 'Faces', hint: 'Faces from the photo library', group: 'wall', lane: 'C', ready: faces.READY, Section: faces.FacesSection },
+  { id: 'night', label: 'Night hours', hint: 'When the wall dims each night', group: 'itself', lane: 'F', ready: night.READY, Section: night.NightHoursSection },
+  { id: 'calendar', label: 'Adding events at the wall', hint: 'Let family PINs add calendar events', group: 'itself', lane: 'H', ready: calendar.READY, Section: calendar.CalendarSection },
 ];
+
+/** A hub row's words, with `Koin` said as the house's coin name ("Who earns Dollar Bucks"). */
+export function hubLabel(section: Pick<WallSettingsSection, 'label'>, coinName = 'Koin'): string {
+  return section.label.replace(/\bKoin\b/g, coinName.trim() || 'Koin');
+}
 
 /**
  * What an address opens: 'hub' for /wall-settings, a section's id for

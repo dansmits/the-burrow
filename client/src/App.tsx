@@ -435,7 +435,7 @@ export function App() {
     ) : path === '/tasks/keeper' && me.role === 'admin' ? (
       <TasksKeeperArea key={new URLSearchParams(window.location.search).get('user') ?? ''} initialUser={new URLSearchParams(window.location.search).get('user') ?? ''} onLeave={() => back('/tasks/family', go)} />
     ) : wallSettings !== null ? (
-      <WallSettings key={me.id} me={me} page={wallSettings} go={go} />
+      <WallSettings key={me.id} me={me} page={wallSettings} go={go} coinName={branding?.coinName} />
     ) : path === '/tasks' && me.role !== 'guest' ? (
       <Tasks me={me} go={go} />
     ) : path === '/grocery' ? (
