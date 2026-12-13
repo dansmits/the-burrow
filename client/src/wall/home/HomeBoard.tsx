@@ -12,6 +12,7 @@ import { wallPlacesOn, wallPlacesToday, WallPlacesShown, type WallPlaceId } from
 import { NoteSlip } from '../note/NoteSlip.tsx';
 import { DinnerLine } from '../dinner/DinnerLine.tsx';
 import { houseDay } from './header.ts';
+import { wallTitleFor } from '../../house-memory.ts';
 import '../wall-places.css';
 
 /**
@@ -65,7 +66,7 @@ export function HomeBoard({
   return (
     <WallPlacesShown.Provider value={shown}>
     <div className="wall-home" inert={under}>
-      <WallHeader now={now} lost={lost} weather={blocks?.map?.weather} places={shown} title={panel?.branding?.wallTitle} />
+      <WallHeader now={now} lost={lost} weather={blocks?.map?.weather} places={shown} title={wallTitleFor(panel)} />
       <TodayCard calendar={blocks?.calendar} now={now} />
       {shown.includes('dinner') ? <div className="wall-place" data-place="dinner"><DinnerLine dinner={blocks?.grocery?.dinner} day={day} /></div> : null}
       <MusicCard map={blocks?.map} busy={music.busy} problem={music.problem} onMedia={music.onMedia} />
