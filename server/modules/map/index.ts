@@ -8,6 +8,7 @@ import { badRequest, forbidden, json, notFound } from '../../lib/http.ts';
 import { now } from '../../lib/ids.ts';
 import { inNets, wallNets } from '../../lib/nets.ts';
 import { exactKeys, fileText, jsonArray, validIso } from '../../lib/restore.ts';
+import { exportLook, lookRoutes, lookSeason, restoreLook } from './look.ts';
 import type {
   BurrowModule,
   Ctx,
@@ -289,6 +290,7 @@ function exportMap(db: DB): ExportFile[] {
       path: 'map/dog-sightings.json',
       content: JSON.stringify(dogSightings, null, 2) + '\n',
     },
+    ...exportLook(db),
   ];
 }
 
@@ -300,6 +302,8 @@ function exportMap(db: DB): ExportFile[] {
  * version chain, so every row lands in today's coordinates.
  */
 function restoreMap(db: DB, files: readonly ExportFile[]): void {
+  // The house's look stands on its own: an export may carry it with or without a plan.
+  restoreLook(db, files);
   const KNOWN = new Set<string>([MAP_LAYOUT_VERSION_V1, MAP_LAYOUT_VERSION_V2, MAP_LAYOUT_VERSION]);
   // The envelope format arrived with v2, so only v2 exports (main's writer
   // before the same-walls layout) and today's v3 exports can carry one.
@@ -1661,10 +1665,18 @@ export const map: BurrowModule = {
       sql: 'SELECT 1;', // Wall expansion placement runs in this ledger transaction.
       run: migrateWallExpansionPlacements,
     },
+    {
+      name: 'map/013_look.sql',
+      sql: readFileSync(join(import.meta.dir, 'migrations', '013_look.sql'), 'utf8'),
+    },
   ],
+
+  // The house's look (Wall settings → Theme) is the season every surface wears.
+  season: lookSeason,
 
   routes: [
     dinnerRoute,
+    ...lookRoutes,
     ...houseControlRoutes({ homeAssistant, current: currentHomeAssistant, person: mine,
       actor: ctx => actorKey(ctx.actor), spells: visibleMapSpells,
       devices: (db, client, adults) => mapEntities(db, true).map(row => mapDevice(row, client?.getState(row.entity_id), client, adults)),

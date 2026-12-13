@@ -9,7 +9,7 @@
   height: 52px; max-width: 160px; padding: 0 18px 0 7px; border-radius: 999px;
   background: linear-gradient(180deg, var(--kit-koin-1), var(--kit-koin-2));
   box-shadow: inset 0 -3px 0 var(--kit-koin-edge), 0 0 0 2px var(--gold);
-  color: var(--gold-ink); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap;
+  color: var(--kit-koin-ink); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap;
 }
 .wall-koin-mark { flex: none; width: 38px; height: 38px; border-radius: 50%; }
 /* The kit's coin, a task's picture and a prize fill their boxes (KitPicture draws each at its box's size). */

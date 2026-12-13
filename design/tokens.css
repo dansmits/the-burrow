@@ -131,6 +131,15 @@
   --kit-koin-2:     #f3e2b0;               /* and its foot */
   --kit-koin-edge:  rgba(115,86,20,.18);   /* the pill's pressed lip */
   --kit-ring-dark:  #5a4310;               /* a face ring's outer keyline */
+  /* The note's paper and the Koin pill's ink: fixed, so the note stays cream paper and the
+     pill's number stays readable in every look, a dark-card one (Workshop) included. */
+  --kit-paper:        #f8f0de;
+  --kit-paper-ink:    #1c2a29;
+  --kit-paper-ink-2:  #5c5340;
+  --kit-paper-line:   #d9c48f;
+  --kit-paper-gold:   #735614;               /* the slip's label */
+  --kit-paper-action: #8e2b2b;               /* the slip's "Tap to read" */
+  --kit-koin-ink:     #735614;               /* the pill's number */
   /* The Daily Burrow's newsprint (approved mockup beats-3): its own paper and ink, the same in every look. */
   --news-paper:   #f6ecd4;
   --news-paper-2: #efe2c3;                 /* the back of a turning page */
@@ -152,7 +161,8 @@
 
 /* ---------------- BASE ---------------- */
 :root[data-theme="base"],
-:root:not([data-theme]) {
+:root:not([data-theme]),
+[data-theme-preview="base"] {
   /* ground */
   --bg:         #0d3b39;   /* deep teal — the page */
   --bg-2:       #0a302e;
@@ -216,7 +226,8 @@
 /* ---------------- HALLOWEEN ---------------- */
 /* A season changes these values and nothing else. Adding Christmas, Easter
    or a birthday takeover means adding one more block of exactly this shape. */
-:root[data-theme="halloween"] {
+:root[data-theme="halloween"],
+[data-theme-preview="halloween"] {
   --bg:         #2b1435;   /* aubergine */
   --bg-2:       #22102b;
 
@@ -284,7 +295,8 @@
    this dark leaves room for both. Green on red is the worst pair for a
    colourblind reader, so the luminance gap does the telling and every accent
    button also carries the gold keyline (christmas.css). */
-:root[data-theme="christmas"] {
+:root[data-theme="christmas"],
+[data-theme-preview="christmas"] {
   /* ground */
   --bg:         #460c10;   /* cranberry by the fire */
   --bg-2:       #330709;
@@ -360,7 +372,8 @@
    Inside the Christmas tree. Same shape as Fireside red; the ground is a deep
    pine and the accent a bright cranberry (3 : 1 on the ground by luminance,
    not by hue). */
-:root[data-theme="christmas-evergreen"] {
+:root[data-theme="christmas-evergreen"],
+[data-theme-preview="christmas-evergreen"] {
   --bg:         #10261a;   /* deep pine */
   --bg-2:       #0a1a11;
 
@@ -428,7 +441,8 @@
 /* ---------------- CHRISTMAS · Gingerbread ----------------
    The gingerbread village. Same shape again; the ground is a dark treacle
    brown and the accent the same cranberry as Evergreen. */
-:root[data-theme="christmas-gingerbread"] {
+:root[data-theme="christmas-gingerbread"],
+[data-theme-preview="christmas-gingerbread"] {
   --bg:         #371a0b;   /* treacle */
   --bg-2:       #281205;
 
@@ -491,6 +505,307 @@
   --xmas-foil-3:      #e0b84a;
   --xmas-cta-shade:   rgba(0,0,0,.22);
   --xmas-keyline:     rgba(246,201,90,.9);
+}
+
+/* ============================================================
+   THE HOUSE'S OWN LOOKS (Wall settings → Theme; shared/themes.ts).
+   Five more blocks of the same shape. Beyond the colours every theme sets,
+   each may also set the wall's ornament tokens (--wall-foil, --wall-speck-*,
+   --pat-door-*), and Workshop and Backyard set --wall-serif: the wall's
+   lettering, which only the kitchen wall reads, so the portal's layout never
+   moves. Their ground patterns live in client/src/wall/wall-themes.css.
+   ============================================================ */
+
+/* ---------------- WORKSHOP ----------------
+   A billionaire inventor's lab: a near-black blue ground, dark glass cards with
+   light ink, cyan HUD keylines, hot-rod red for actions and gold for highlights.
+   The two ink scales still hold: --ink* is text on a card (the card is dark
+   here, so the ink is light), --on-* is text on the ground. */
+:root[data-theme="workshop"],
+[data-theme-preview="workshop"] {
+  --bg:         #0a1119;
+  --bg-2:       #070c12;
+
+  --surface:    #111d2a;   /* dark glass */
+  --surface-2:  #162636;
+  --surface-3:  #1c3045;
+
+  --line:       #3fcfff;   /* HUD cyan */
+  --line-soft:  #2b6b88;
+
+  --ink:        #e8f6ff;
+  --ink-2:      #a3c6da;
+  --ink-3:      #5d8399;   /* decoration only, never text */
+
+  --on-bg:      #e8f6ff;
+  --on-bg-2:    #8fd6f2;
+  --on-bg-3:    #5f93ad;
+  --on-accent:  #ffc94f;
+  --on-ok:      #6ef0b4;
+
+  --accent:     #ff4d5a;   /* hot-rod red */
+  --accent-ink: #ff7a80;   /* red TEXT on the dark card */
+  --accent-2:   #2bb5d9;
+  --gold:       #f0b429;
+  --gold-ink:   #ffcf5c;
+  --disabled-bg: #1c3045;
+  --disabled-ink: #a3c6da;
+  --disabled-line: #5d8399;
+
+  --cal-family:    #6fdcff;
+  --cal-work:      #ff7a80;
+  --cal-today:     #ffcf5c;
+  --on-cal-family: #6fdcff;
+  --on-cal-work:   #ff8a8f;
+  --on-cal-today:  #ffc94f;
+
+  --glow:       rgba(63,207,255,.24);
+  --glow-2:     rgba(179,18,42,.22);
+  --backdrop:   rgba(7,12,18,.84);
+  --shadow:     5px 5px 0 rgba(0,0,0,.55);
+  --shadow-sm:  2px 2px 0 rgba(0,0,0,.55);
+
+  --candle:      #ffc94f;
+  --candle-halo: rgba(255,201,79,.30);
+  --wash:        rgba(63,207,255,.14);
+  --parch-stain: rgba(63,207,255,.06);
+
+  /* ornament: the wall's flecks become a faint HUD grid glow, the foil goes cold steel */
+  --wall-foil:    #e8f6ff;
+  --wall-speck-1: rgba(63,207,255,.10);
+  --wall-speck-2: rgba(63,207,255,.07);
+  --wall-speck-3: rgba(63,207,255,.05);
+  --wall-serif:   'Helvetica Neue', Helvetica, 'Nimbus Sans', 'Liberation Sans', Arial, sans-serif;
+  --pat-door-1:    #122435;
+  --pat-door-2:    #0a1119;
+  /* the lab's blueprint grid */
+  --lab-grid:      rgba(63,207,255,.09);
+  --lab-grid-fine: rgba(63,207,255,.035);
+  --lab-glow:      rgba(63,207,255,.16);
+}
+
+/* ---------------- BACKYARD ----------------
+   A sunny afternoon on the back step: a bright sky-blue ground, warm cream
+   cards, orange for actions, grass green for success, sunshine yellow on the
+   ground. Rounder, friendlier lettering. */
+:root[data-theme="backyard"],
+[data-theme-preview="backyard"] {
+  --bg:         #1e5b98;   /* sky blue, deep enough to carry white text */
+  --bg-2:       #1a5088;
+
+  --surface:    #fff7e3;   /* warm cream */
+  --surface-2:  #feecc6;
+  --surface-3:  #f9dea6;
+
+  --line:       #f28a24;   /* orange */
+  --line-soft:  #f5c486;
+
+  --ink:        #1b2d4d;   /* navy */
+  --ink-2:      #4b5b73;
+  --ink-3:      #8191a8;   /* decoration only, never text */
+
+  --on-bg:      #ffffff;
+  --on-bg-2:    #dcefff;
+  --on-bg-3:    #bcd9f4;
+  --on-accent:  #ffd65e;   /* sunshine */
+  --on-ok:      #bff2a6;
+
+  --accent:     #b8490a;   /* orange */
+  --accent-ink: #a8430a;
+  --accent-2:   #2f7a47;   /* grass */
+  --gold:       #f0a830;
+  --gold-ink:   #845400;
+  --disabled-bg: #f9dea6;
+  --disabled-ink: #4b5b73;
+  --disabled-line: #845400;
+
+  --cal-family:    #2a7040;
+  --cal-work:      #a8430a;
+  --cal-today:     #a8430a;
+  --on-cal-family: #bff2a6;
+  --on-cal-work:   #ffd65e;
+  --on-cal-today:  #ffd65e;
+
+  --glow:       rgba(255,214,94,.26);
+  --glow-2:     rgba(194,80,12,.18);
+  --backdrop:   rgba(30,91,152,.82);
+  --shadow:     5px 5px 0 rgba(18,52,92,.35);
+  --shadow-sm:  2px 2px 0 rgba(18,52,92,.35);
+
+  --candle:      #ffd65e;
+  --candle-halo: rgba(255,214,94,.30);
+  --wash:        rgba(255,214,94,.18);
+  --parch-stain: rgba(129,145,168,.08);
+
+  /* ornament: white cloud flecks, a sunshine foil, a rounder hand */
+  --wall-foil:    #fff3c4;
+  --wall-speck-1: rgba(255,255,255,.16);
+  --wall-speck-2: rgba(255,255,255,.11);
+  --wall-speck-3: rgba(255,255,255,.08);
+  --wall-serif:   'Avenir Next Rounded', 'Arial Rounded MT Bold', 'Nunito', 'Helvetica Neue', 'Nimbus Sans', Arial, sans-serif;
+  --pat-door-1:    #2a6fb0;
+  --pat-door-2:    #1a5088;
+  /* the yard: a brighter sky at the top, soft clouds, a green hill behind the dock */
+  --yard-sky:      #4c95d6;
+  --yard-cloud:    rgba(255,255,255,.12);
+  --yard-grass:    #3f9a54;
+  --yard-grass-2:  #2f7a47;
+}
+
+/* ---------------- SPRING ----------------
+   Blossom time: a deep leaf-green ground, fresh white-cream cards, blossom pink keylines and raspberry for actions. */
+:root[data-theme="spring"],
+[data-theme-preview="spring"] {
+  --bg: #24513a;
+  --bg-2: #1d4530;
+  --surface: #fcf9f0;
+  --surface-2: #f4eedd;
+  --surface-3: #e9e0c6;
+  --line: #e58fae;
+  --line-soft: #efc3d2;
+  --ink: #1e2b24;
+  --ink-2: #51594c;
+  --ink-3: #7d8676;
+  --on-bg: #fcf9f0;
+  --on-bg-2: #f6cfdc;
+  --on-bg-3: #b9d3bf;
+  --on-accent: #ffc1d4;
+  --on-ok: #b9eba0;
+  --accent: #a8325c;
+  --accent-ink: #9c2e55;
+  --accent-2: #2f6b45;
+  --gold: #d3a43a;
+  --gold-ink: #6f5410;
+  --disabled-bg: #e9e0c6;
+  --disabled-ink: #51594c;
+  --disabled-line: #6f5410;
+  --cal-family: #2f6b45;
+  --cal-work: #9c2e55;
+  --cal-today: #9c2e55;
+  --on-cal-family: #b9eba0;
+  --on-cal-work: #ffc1d4;
+  --on-cal-today: #ffc1d4;
+  --glow: rgba(229,143,174,.24);
+  --glow-2: rgba(168,50,92,.18);
+  --backdrop: rgba(36,81,58,.80);
+  --shadow: 5px 5px 0 rgba(18,48,32,.42);
+  --shadow-sm: 2px 2px 0 rgba(18,48,32,.42);
+  --candle: #ffc1d4;
+  --candle-halo: rgba(255,193,212,.28);
+  --wash: rgba(255,193,212,.16);
+  --parch-stain: rgba(125,134,118,.08);
+  --wall-foil: #ffe3ec;
+  --wall-speck-1: rgba(255,214,228,.20);
+  --wall-speck-2: rgba(255,255,255,.10);
+  --wall-speck-3: rgba(255,214,228,.14);
+  --pat-door-1: #2f6247;
+  --pat-door-2: #1d4530;
+  --season-a: rgba(255,193,212,.30);
+  --season-b: rgba(255,255,255,.18);
+}
+
+/* ---------------- SUMMER ----------------
+   Sun and sea: a deep ocean ground, sandy cream cards, sunshine keylines and coral for actions. */
+:root[data-theme="summer"],
+[data-theme-preview="summer"] {
+  --bg: #0b5a85;
+  --bg-2: #094b70;
+  --surface: #fff8e7;
+  --surface-2: #fcecc8;
+  --surface-3: #f6dea6;
+  --line: #f2b632;
+  --line-soft: #f5d38a;
+  --ink: #1b2a33;
+  --ink-2: #4d5a5f;
+  --ink-3: #7f8b8f;
+  --on-bg: #fff8e7;
+  --on-bg-2: #bfe9f2;
+  --on-bg-3: #a8d8e2;
+  --on-accent: #ffd166;
+  --on-ok: #9ef0d0;
+  --accent: #b8402a;
+  --accent-ink: #a83a25;
+  --accent-2: #0b6b8f;
+  --gold: #f0a830;
+  --gold-ink: #7a5000;
+  --disabled-bg: #f6dea6;
+  --disabled-ink: #4d5a5f;
+  --disabled-line: #7a5000;
+  --cal-family: #0b6080;
+  --cal-work: #a83a25;
+  --cal-today: #a83a25;
+  --on-cal-family: #9ef0d0;
+  --on-cal-work: #ffd166;
+  --on-cal-today: #ffd166;
+  --glow: rgba(242,182,50,.26);
+  --glow-2: rgba(184,64,42,.18);
+  --backdrop: rgba(11,90,133,.82);
+  --shadow: 5px 5px 0 rgba(6,40,52,.45);
+  --shadow-sm: 2px 2px 0 rgba(6,40,52,.45);
+  --candle: #ffd166;
+  --candle-halo: rgba(255,209,102,.30);
+  --wash: rgba(255,209,102,.16);
+  --parch-stain: rgba(127,139,143,.08);
+  --wall-foil: #fff1c2;
+  --wall-speck-1: rgba(255,255,255,.12);
+  --wall-speck-2: rgba(191,233,242,.10);
+  --wall-speck-3: rgba(255,241,194,.10);
+  --pat-door-1: #136a98;
+  --pat-door-2: #094b70;
+  --season-a: rgba(255,209,102,.42);
+  --season-b: rgba(191,233,242,.10);
+}
+
+/* ---------------- FALL ----------------
+   Harvest: a deep chestnut ground, parchment cards, amber keylines and burnt orange for actions. */
+:root[data-theme="fall"],
+[data-theme-preview="fall"] {
+  --bg: #45261a;
+  --bg-2: #381e14;
+  --surface: #fbf1de;
+  --surface-2: #f3e3c3;
+  --surface-3: #e9d2a6;
+  --line: #d98b2e;
+  --line-soft: #e2bb84;
+  --ink: #2a1d14;
+  --ink-2: #5c4a37;
+  --ink-3: #86715a;
+  --on-bg: #fbf1de;
+  --on-bg-2: #f2c98e;
+  --on-bg-3: #c7a47c;
+  --on-accent: #f6b55a;
+  --on-ok: #cfe08c;
+  --accent: #a3421a;
+  --accent-ink: #973c17;
+  --accent-2: #5a6b22;
+  --gold: #c98a24;
+  --gold-ink: #6e4c0c;
+  --disabled-bg: #e9d2a6;
+  --disabled-ink: #5c4a37;
+  --disabled-line: #6e4c0c;
+  --cal-family: #4f6020;
+  --cal-work: #973c17;
+  --cal-today: #973c17;
+  --on-cal-family: #cfe08c;
+  --on-cal-work: #f6b55a;
+  --on-cal-today: #f6b55a;
+  --glow: rgba(217,139,46,.24);
+  --glow-2: rgba(163,66,26,.20);
+  --backdrop: rgba(69,38,26,.82);
+  --shadow: 5px 5px 0 rgba(40,20,12,.5);
+  --shadow-sm: 2px 2px 0 rgba(40,20,12,.5);
+  --candle: #f6b55a;
+  --candle-halo: rgba(246,181,90,.30);
+  --wash: rgba(246,181,90,.16);
+  --parch-stain: rgba(134,113,90,.08);
+  --wall-foil: #ffd99a;
+  --wall-speck-1: rgba(246,140,60,.16);
+  --wall-speck-2: rgba(217,90,40,.12);
+  --wall-speck-3: rgba(240,190,90,.12);
+  --pat-door-1: #5a3423;
+  --pat-door-2: #381e14;
+  --season-a: rgba(236,128,50,.30);
+  --season-b: rgba(200,70,40,.24);
 }
 
 /* ============================================================

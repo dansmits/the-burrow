@@ -282,6 +282,8 @@ export const NOT_COMPARED_COLUMNS: Record<string, Record<string, string>> = {
   pensieve_faces: { user_id: 'an id; the row is named by its person' },
   // The night hours (wall beats Skylight F5): one row for the house, always id 1, which pensieve/front.json does not write.
   pensieve_front: { id: 'always 1: the house has one pair of night hours' },
+  // The house's theme (Wall settings → Theme): one row for the house, always id 1, which map/look.json does not write.
+  map_look: { id: 'always 1: the house wears one theme' },
   decks: {
     id: 'an id; a deck is named by its slug',
     visibility: 'family on every deck in v1 (ISC-29); the deck markdown does not write it',
@@ -430,6 +432,8 @@ const CARRIED_COLUMNS: Record<string, readonly string[]> = {
   pensieve_faces: ['person_id', 'names'],
   // The night hours (wall beats Skylight F5): pensieve/front.json carries both times, the setter by username and when.
   pensieve_front: ['rest_from', 'wake_at', 'set_by', 'set_at'],
+  // The house's theme: map/look.json carries the choice, the Christmas look and when it was set.
+  map_look: ['choice', 'christmas_look', 'updated_at'],
   // Countdowns (wall beats Skylight F4): calendar/countdowns.json carries every column, its people by username.
   calendar_countdowns: ['id', 'kind', 'event_id', 'name', 'day', 'added_by', 'via'],
   calendar_countdown_hidden: ['kind', 'person_id', 'day', 'hidden_by'],
@@ -696,6 +700,10 @@ function facesOf(db: DB, columns: string[]): Map<string, Fields> {
 }
 
 /** The house's night hours (wall beats Skylight F5), its one row, the setter by name. */
+function lookOf(db: DB, columns: string[]): Map<string, Fields> {
+  return keyed(db.query<Row, []>(`SELECT 'look' AS "@row", ${selected('l', columns)} FROM map_look l`).all(), () => 'look');
+}
+
 function frontOf(db: DB, columns: string[]): Map<string, Fields> {
   return keyed(namedPeople(db, db.query<Row, []>(`SELECT 'night' AS "@row", ${selected('f', columns)} FROM pensieve_front f`).all(), ['set_by']), () => 'night');
 }
@@ -830,6 +838,7 @@ export function contentDifferences(a: DB, b: DB, sides: Sides = LIVE_AND_RESTORE
     ...both('grocery_dinners', dinnersOf),
     ...(hasTable(a, 'pensieve_faces') && hasTable(b, 'pensieve_faces') ? both('pensieve_faces', facesOf) : []),
     ...(hasTable(a, 'pensieve_front') && hasTable(b, 'pensieve_front') ? both('pensieve_front', frontOf) : []),
+    ...(hasTable(a, 'map_look') && hasTable(b, 'map_look') ? both('map_look', lookOf) : []),
     ...both('calendar_countdowns', countdownsOf),
     ...both('calendar_countdown_hidden', countdownHidesOf),
     ...GUIDED_TABLES.flatMap(table => both(table, (db, columns) => guidedOf(db, table, columns))),
