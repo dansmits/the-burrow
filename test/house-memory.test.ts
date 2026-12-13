@@ -2,7 +2,7 @@
 // house answers. It shows the names it last heard (house-memory.ts), not the
 // built-in PAT and THE BURROW.
 import { afterEach, beforeEach, expect, test } from 'bun:test';
-import { assistantWord, rememberedAssistantName, setAssistantName } from '../client/src/assistant.ts';
+import { assistantWord, rememberedAssistantName, setAssistantName, setAssistantNameFrom } from '../client/src/assistant.ts';
 import { rememberedHouseWord, rememberHouseWord, wallTitleFor } from '../client/src/house-memory.ts';
 
 const had = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
@@ -67,4 +67,15 @@ test('storage that refuses never breaks the wall', () => {
   expect(assistantWord()).toBe('JARVIS');
   expect(rememberedAssistantName()).toBe('Pat');
   expect(wallTitleFor(null)).toBeUndefined();
+});
+
+test('the wall\'s signed-out session read leaves the name the panel gave alone', () => {
+  setAssistantNameFrom({ assistantName: 'Jarvis' });
+  // The wall reads /api/session too, and a signed-out answer is just {user: null}.
+  setAssistantNameFrom(undefined);
+  expect(assistantWord()).toBe('JARVIS');
+  expect(rememberedAssistantName()).toBe('Jarvis');
+  // A signed-in session always carries branding, so a house without a name still means Pat.
+  setAssistantNameFrom({});
+  expect(assistantWord()).toBe('PAT');
 });

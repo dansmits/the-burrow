@@ -43,3 +43,12 @@ export function setAssistantName(name: string | undefined | null): void {
   current = name?.trim() || DEFAULT_ASSISTANT_NAME;
   rememberHouseWord('assistantName', name);
 }
+
+/**
+ * Take the name from a read that may carry no branding at all. A signed-out
+ * session ({user: null}, which is what the wall's own session read gets) says
+ * nothing about the name, so it leaves the name the panel gave alone.
+ */
+export function setAssistantNameFrom(branding: { assistantName?: string } | undefined | null): void {
+  if (branding) setAssistantName(branding.assistantName);
+}
