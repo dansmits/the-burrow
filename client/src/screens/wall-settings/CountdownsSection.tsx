@@ -18,6 +18,7 @@ import { houseDay } from '../../wall/home/header.ts';
 import type { WallSettingsSectionProps } from './sections.ts';
 import { countdownsApi, dayTile, dayWords, fromWords, lastDay, type CountdownsPage } from './countdowns-api.ts';
 import './countdowns.css';
+import { heyAssistant } from '../../assistant.ts';
 
 export const READY: boolean = true;
 
@@ -127,7 +128,7 @@ export function AddCountdown({ page, busy, problem, onAddEvent, onAddDate, onBac
         Add this countdown
       </button>
       {problem ? <p className="wsc-problem" role="alert">{problem}</p> : null}
-      <p className="wsc-said">Or say "Hey Pat, count down to" and its name.</p>
+      <p className="wsc-said">Or say "{heyAssistant()}, count down to" and its name.</p>
     </section>
   );
 }

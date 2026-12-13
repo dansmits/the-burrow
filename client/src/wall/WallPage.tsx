@@ -27,6 +27,7 @@ import { WallFacesProvider } from './people/faces.tsx';
 import { wallPlacesOn, wallPlacesToday } from './home/places.ts';
 import { VoiceUndoLayer } from './views/add-event/VoiceUndo.tsx';
 import './wall.css';
+import { setAssistantName } from '../assistant.ts';
 
 /** A view the stage shows under everything: the home board or a door, never the memories viewer. */
 type WallBaseView = Exclude<WallView, 'memories'>;
@@ -192,6 +193,7 @@ function WallStage() {
     // closes its request instead of holding a connection open (the same path and answer as api.panel).
     load: (signal) => call<WallPanel>('/api/panel', { signal }),
     apply: (next, asked) => {
+      setAssistantName(next.branding?.assistantName);
       setBoard({ panel: next, asked });
       setSeason(next.season ?? BASE_SEASON);
     },

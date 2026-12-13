@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ZoneSettings } from '../api.ts';
 import type { TaskTransport } from '../tasks-client.ts';
+import { assistantName } from '../assistant.ts';
 
 /**
  * ZONE MODE settings in the Tasks Keeper's desk (Phase 48, C25): how long a
@@ -71,7 +72,7 @@ export function ZoneSettingsSection({ request }: { request: TaskTransport }) {
   };
   return (
     <details className="card zone-settings">
-      <summary className="label">Zone mode · minutes, music and what Pat says</summary>
+      <summary className="label">Zone mode · minutes, music and what {assistantName()} says</summary>
       <form className="tasks-form" onSubmit={e => { e.preventDefault(); void save(); }}>
         <label className="tasks-field">How many minutes
           <input type="number" inputMode="numeric" min={5} max={120} step={1} required value={draft.minutes} disabled={busy}
@@ -83,7 +84,7 @@ export function ZoneSettingsSection({ request }: { request: TaskTransport }) {
           <span className="tasks-meta">Empty means voice and lights only.</span>
         </label>
         <fieldset className="tasks-field">
-          <legend className="label">What Pat says</legend>
+          <legend className="label">What {assistantName()} says</legend>
           <p className="tasks-meta">{'{name}'} is the kid who finished, {'{minutes}'} the minutes, {'{open}'} who still has which zones.</p>
           {ZONE_LINE_LABELS.map(([key, label]) => (
             <label className="tasks-field" key={key}>{label}

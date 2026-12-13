@@ -51,6 +51,7 @@ import { sendTimerCancel } from '../timer-start/calls.ts';
 import { TIMER_NAME_CHOICES } from '../timer-start/presets.ts';
 import '../wall-timers.css';
 import { timersFront, type TimersFront } from './front.ts';
+import { assistantName } from '../../assistant.ts';
 export type { TimerFront, TimersFront } from './front.ts';
 
 const PRESET_TIMER_NAMES: ReadonlySet<string> = new Set(TIMER_NAME_CHOICES.map(({ key }) => key));
@@ -460,7 +461,7 @@ function doneView(state: TimersState, onStop: () => void): ReactNode {
         <span className="wall-timer-done-is">{words.is}</span>
         <button type="button" className="wall-timer-stop" data-timers="stop" onClick={onStop}>STOP</button>
         {state.ringing!.stopOwed
-          ? <p className="wall-timer-done-say" data-timers="stop-owed" role="status">Stopping as soon as Pat’s speaker answers. You can also say “Stop”.</p>
+          ? <p className="wall-timer-done-say" data-timers="stop-owed" role="status">Stopping as soon as {assistantName()}’s speaker answers. You can also say “Stop”.</p>
           : <p className="wall-timer-done-say">or say “Stop”</p>}
       </div>
     </div>
