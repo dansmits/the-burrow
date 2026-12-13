@@ -28,6 +28,7 @@ import { wallPlacesOn, wallPlacesToday } from './home/places.ts';
 import { VoiceUndoLayer } from './views/add-event/VoiceUndo.tsx';
 import './wall.css';
 import { setAssistantName } from '../assistant.ts';
+import { rememberHouseWord } from '../house-memory.ts';
 
 /** A view the stage shows under everything: the home board or a door, never the memories viewer. */
 type WallBaseView = Exclude<WallView, 'memories'>;
@@ -194,6 +195,7 @@ function WallStage() {
     load: (signal) => call<WallPanel>('/api/panel', { signal }),
     apply: (next, asked) => {
       setAssistantName(next.branding?.assistantName);
+      rememberHouseWord('wallTitle', next.branding?.wallTitle);
       setBoard({ panel: next, asked });
       setSeason(next.season ?? BASE_SEASON);
     },
