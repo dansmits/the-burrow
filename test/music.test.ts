@@ -59,6 +59,36 @@ test('recents are newest first and bounded at thirty; concurrent play is blocked
   } finally { app.db.close(); f.client.stop(); }
 });
 
+test('a house without Sonos plays on a room that is itself a Music Assistant player (Cast, Alexa)', async () => {
+  const f = houseFixture(); await f.client.start(); configureHomeAssistant(f.client); const { app, call } = musicApp();
+  try {
+    // The study is a Music Assistant player with no Sonos twin: its own entity is the room.
+    const room = f.sonos[4]!;
+    f.entities.splice(f.entities.findIndex(e => e.entity_id === f.ma[4]), 1);
+    f.entities.find(e => e.entity_id === room)!.platform = 'music_assistant';
+    f.ma[4] = room;
+    expect((await f.client.musicPlayers(true)).get(room)).toBe(room);
+    expect((await call('/play', { room, item })).outcome).toBe('confirmed');
+    const play = f.calls.find(c => c.path === '/api/services/music_assistant/play_media')!;
+    expect(play.body).toMatchObject({ entity_id: room, media_id: item.id, media_type: 'track' });
+    expect(f.states.get(room)!.state).toBe('playing');
+    // A Sonos room still pairs only to its Music Assistant twin, never to itself.
+    expect((await f.client.musicPlayers(true)).get(f.sonos[0]!)).toBe('media_player.kitchen_2');
+  } finally { app.db.close(); f.client.stop(); }
+});
+
+test('a room speaker from another integration (Cast, Alexa Devices) never pairs to itself', async () => {
+  const f = houseFixture(); await f.client.start();
+  try {
+    const room = f.sonos[4]!;
+    f.entities.splice(f.entities.findIndex(e => e.entity_id === f.ma[4]), 1);
+    f.entities.find(e => e.entity_id === room)!.platform = 'cast';
+    expect((await f.client.musicPlayers(true)).has(room)).toBe(false);
+    await expect(f.client.musicService(room, 'music_assistant', 'get_queue', {})).rejects.toThrow('no Music Assistant player');
+    expect(f.calls).toEqual([]);
+  } finally { f.client.stop(); }
+});
+
 test('search has four sections with real artwork, browse has saved playlists, and collection pages play as collections', async () => {
   process.env.BURROW_MUSIC_ASSISTANT_PROVIDER = 'spotify--fixture';
   const f = houseFixture(); await f.client.start(); configureHomeAssistant(f.client); const { app, call } = musicApp();
