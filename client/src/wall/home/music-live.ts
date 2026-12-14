@@ -123,3 +123,32 @@ export function wallMusicProblem(result: WallMusicResult): string {
   if ('outcome' in result) return result.outcome === 'unknown' ? result.message : '';
   return result.message ?? 'The speakers did not take that. Try again in a moment.';
 }
+
+/** How long the card keeps watching after a play the speakers have not confirmed yet, and how often it reads meanwhile. */
+export const WALL_START_WATCH_MS = 20_000;
+export const WALL_START_READ_MS = 1_500;
+
+/** The rooms a play went to, as they were just before it: what "it started" is measured against. */
+export type WallStart = { rooms: string[]; before: Record<string, { state: string; title: string }>; at: number };
+
+export function wallStartFrom(state: WallMusicState | null, rooms: readonly string[], at: number): WallStart {
+  const before: WallStart['before'] = {};
+  for (const id of rooms) {
+    const room = state?.rooms.find((r) => r.id === id);
+    before[id] = { state: room?.state ?? 'Idle', title: room?.title ?? '' };
+  }
+  return { rooms: [...rooms], before, at };
+}
+
+/**
+ * Whether a play the server could not confirm has now started: a room it went to is Playing and
+ * was not before, or is Playing something new. A room that was already playing the same thing
+ * proves nothing, so the card keeps waiting (and says so after WALL_START_WATCH_MS).
+ */
+export function wallStarted(state: WallMusicState, start: WallStart): boolean {
+  return start.rooms.some((id) => {
+    const room = state.rooms.find((r) => r.id === id);
+    const was = start.before[id];
+    return !!room && room.state === 'Playing' && (!was || was.state !== 'Playing' || was.title !== room.title);
+  });
+}

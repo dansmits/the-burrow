@@ -87,3 +87,15 @@ test('no announce: Browse only ever plays music, through the card', () => {
   expect(source).not.toMatch(/announce|\btts\b|dinner|\bspells?\b|map_spells/i);
   expect(source).not.toContain('panelMusicPlay');
 });
+
+test('starting: a play the server could not confirm counts as started once a room it went to plays something new', async () => {
+  const { wallStartFrom, wallStarted } = await import('../client/src/wall/home/music-live.ts');
+  const room = (state: 'Playing' | 'Idle', title: string) => ({ id: 'media_player.kitchen', name: 'Kitchen', state, playable: true, reason: null, title, artist: '', volume: .2, members: ['media_player.kitchen'], group_names: ['Kitchen'] });
+  const at = (r: ReturnType<typeof room>) => ({ connected: true, rooms: [r], lists: [], home: 'media_player.kitchen' });
+  const idle = wallStartFrom(at(room('Idle', '')), ['media_player.kitchen'], 0);
+  expect(wallStarted(at(room('Idle', '')), idle)).toBe(false);
+  expect(wallStarted(at(room('Playing', 'You May Be Right (80)')), idle)).toBe(true);
+  const busy = wallStartFrom(at(room('Playing', 'Old song')), ['media_player.kitchen'], 0);
+  expect(wallStarted(at(room('Playing', 'Old song')), busy)).toBe(false);
+  expect(wallStarted(at(room('Playing', 'New song')), busy)).toBe(true);
+});

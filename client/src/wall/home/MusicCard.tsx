@@ -96,12 +96,12 @@ export function MusicCard({
   const where = chosenNames.length ? chosenNames.join(' + ') : state.rooms.find((r) => r.id === state.home)?.name ?? 'the Kitchen';
   const play = (list: WallMusicList) => {
     const rooms = wallPlayRooms(state, chosen);
-    live.run((confirmation) => api.panelMusicPlay(list.id, rooms, confirmation));
+    live.run((confirmation) => api.panelMusicPlay(list.id, rooms, confirmation), true);
   };
   const playItem = (item: MusicItem, shuffle: boolean) => {
     const rooms = wallPlayRooms(state, chosen);
     setBrowsing(false);
-    live.run((confirmation) => api.panelMusicPlayItem(item, rooms, shuffle, confirmation));
+    live.run((confirmation) => api.panelMusicPlayItem(item, rooms, shuffle, confirmation), true);
   };
   const control = (action: 'play' | 'pause' | 'next' | 'back') => {
     if (!np) return;
@@ -112,7 +112,7 @@ export function MusicCard({
   return (
     <>
       <section className="wall-card wall-music" data-wall-card="music" data-music="live" data-playing={np?.state === 'playing' ? 'true' : 'false'} aria-label="Music">
-        <h2 className="wall-label">Music {np ? <em>{np.rooms} · {np.state === 'playing' ? 'Playing' : 'Paused'}</em> : null}</h2>
+        <h2 className="wall-label">Music {np ? <em>{np.state === 'playing' ? <span className="wall-eq" aria-hidden="true"><i /><i /><i /><i /></span> : null}{np.rooms} · {np.state === 'playing' ? 'Playing' : 'Paused'}</em> : null}</h2>
         {np ? (
           <div className="wall-np">
             <div className="wall-disc" aria-hidden="true" />
@@ -152,7 +152,11 @@ export function MusicCard({
             {chosenNames.length ? `Rooms · ${chosenNames.length}` : 'Rooms'}
           </button>
         </div>
-        {live.problem ? <p className="wall-music-line" role="alert">{live.problem}</p> : null}
+        {live.starting ? (
+          <p className="wall-music-line wall-music-starting" role="status" data-music="starting">
+            <span className="wall-eq" aria-hidden="true"><i /><i /><i /><i /></span>Starting in {where}…
+          </p>
+        ) : live.problem ? <p className="wall-music-line" role="alert">{live.problem}</p> : null}
       </section>
       {browsing ? (
         <MusicBrowse

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type WallMusicResult, type WallMusicState } from '../../api.ts';
-import { wallMusicProblem, wallNextRead, wallTakeoverWords } from './music-live.ts';
+import { WALL_START_READ_MS, WALL_START_WATCH_MS, wallMusicProblem, wallNextRead, wallStarted, wallStartFrom, wallTakeoverWords, type WallStart } from './music-live.ts';
 
 /** A question the wall asks before it replaces a family member's music (ISC-215). */
 export type WallMusicQuestion = { words: string; replace: () => void; keep: () => void };
@@ -11,8 +11,14 @@ export type WallMusic = {
   busy: boolean;
   problem: string;
   question: WallMusicQuestion | null;
-  /** Send a command; a takeover answer becomes `question`, anything else a line or nothing. */
-  run: (command: (confirmation?: string) => Promise<WallMusicResult>) => void;
+  /** A play is on its way: sent, or sent and not yet heard from the speakers. The card shows it starting. */
+  starting: boolean;
+  /**
+   * Send a command; a takeover answer becomes `question`, anything else a line or nothing.
+   * With `play`, an answer the speakers have not confirmed yet is watched for up to 20 s
+   * instead of shown as unknown at once: most speakers start a moment after the server stops waiting.
+   */
+  run: (command: (confirmation?: string) => Promise<WallMusicResult>, play?: boolean) => void;
 };
 
 /**
@@ -26,6 +32,10 @@ export function useWallMusic(): WallMusic {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const [question, setQuestion] = useState<WallMusicQuestion | null>(null);
+  const [starting, setStarting] = useState(false);
+  const latest = useRef<WallMusicState | null>(null);
+  // A play the server sent but could not confirm, with the line to show if it never starts.
+  const watch = useRef<(WallStart & { message: string }) | null>(null);
   // Each read and each finished command takes the next number; a read older than the last command is dropped.
   const count = useRef(0);
   const settledAt = useRef(0);
@@ -39,11 +49,20 @@ export function useWallMusic(): WallMusic {
     const started = Date.now();
     try {
       const next = await api.panelMusicState();
-      if (alive.current && asked > settledAt.current) setState(next);
+      if (alive.current && asked > settledAt.current) {
+        latest.current = next;
+        setState(next);
+        const w = watch.current;
+        if (w && (wallStarted(next, w) || Date.now() - w.at > WALL_START_WATCH_MS)) {
+          watch.current = null;
+          setStarting(false);
+          if (!wallStarted(next, w)) setProblem(w.message);
+        }
+      }
     } catch {
       // The card keeps its last read; the next one tries again.
     } finally {
-      if (alive.current && asked === count.current) timer.current = setTimeout(() => { void read(); }, wallNextRead(started, Date.now()));
+      if (alive.current && asked === count.current) timer.current = setTimeout(() => { void read(); }, watch.current ? WALL_START_READ_MS : wallNextRead(started, Date.now()));
     }
   }, []);
 
@@ -56,20 +75,33 @@ export function useWallMusic(): WallMusic {
     };
   }, [read]);
 
-  const run = useCallback((command: (confirmation?: string) => Promise<WallMusicResult>) => {
+  const run = useCallback((command: (confirmation?: string) => Promise<WallMusicResult>, play = false) => {
     const send = async (confirmation?: string) => {
       setBusy(true);
       setProblem('');
       setQuestion(null);
+      watch.current = null;
+      setStarting(play);
+      const at = Date.now();
+      const before = latest.current;
       try {
         const result = await command(confirmation);
         if (!alive.current) return;
         if ('outcome' in result && result.outcome === 'takeover') {
+          setStarting(false);
           const token = result.confirmation;
           setQuestion({ words: wallTakeoverWords(result), replace: () => { void send(token); }, keep: () => setQuestion(null) });
-        } else setProblem(wallMusicProblem(result));
+        } else if (play && 'outcome' in result && result.outcome === 'unknown' && result.affected.length) {
+          watch.current = { ...wallStartFrom(before, result.affected, at), message: result.message };
+        } else {
+          setStarting(false);
+          setProblem(wallMusicProblem(result));
+        }
       } catch (error) {
-        if (alive.current) setProblem(error instanceof Error && error.message ? error.message : 'The speakers did not answer. Try again in a moment.');
+        if (alive.current) {
+          setStarting(false);
+          setProblem(error instanceof Error && error.message ? error.message : 'The speakers did not answer. Try again in a moment.');
+        }
       } finally {
         settledAt.current = ++count.current;
         if (alive.current) {
@@ -81,5 +113,5 @@ export function useWallMusic(): WallMusic {
     void send();
   }, [read]);
 
-  return { state, busy, problem, question, run };
+  return { state, busy, problem, question, starting, run };
 }
