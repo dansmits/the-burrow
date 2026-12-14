@@ -581,6 +581,9 @@ export class HomeAssistantClient {
       }
       const pairs = new Map<string, string>();
       for (const id of MUSIC_SONOS_SPEAKERS) {
+        // A house without Sonos names Music Assistant players as its rooms (Cast, Alexa, AirPlay…):
+        // such a room is its own player. Only a registry-confirmed MA entity pairs to itself.
+        if (entities.some(e => e.entity_id === id && e.platform === 'music_assistant')) { pairs.set(id, id); continue; }
         const room = entities.find(e => e.entity_id === id && e.platform === 'sonos');
         const rings = identifiers.get(room?.device_id) ?? [];
         const candidates = entities.filter(e => e.platform === 'music_assistant' && /^media_player\.[a-z0-9_]+$/.test(e.entity_id) && (identifiers.get(e.device_id) ?? []).some(r => rings.includes(r)));
