@@ -1,7 +1,7 @@
 import type { DB } from '../../db.ts';
 import { badRequest } from '../../lib/http.ts';
 import { hasLineBreak } from '../../lib/text.ts';
-import { musicArtwork, musicIdType } from '../../lib/music-identity.ts';
+import { musicArtwork, musicIdType, portalArtwork, type MusicType } from '../../lib/music-identity.ts';
 
 export const DEFAULT_MA_ENTRY = 'ma_default_entry';
 export const DEFAULT_MA_PROVIDER = 'spotify--default';
@@ -82,14 +82,14 @@ export const ROOM_NAMES: Record<string, string> = new Proxy({} as Record<string,
     return Object.getOwnPropertyDescriptor(resolveRoomNames(), prop);
   },
 });
-export type MusicItem = { id: string; type: 'track' | 'album' | 'artist' | 'playlist'; title: string; subtitle: string; art: string | null };
+export type MusicItem = { id: string; type: MusicType; title: string; subtitle: string; art: string | null };
 export function musicItem(value: unknown): MusicItem {
   const item = value as MusicItem;
   if (!item || !musicIdType(item.id)
     || item.type !== musicIdType(item.id) || typeof item.title !== 'string' || !item.title.trim() || item.title.length > 200
     || typeof item.subtitle !== 'string' || item.subtitle.length > 200 || hasLineBreak(item.title) || hasLineBreak(item.subtitle)
-    || !(item.art === null || musicArtwork(item.art))) throw badRequest('Choose a Spotify song, album, artist or playlist.');
-  return { id: item.id, type: item.type, title: item.title, subtitle: item.subtitle, art: item.art };
+    || !(item.art === null || musicArtwork(item.art))) throw badRequest('Choose a song, album, artist, playlist or station.');
+  return { id: item.id, type: item.type, title: item.title, subtitle: item.subtitle, art: portalArtwork(item.art) };
 }
 export function roomId(value: unknown): string {
   if (typeof value !== 'string' || !Object.hasOwn(ROOM_NAMES, value)) throw badRequest('Choose a room in the house.');
@@ -111,4 +111,6 @@ export const migrations = [{ name: 'music', sql: `
 ` }, { name: 'music-queue-anchors', sql: `
   ALTER TABLE music_play_records ADD COLUMN current_item_id TEXT;
   ALTER TABLE music_play_records ADD COLUMN next_item_id TEXT;
+` }, { name: 'music-wall-recents', sql: `
+  CREATE TABLE music_wall_recents (id TEXT PRIMARY KEY, item TEXT NOT NULL, at TEXT NOT NULL);
 ` }];

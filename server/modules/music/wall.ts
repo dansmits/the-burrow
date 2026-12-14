@@ -5,10 +5,12 @@ import { DEMO_MUSIC_PLAYLISTS, isMusicDemo, sharedMusicHomeAssistant as sharedHo
 import { badRequest, json, notFound } from '../../lib/http.ts';
 import { inNets, wallNets } from '../../lib/nets.ts';
 import type { Ctx, PanelApiCtx } from '../../module.ts';
-import { savedPlaylists } from './catalogue.ts';
+import { savedPlaylists, searchCatalogue } from './catalogue.ts';
+import { browseAllowed, openItem, readArt, readFolder, type MusicEntry } from './assistant.ts';
+import { panelArtwork } from '../../lib/music-identity.ts';
 import { controlMusic, groupMusic, playMusic } from './commands.ts';
 import { pairedMusicPlayers, roomState } from './state.ts';
-import { ROOM_NAMES, roomId, type MusicItem } from './store.ts';
+import { musicItem, ROOM_NAMES, roomId, type MusicItem } from './store.ts';
 
 /**
  * MUSIC ON THE KITCHEN WALL (run ISA burrow-wall-command-center F5, pass 2).
@@ -20,11 +22,14 @@ import { ROOM_NAMES, roomId, type MusicItem } from './store.ts';
  * wall as `null`, which owns nothing and asks before replacing a family
  * member's music (ISC-215).
  *
- * The wall plays only what someone in the family has hearted, as a playlist
- * or an album (Alex, 2026-11-24: "Everyone's hearts"; ISC-64, ISC-216), then
- * the house's saved playlists in its Music Assistant library, so no request
- * from the wall can name an announcement, a dinner call or any other media
- * (ISC-68). Volume has no ceiling below the phone's (Alex: "No limits").
+ * The card's quick picks are what someone in the family has hearted, as a
+ * playlist or an album (Alex, 2026-11-24: "Everyone's hearts"; ISC-64,
+ * ISC-216), then the house's saved playlists in its Music Assistant library.
+ * Browse and search (Dan, 2026-12-14) reach every Music Assistant source, so
+ * the wall also plays any Music Assistant item: `musicItem` accepts only
+ * Music Assistant's own ids, so no request from the wall can name an
+ * announcement, a dinner call, a camera or any other media (ISC-68). Volume
+ * has no ceiling below the phone's (Alex: "No limits").
  */
 
 const WALL_ACTOR = {
@@ -113,6 +118,22 @@ export function wallLists(db: DB, saved: WallList[] = []): WallList[] {
   return lists;
 }
 
+/** The wall's last five plays, newest first: Browse's "Jump back in" row. */
+export const WALL_RECENTS = 5;
+export function wallRecents(db: DB): MusicItem[] {
+  return db.query<{ item: string }, [number]>('SELECT item FROM music_wall_recents ORDER BY at DESC, id LIMIT ?').all(WALL_RECENTS)
+    .flatMap(row => { try { return [musicItem(JSON.parse(row.item))]; } catch { return []; } });
+}
+function rememberWallPlay(db: DB, item: MusicItem): void {
+  db.transaction(() => {
+    db.query('INSERT INTO music_wall_recents VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET item=excluded.item,at=excluded.at').run(item.id, JSON.stringify(item), new Date().toISOString());
+    db.query('DELETE FROM music_wall_recents WHERE id NOT IN (SELECT id FROM music_wall_recents ORDER BY at DESC, id LIMIT ?)').run(WALL_RECENTS);
+  }).immediate();
+}
+const onWall = (item: MusicItem): MusicItem => ({ ...item, art: panelArtwork(item.art) });
+const entryOnWall = (entry: MusicEntry): MusicEntry => entry.kind === 'item' ? { ...entry, item: onWall(entry.item) } : { ...entry, art: panelArtwork(entry.art) };
+const WALL_BROWSER = 'panel:wall';
+
 async function wallRooms(): Promise<{ connected: boolean; rooms: WallRoom[] }> {
   const client = await sharedHomeAssistant();
   if (!client) return { connected: false, rooms: [] };
@@ -152,7 +173,28 @@ function chosenRooms(raw: unknown): string[] {
 
 export async function musicPanelApi(ctx: PanelApiCtx): Promise<Response | null> {
   if (ctx.method === 'GET' && ctx.subPath === '/state') {
-    return json({ ...await wallRooms(), lists: wallLists(ctx.db, await wallSavedLists()), home: wallHomeRoom() });
+    return json({ ...await wallRooms(), lists: wallLists(ctx.db, await wallSavedLists()), home: wallHomeRoom(), recents: wallRecents(ctx.db).map(onWall) });
+  }
+
+  if (ctx.method === 'GET' && ctx.subPath === '/folder') {
+    browseAllowed(WALL_BROWSER);
+    const folder = await readFolder(new URL(ctx.req.url).searchParams.get('path') ?? '', ctx.req.signal);
+    return json({ ...folder, entries: folder.entries.map(entryOnWall) });
+  }
+
+  if (ctx.method === 'GET' && ctx.subPath === '/open') {
+    browseAllowed(WALL_BROWSER);
+    const opened = await openItem(new URL(ctx.req.url).searchParams.get('id'), ctx.req.signal);
+    return json({ ...opened, songs: opened.songs.map(onWall), entries: opened.entries.map(entryOnWall) });
+  }
+
+  if (ctx.method === 'GET' && ctx.subPath === '/search') {
+    const { sections, message } = await searchCatalogue(WALL_BROWSER, new URL(ctx.req.url).searchParams.get('q') ?? '', ctx.req.signal);
+    return json({ sections: Object.fromEntries(Object.entries(sections).map(([key, list]) => [key, list.map(onWall)])), message });
+  }
+
+  if (ctx.method === 'GET' && ctx.subPath === '/art') {
+    return readArt(new URL(ctx.req.url).searchParams.get('id'));
   }
 
   if (ctx.method === 'POST' && ctx.subPath === '/control') {
@@ -170,14 +212,21 @@ export async function musicPanelApi(ctx: PanelApiCtx): Promise<Response | null> 
   if (ctx.method === 'POST' && ctx.subPath === '/play') {
     const nets = wallNets() ?? '127.0.0.1,::1';
     if (!inNets(ctx.ip || '127.0.0.1', nets)) throw notFound();
-    const body = await ctx.body<{ id?: unknown; rooms?: unknown; confirmation?: unknown }>();
-    const list = wallLists(ctx.db, await wallSavedLists()).find((l) => l.id === body?.id);
-    if (!list) throw badRequest('Only hearted music and the saved playlists play from the wall.');
+    const body = await ctx.body<{ id?: unknown; item?: unknown; rooms?: unknown; confirmation?: unknown; shuffle?: unknown }>();
+    // A quick pick names its list by id; anything opened in Browse or found in search is sent whole.
+    let item: MusicItem;
+    if (body?.item !== undefined) item = musicItem(body.item);
+    else {
+      const list = wallLists(ctx.db, await wallSavedLists()).find((l) => l.id === body?.id);
+      if (!list) throw badRequest('That quick pick is no longer on the wall. Choose it again in Browse.');
+      item = { ...list, art: null };
+    }
+    if (body.shuffle !== undefined && typeof body.shuffle !== 'boolean') throw badRequest('Choose Play or Shuffle.');
     const rooms = await reachable(body.rooms === undefined ? [wallHomeRoom()] : chosenRooms(body.rooms));
     if (!rooms.length) throw badRequest("Can't reach those rooms. Check the speakers are plugged in, or choose another room.");
-    const item: MusicItem = { ...list, art: null };
-    const result = await playMusic(wallCtx(ctx), null, { room: rooms[0], rooms, item, enqueue: 'replace', confirmation: body.confirmation });
-    audit(ctx.db, WALL_ACTOR, 'music.panel.play', null, { rooms: rooms.length, outcome: outcomeOf(result) });
+    const result = await playMusic(wallCtx(ctx), null, { room: rooms[0], rooms, item, enqueue: 'replace', shuffle: body.shuffle, confirmation: body.confirmation });
+    if ('outcome' in result && (result.outcome === 'confirmed' || result.outcome === 'unknown')) rememberWallPlay(ctx.db, item);
+    audit(ctx.db, WALL_ACTOR, 'music.panel.play', null, { rooms: rooms.length, type: item.type, outcome: outcomeOf(result) });
     return json(result);
   }
 

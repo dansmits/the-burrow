@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
-import { api, type MapPanelBlock, type WallMusicList } from '../../api.ts';
+import { api, type MapPanelBlock, type MusicItem, type WallMusicList } from '../../api.ts';
 import { musicCard } from './music.ts';
 import { wallKeepRoom, wallMusicChips, wallNowPlaying, wallPlayRooms } from './music-live.ts';
 import { useWallMusic, type WallMusic } from './useWallMusic.ts';
 import { MusicAsk, MusicSheet } from './MusicSheet.tsx';
+import { MusicBrowse } from './MusicBrowse.tsx';
 
 const BACK = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2.5v14H6zM20 5v14L9.5 12z" /></svg>;
 const NEXT = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 5H18v14h-2.5zM4 5l10.5 7L4 19z" /></svg>;
 const PAUSE = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4.5v14H6zM13.5 5H18v14h-4.5z" /></svg>;
 const PLAY = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l12-7z" /></svg>;
+const BROWSE = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7" /><circle cx="18" cy="16" r="3" /><path d="m20.2 18.2 2 2" /></svg>;
 
 /**
  * MUSIC on the home board. Pass 2 (run ISA burrow-wall-command-center F5):
@@ -18,6 +20,8 @@ const PLAY = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l12-7z"
  * pass 1: what the Map block's media players report, with play or pause
  * through the Map media route (music.ts). Playing is told by the word, the
  * turning record and the button's own label, never by colour alone (ISC-9).
+ * Browse (Dan, 2026-12-14) opens every Music Assistant source full screen; the
+ * quick picks stay on the card beside it.
  */
 export function MusicCard({
   map,
@@ -38,6 +42,7 @@ export function MusicCard({
   const own = useWallMusic();
   const live = music ?? own;
   const [open, setOpen] = useState(false);
+  const [browsing, setBrowsing] = useState(false);
   const [chosen, setChosen] = useState<string[]>([]);
   const view = musicCard(map, last);
   // The room the wall itself paused, and when: the card keeps it until it is played again or a while passes.
@@ -93,6 +98,11 @@ export function MusicCard({
     const rooms = wallPlayRooms(state, chosen);
     live.run((confirmation) => api.panelMusicPlay(list.id, rooms, confirmation));
   };
+  const playItem = (item: MusicItem, shuffle: boolean) => {
+    const rooms = wallPlayRooms(state, chosen);
+    setBrowsing(false);
+    live.run((confirmation) => api.panelMusicPlayItem(item, rooms, shuffle, confirmation));
+  };
   const control = (action: 'play' | 'pause' | 'next' | 'back') => {
     if (!np) return;
     if (action === 'pause') setPausedHere({ room: np.room, at: Date.now() });
@@ -128,11 +138,12 @@ export function MusicCard({
             <div className="wall-disc" aria-hidden="true" />
             <div>
               <b>{lost ? 'Not sure what is playing' : 'Nothing playing'}</b>
-              <span>{lost ? 'The speakers are not answering' : state.lists.length ? `Tap a list to play it in ${where}` : 'Heart a playlist in Music to play it here'}</span>
+              <span>{lost ? 'The speakers are not answering' : state.lists.length ? `Tap a list to play it in ${where}` : `Browse to play something in ${where}`}</span>
             </div>
           </div>
         )}
         <div className="wall-chips">
+          <button type="button" className="wall-chip wall-chip-browse" data-music="browse-open" onClick={() => setBrowsing(true)}>{BROWSE}Browse</button>
           {chips.map((list) => (
             <button key={list.id} type="button" className="wall-chip" data-music="list" disabled={live.busy} onClick={() => play(list)}>{list.title}</button>
           ))}
@@ -143,6 +154,17 @@ export function MusicCard({
         </div>
         {live.problem ? <p className="wall-music-line" role="alert">{live.problem}</p> : null}
       </section>
+      {browsing ? (
+        <MusicBrowse
+          recents={state.recents ?? []}
+          where={where}
+          busy={live.busy}
+          problem={live.problem}
+          onPlay={playItem}
+          onRooms={() => setOpen(true)}
+          onClose={() => setBrowsing(false)}
+        />
+      ) : null}
       {open ? (
         <MusicSheet
           state={state}

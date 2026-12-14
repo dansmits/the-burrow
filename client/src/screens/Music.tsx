@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { api, isRefusal, type MusicBrowse, type MusicGroup, type MusicItem, type MusicPlay, type MusicQuestion, type MusicQueue, type MusicResult, type MusicRoom, type MusicRooms, type MusicSections, type Person } from '../api.ts';
+import { api, isRefusal, type MusicBrowse, type MusicEntry, type MusicFolder, type MusicGroup, type MusicItem, type MusicPlay, type MusicQuestion, type MusicQueue, type MusicResult, type MusicRoom, type MusicRooms, type MusicSections, type Person } from '../api.ts';
 import { createVolumeSender, createVolumeSettler } from '../music-volume.ts';
 import { musicFailure } from '../music-errors.ts';
 import { scheduleMusicSearch } from '../music-search.ts';
@@ -10,11 +10,12 @@ import { Icon } from '../icons.tsx';
 import { readSince, saveLanded } from '../draft.ts';
 import { kept } from '../kept.ts';
 import { back, forgetOpened, initialOpened, useOpened } from '../navigation.ts';
+import { musicSource, musicSourceOrder } from '../music-source.ts';
 
 /** An album's or artist's opened level (O18): the item's id, never the item. */
 type MusicCollectionLevel = string;
 
-const labels = { track: 'Song', album: 'Album', artist: 'Artist', playlist: 'Playlist' };
+const labels = { track: 'Song', album: 'Album', artist: 'Artist', playlist: 'Playlist', radio: 'Station' };
 // The transport triangles carry U+FE0E (text presentation): without it iOS
 // draws ▶ and ◀ as blue emoji tiles inside the red Play disc (phone pass P6).
 const PLAY = '▶︎';
@@ -94,12 +95,25 @@ export function ItemList({ items, favorites, pending, open, heart, play }: { ite
   return <div className="mu-list">{items.map(item => {
     const saved = favorites.some(f => f.id === item.id);
     return <div className="mu-row" key={item.id}>
-      <button className="mu-item" onClick={() => open(item)} disabled={pending}><Art src={item.art} title={item.title} /><span className="mu-text"><b>{item.title}</b><small>{labels[item.type]}{item.subtitle ? ` · ${item.subtitle}` : ''}</small></span></button>
+      <button className="mu-item" onClick={() => open(item)} disabled={pending}><Art src={item.art} title={item.title} /><span className="mu-text"><b>{item.title}</b><small>{labels[item.type]}{fromElsewhere(item) ? ` · ${musicSource(item.id).name}` : ''}{item.subtitle ? ` · ${item.subtitle}` : ''}</small></span></button>
       <button className="mu-icon" aria-label={saved ? `Unsave ${item.title}` : `Save ${item.title}`} aria-pressed={saved} disabled={pending} onClick={() => heart(item, !saved)}>{saved ? '♥' : '♡'}</button>
       <button className="mu-icon" aria-label={`More for ${item.title}`} aria-expanded={menu === item.id} onClick={() => setMenu(menu === item.id ? null : item.id)}>•••</button>
       {menu === item.id ? <div className="mu-menu">{[['Play now', 'replace'], ['Play next', 'next'], ['Add to Up next', 'add']].map(([label, enqueue]) => <button disabled={pending} key={enqueue} onClick={() => { setMenu(null); play(item, enqueue as MusicPlay['enqueue']); }}>{label}</button>)}</div> : null}
     </div>;
   })}</div>;
+}
+/** A station or item from a source other than Spotify or the library says where it is from (phone P4). */
+const fromElsewhere = (item: MusicItem) => { const key = musicSource(item.id).key; return key === 'siriusxm' || key === 'other'; };
+/** How many entries of a long folder (SiriusXM has hundreds of stations) show before "Show more". */
+const FOLDER_STEP = 50;
+/** One Browse level on the phone (P2, P3): folders open, ▶ plays, and a playlist, album or artist opens to its songs. */
+export function EntryList({ entries, pending, openFolder, openItem, play }: { entries: MusicEntry[]; pending: boolean; openFolder: (path: string, title: string) => void; openItem: (item: MusicItem) => void; play: (item: MusicItem) => void }) {
+  return <div className="mu-list">{entries.map(entry => entry.kind === 'folder'
+    ? <div className="mu-row" key={entry.path}><button className="mu-item" disabled={pending} onClick={() => openFolder(entry.path, entry.title)}><Art src={entry.art} title={entry.title} /><span className="mu-text"><b>{entry.title}</b><small>{entry.subtitle || 'Folder'}</small></span></button><span className="mu-icon mu-chev" aria-hidden="true">›</span></div>
+    : <div className="mu-row" key={entry.item.id}>
+      <button className="mu-item" disabled={pending} onClick={() => ['playlist', 'album', 'artist'].includes(entry.item.type) ? openItem(entry.item) : play(entry.item)}><Art src={entry.item.art} title={entry.item.title} /><span className="mu-text"><b>{entry.item.title}</b><small>{labels[entry.item.type]}{fromElsewhere(entry.item) ? ` · ${musicSource(entry.item.id).name}` : ''}{entry.item.subtitle ? ` · ${entry.item.subtitle}` : ''}</small></span></button>
+      <button className="mu-play mu-row-play" aria-label={`Play ${entry.item.title}`} disabled={pending} onClick={() => play(entry.item)}><Icon name="play" /></button>
+    </div>)}</div>;
 }
 type Run = (confirmation?: string) => Promise<MusicResult>;
 export function MusicRoomNow({ room, compact = false }: { room: MusicRoom; compact?: boolean }) {
@@ -152,7 +166,13 @@ export function Music({ me, go }: { me: Person; go: (path: string) => void }) {
     const lists = id === null ? undefined : kept(() => api.musicBrowse());
     return { id, item: lists ? [...lists.favorites, ...lists.recents, ...lists.playlists].find(item => item.id === id) ?? null : null };
   });
-  const [pane, setPane] = useState<'browse' | 'now' | 'collection'>(() =>
+  // Browse (phone P1–P3): Music Assistant's sources, then one folder level at a time.
+  const [sources, setSources] = useState<MusicFolder | null>(null);
+  const [folders, setFolders] = useState<{ path: string; title: string }[]>([]);
+  const [folder, setFolder] = useState<MusicFolder | null>(null);
+  const [folderGenre, setFolderGenre] = useState<string | null>(null);
+  const [folderShown, setFolderShown] = useState(FOLDER_STEP);
+  const [pane, setPane] = useState<'browse' | 'now' | 'collection' | 'folder'>(() =>
     reopenedCollection.item !== null ? 'collection' : initialOpened<'now'>('music:now') !== null ? 'now' : 'browse');
   const [sheet, setSheet] = useState(false);
   const [collection, setCollection] = useState<MusicItem | null>(reopenedCollection.item); const [tracks, setTracks] = useState<MusicItem[]>([]); const [collectionNote, setCollectionNote] = useState(() => reopenedCollection.item ? 'Loading songs…' : '');
@@ -169,6 +189,15 @@ export function Music({ me, go }: { me: Person; go: (path: string) => void }) {
     return true;
   });
   useEffect(() => { if (reopenedCollection.id !== null && reopenedCollection.item === null) forgetOpened('music:collection'); }, []);
+  useEffect(() => { const controller = new AbortController(); api.musicFolder('', controller.signal).then(result => { if (!controller.signal.aborted) setSources(result); }).catch(() => { /* Browse stays hidden until the library answers */ }); return () => controller.abort(); }, [me.id]);
+  const folderPath = folders.at(-1)?.path ?? null;
+  useEffect(() => {
+    setFolder(null); setFolderGenre(null); setFolderShown(FOLDER_STEP);
+    if (folderPath === null) return; const controller = new AbortController();
+    api.musicFolder(folderPath, controller.signal).then(result => { if (!controller.signal.aborted) setFolder(result); }).catch(e => { if (!controller.signal.aborted) { setFolder({ path: folderPath, entries: [], genres: [], message: musicFailure('browse', e) }); } });
+    return () => controller.abort();
+  }, [folderPath]);
+  const openFolder = (path: string, title: string) => { setFolders(current => [...current, { path, title }]); setPane('folder'); };
   const [queue, setQueue] = useState<MusicQueue | null>(null); const [pending, setPending] = useState(false); const sending = useRef(false);
   const [queueState, setQueueState] = useState<'loading' | 'ready' | 'unavailable'>('loading');
   const volumeSender = useRef<ReturnType<typeof createVolumeSender> | null>(null);
@@ -231,8 +260,8 @@ export function Music({ me, go }: { me: Person; go: (path: string) => void }) {
     catch (error) { if (mounted.current) setMessage(musicFailure('heart', error)); }
     finally { sending.current = false; if (mounted.current) setPending(false); }
   };
-  const open = (item: MusicItem) => {
-    if (item.type !== 'album' && item.type !== 'artist') { play(item); return; }
+  const open = (item: MusicItem, browsing = false) => {
+    if (item.type !== 'album' && item.type !== 'artist' && !(browsing && item.type === 'playlist')) { play(item); return; }
     setCollection(item); setTracks([]); setPane('collection'); setCollectionNote('Loading songs…');
   };
   useEffect(() => {
@@ -243,16 +272,24 @@ export function Music({ me, go }: { me: Person; go: (path: string) => void }) {
   const items = (list: MusicItem[]) => <ItemList items={list} favorites={browse.favorites} pending={pending} open={open} heart={heart} play={play} />;
   const tiles = (list: MusicItem[]) => <div className="mu-tiles">{list.map(item => <button className="mu-tile" key={item.id} disabled={pending} onClick={() => open(item)}><Art src={item.art} title={item.title} /><b>{item.title}</b><small>{labels[item.type]}{item.subtitle ? ` · ${item.subtitle}` : ''}</small></button>)}</div>;
   const group = (body: MusicGroup) => void execute(confirmation => api.musicGroup({ ...body, confirmation }));
-  const heading = pane === 'now' ? 'Now Playing' : pane === 'collection' ? labels[collection?.type ?? 'album'] : query ? 'Search' : 'Music';
+  const heading = pane === 'now' ? 'Now Playing' : pane === 'collection' ? labels[collection?.type ?? 'album'] : pane === 'folder' ? 'Browse' : query ? 'Search' : 'Music';
+  const backFromPane = () => { if (pane === 'folder' && folders.length > 1) { setFolders(current => current.slice(0, -1)); return; } if (pane === 'collection' && folders.length) { setPane('folder'); return; } setFolders([]); setPane('browse'); };
+  const sourceEntries = musicSourceOrder((sources?.entries ?? []).filter((e): e is Extract<MusicEntry, { kind: 'folder' }> => e.kind === 'folder'));
+  const folderEntries = folder ? (folderGenre === null ? folder.entries : folder.entries.filter(e => e.kind === 'item' && e.genres.includes(folderGenre))) : [];
   // The desk masthead sits beside the page root, not inside it: Music's own
   // paragraph type would otherwise restyle the shared masthead's lines.
   return <><DeskMasthead heading={heading} title="Music" sub={heading === 'Music' ? 'Your music, around the house' : heading} /><main className="mu-music">
-    <header className="mu-top"><button className="mu-icon" aria-label={pane === 'browse' ? 'Back to Home' : 'Back to browse'} onClick={() => pane === 'browse' ? back('/', go) : setPane('browse')}>‹</button></header>
+    <header className="mu-top"><button className="mu-icon" aria-label={pane === 'browse' ? 'Back to Home' : 'Back to browse'} onClick={() => pane === 'browse' ? back('/', go) : backFromPane()}>‹</button></header>
     <p className="mu-feedback" role="status" aria-live="polite">{message || browse.message || ''}</p>
     {pane === 'browse' ? <>
       <label className="mu-search">⌕ <input aria-label="Search songs, artists, albums, playlists" placeholder="Songs, artists, albums, playlists" maxLength={120} value={query} onChange={e => { const value = e.currentTarget.value; setQuery(value); }} /><button onClick={() => setQuery('')}>Clear</button></label>
-      {query ? <><div className="mu-filters">{(['all', 'songs', 'artists', 'albums', 'playlists'] as const).map(key => <button key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>{key === 'all' ? 'All' : key[0].toUpperCase() + key.slice(1)}</button>)}</div>{searching ? <p role="status">Searching Spotify…</p> : sections ? Object.entries(sections).filter(([key]) => filter === 'all' || key === filter).map(([key, list]) => <section key={key}><h2>{key}</h2>{list.length ? items(list) : <p>No {key} found.</p>}</section>) : null}</>
-        : <><section><h2>My favorites ♡</h2>{browse.favorites.length ? tiles(browse.favorites) : <p>Heart something to keep it here.</p>}</section><section><h2>Recently played</h2>{browse.recents.length ? tiles(browse.recents) : <p>Your last plays will appear here.</p>}</section><section><h2>Family playlists</h2>{browse.playlists.length ? items(browse.playlists) : <p>No saved Spotify playlists to show yet.</p>}</section></>}
+      {query ? <><div className="mu-filters">{(['all', 'songs', 'artists', 'albums', 'playlists', 'radio'] as const).map(key => <button key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>{key === 'all' ? 'All' : key[0].toUpperCase() + key.slice(1)}</button>)}</div>{searching ? <p role="status">Searching…</p> : sections ? Object.entries(sections).filter(([key]) => filter === 'all' || key === filter).map(([key, list]) => <section key={key}><h2>{key}</h2>{list.length ? items(list) : <p>No {key} found.</p>}</section>) : null}</>
+        : <><section><h2>My favorites ♡</h2>{browse.favorites.length ? tiles(browse.favorites) : <p>Heart something to keep it here.</p>}</section><section><h2>Recently played</h2>{browse.recents.length ? tiles(browse.recents) : <p>Your last plays will appear here.</p>}</section><section><h2>Family playlists</h2>{browse.playlists.length ? items(browse.playlists) : <p>No saved Spotify playlists to show yet.</p>}</section>{sourceEntries.length ? <section className="mu-browse"><h2>Browse</h2><EntryList entries={sourceEntries} pending={pending} openFolder={openFolder} openItem={item => open(item, true)} play={play} /></section> : null}</>}
+    </> : pane === 'folder' && folders.length ? <>
+      <p className="mu-crumb">{['Browse', ...folders.map(f => f.title)].join(' › ')}</p>
+      {folder?.genres.length ? <div className="mu-filters" role="group" aria-label="Genres"><button aria-pressed={folderGenre === null} onClick={() => { setFolderGenre(null); setFolderShown(FOLDER_STEP); }}>All</button>{folder.genres.map(g => <button key={g} aria-pressed={folderGenre === g} onClick={() => { setFolderGenre(g); setFolderShown(FOLDER_STEP); }}>{g}</button>)}</div> : null}
+      {!folder ? <p role="status">Opening…</p> : folderEntries.length ? <EntryList entries={folderEntries.slice(0, folderShown)} pending={pending} openFolder={openFolder} openItem={item => open(item, true)} play={play} /> : <p>{folder.message ?? 'Nothing here yet.'}</p>}
+      {folderEntries.length > folderShown ? <button className="mu-more" onClick={() => setFolderShown(n => n + FOLDER_STEP)}>Show more ({folderEntries.length - folderShown} left)</button> : null}
     </> : pane === 'collection' && collection ? <>
       <div className="mu-collection"><Art src={collection.art} title={collection.title} large /><div><small>{labels[collection.type]}</small><h2>{collection.title}</h2><p>{collection.subtitle}</p></div></div>
       <div className="mu-actions"><button className="mu-primary" disabled={pending} onClick={() => play(collection)}>{PLAY} Play</button><button disabled={pending} onClick={() => play(collection, 'replace', true)}>⤨ Shuffle</button><button aria-pressed={browse.favorites.some(f => f.id === collection.id)} disabled={pending} onClick={() => heart(collection, !browse.favorites.some(f => f.id === collection.id))}>♡ {browse.favorites.some(f => f.id === collection.id) ? 'Saved' : 'Save'}</button></div>

@@ -89,12 +89,12 @@ test('a room speaker from another integration (Cast, Alexa Devices) never pairs 
   } finally { f.client.stop(); }
 });
 
-test('search has four sections with real artwork, browse has saved playlists, and collection pages play as collections', async () => {
+test('search has five sections (stations too) with real artwork, browse has saved playlists, and collection pages play as collections', async () => {
   process.env.BURROW_MUSIC_ASSISTANT_PROVIDER = 'spotify--fixture';
   const f = houseFixture(); await f.client.start(); configureHomeAssistant(f.client); const { app, call } = musicApp();
   try {
     const result = await call('/search?q=fixture');
-    expect(Object.keys(result.sections)).toEqual(['songs', 'artists', 'albums', 'playlists']);
+    expect(Object.keys(result.sections)).toEqual(['songs', 'artists', 'albums', 'playlists', 'radio']);
     expect(result.sections.songs[0]).toEqual({ ...item, art: 'https://i.scdn.co/image/fixture' });
     expect((await call('/browse')).playlists[0].type).toBe('playlist');
     expect((await call('/collection?id=spotify:album:1234567890123456789012&title=Fixture%20album')).tracks[0].title).toBe('Fixture song');

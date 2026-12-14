@@ -3,6 +3,7 @@ import { badRequest, HttpError, tooMany } from '../../lib/http.ts';
 import { normalizeLine } from '../../lib/text.ts';
 import { DEFAULT_MA_ENTRY, DEFAULT_MA_PROVIDER, musicItem, type MusicItem } from './store.ts';
 import { musicArtwork, musicIdType, normalizeMusicId } from '../../lib/music-identity.ts';
+import { musicAssistant, openItem, searchEverywhere } from './assistant.ts';
 
 type RawItem = { uri?: string; media_type?: string; name?: string; image?: string | null; artists?: { name?: string; uri?: string }[]; album?: { name?: string; uri?: string }; provider_mappings?: { provider_domain?: string; provider_instance?: string; item_id?: string }[] };
 // The captured get_library response has no generated/provider flag. Match only
@@ -19,21 +20,23 @@ function normalize(raw: RawItem): MusicItem | null {
   const art = musicArtwork(raw.image);
   return musicItem({ id, type, title: normalizeLine(raw.name).slice(0, 200), subtitle: normalizeLine(raw.artists?.map(a => a.name ?? '').join(', ') ?? '').slice(0, 200), art });
 }
-export type Sections = { songs: MusicItem[]; artists: MusicItem[]; albums: MusicItem[]; playlists: MusicItem[] };
-const empty = (): Sections => ({ songs: [], artists: [], albums: [], playlists: [] });
+export type Sections = { songs: MusicItem[]; artists: MusicItem[]; albums: MusicItem[]; playlists: MusicItem[]; radio: MusicItem[] };
+const empty = (): Sections => ({ songs: [], artists: [], albums: [], playlists: [], radio: [] });
 export async function searchCatalogue(user: string, query: string, signal?: AbortSignal) {
   if (!query.trim() || query.length > 120 || /[\x00-\x1f]/.test(query)) throw badRequest('Type a song or artist name on one line, using at most 120 letters.');
   const recent = (times.get(user) ?? []).filter(t => t > Date.now() - 10000);
   if (recent.length >= 12) throw tooMany('Give the music library a moment.');
   if (times.size >= 128 && !times.has(user)) times.delete(times.keys().next().value!);
   times.set(user, [...recent, Date.now()]);
+  // With Music Assistant's own API, search reaches every source it has, SiriusXM's stations included.
+  if (musicAssistant()) return { sections: await searchEverywhere(query.trim(), signal), message: null, raw: [] as RawItem[] };
   const client = await sharedHomeAssistant(); if (!client) return { sections: empty(), message: 'The music library is not connected yet.', raw: [] as RawItem[] };
   try {
     const response = await client.musicCatalogue('search', { config_entry_id: config().entry, name: query.trim(), media_type: ['track', 'artist', 'album', 'playlist'], limit: 8, library_only: false }, signal) as { service_response?: Record<string, RawItem[]> };
     const r = response.service_response;
     if (!r || !['tracks', 'artists', 'albums', 'playlists'].every(key => Array.isArray(r[key]) && r[key].length <= 100)) throw new Error('Malformed catalogue');
     const section = (key: string) => r[key].map(normalize).filter((i): i is MusicItem => !!i);
-    return { sections: { songs: section('tracks'), artists: section('artists'), albums: section('albums'), playlists: section('playlists') }, message: null, raw: r.tracks };
+    return { sections: { songs: section('tracks'), artists: section('artists'), albums: section('albums'), playlists: section('playlists'), radio: [] as MusicItem[] }, message: null, raw: r.tracks };
   } catch { throw new HttpError(503, 'The music library is unavailable. Try again in a moment.'); }
 }
 export async function savedPlaylists(signal?: AbortSignal) {
@@ -45,6 +48,13 @@ export async function savedPlaylists(signal?: AbortSignal) {
   } catch { return { playlists: [] as MusicItem[], message: 'The saved Spotify playlists could not be loaded.' }; }
 }
 export async function collectionTracks(user: string, id: string, title: string, signal?: AbortSignal) {
+  if (musicAssistant()) {
+    const type = musicIdType(id);
+    if (type !== 'album' && type !== 'artist' && type !== 'playlist') throw badRequest('Choose an album or artist.');
+    const opened = await openItem(id, signal);
+    const tracks = opened.songs.length ? opened.songs : opened.entries.flatMap(e => e.kind === 'item' ? [e.item] : []);
+    return { tracks, message: opened.message ?? '' };
+  }
   if (!/^spotify:(album|artist):[A-Za-z0-9]{22}$/.test(id)) throw badRequest('Choose an album or artist.');
   const found = await searchCatalogue(user, title, signal);
   const provider = config().provider;
