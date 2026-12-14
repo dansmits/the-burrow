@@ -12,14 +12,20 @@ export type PhotoView =
 /**
  * One of the family's Pensieve photos, drawn only from the panel's own
  * Pensieve routes (ISC-22), or a designed fallback in words when there is
- * none (ISC-24). `index` counts turns and wraps.
+ * none (ISC-24). `index` counts turns and wraps. A photo still in its retry
+ * wait after failing to open (`failures` at `now`) is skipped for the next one
+ * that is not, so one missing picture never leaves the card on its fallback
+ * while the day has others to show (Dan 2026-12-14: Immich was still making
+ * thumbnails). Only when every photo of the day is waiting does the card land
+ * on the turn's own photo, which PhotoCard then draws as its fallback.
  */
-export function photoCard(block: PensievePanelBlock | null | undefined, index: number): PhotoView {
+export function photoCard(block: PensievePanelBlock | null | undefined, index: number, failures: PhotoFailures = NO_PHOTO_FAILURES, now = 0): PhotoView {
   if (!block) return { kind: 'empty', line: 'The family photos are not on the wall.' };
   const slides = wallSlides(block);
   if (slides.length === 0) return { kind: 'empty', line: statusLine(block.status, false) ?? 'No photos from this day yet.' };
   const at = ((index % slides.length) + slides.length) % slides.length;
-  const slide = slides[at]!;
+  const shows = slides.findIndex((_, i) => photoShows(slides[(at + i) % slides.length]!.src, failures, now));
+  const slide = slides[(at + Math.max(0, shows)) % slides.length]!;
   return { kind: 'photo', src: slide.src, caption: `On this day, ${slide.year}`, ago: slide.ago };
 }
 

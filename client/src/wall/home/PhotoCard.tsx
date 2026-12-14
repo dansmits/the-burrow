@@ -6,7 +6,8 @@ import { NO_PHOTO_FAILURES, photoCard, photoShows, PHOTO_RETRY_MS, stillWaiting,
  * The tilted photo card: one of the family's Pensieve photos with its year and
  * how long ago (ISC-22). A photo that will not load, or a day with none, shows
  * a designed fallback in words, never a broken image or an empty frame
- * (ISC-24). A photo that would not load is tried again after PHOTO_RETRY_MS.
+ * (ISC-24). A photo that would not load is skipped for the day's next photo,
+ * and tried again after PHOTO_RETRY_MS; the fallback shows only when none opens.
  *
  * While it shows a photo the whole card is one control: a tap opens the
  * memories viewer on that photo (run ISA burrow-wall-memories, ISC-1). The
@@ -32,7 +33,8 @@ export function PhotoCard({ block, index, onOpen }: {
     }, Math.max(0, due));
     return () => window.clearTimeout(timer);
   }, [failures]);
-  const view = photoCard(block, index);
+  // A photo still waiting to be tried again is skipped for the next one that is not (photo.ts).
+  const view = photoCard(block, index, failures, Date.now());
   const showing = view.kind === 'photo' && photoShows(view.src, failures, Date.now());
   const failed = (src: string) => {
     // Read the address and the time now, never inside the updater (CLAUDE.md, React event lifetime).

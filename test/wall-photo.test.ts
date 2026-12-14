@@ -115,6 +115,33 @@ describe('wall photo · empty · a photo that failed to load', () => {
   });
 });
 
+describe('wall photo · skip a photo that would not open', () => {
+  const THREE: PensievePanelBlock = { ...BLOCK, slides: [...BLOCK.slides, { year: 2023, ago: 'three years ago', people: [], place: null, src: '/api/panel/m/pensieve/c' }] };
+  test('a failed photo is skipped for the day\'s next one, so the fallback only shows when none opens', () => {
+    const a = THREE.slides[0]!.src;
+    const b = THREE.slides[1]!.src;
+    const failA = withFailure(NO_PHOTO_FAILURES, a, 1_000);
+    // Immich has no thumbnail for the turn's photo yet: the card shows the next one instead.
+    expect(photoCard(THREE, 0, failA, 2_000)).toMatchObject({ src: b, caption: 'On this day, 2020' });
+    // Two in a row missing: on to the third, wrapping round the day.
+    const failAB = withFailure(failA, b, 1_500);
+    expect(photoCard(THREE, 0, failAB, 2_000)).toMatchObject({ caption: 'On this day, 2023' });
+    expect(photoCard(THREE, 1, failAB, 2_000)).toMatchObject({ caption: 'On this day, 2023' });
+    // Every photo waiting: the turn's own photo, which the card draws as its fallback.
+    const all = withFailure(failAB, THREE.slides[2]!.src, 1_800);
+    const view = photoCard(THREE, 0, all, 2_000);
+    expect(view).toMatchObject({ src: a });
+    if (view.kind !== 'photo') throw new Error('a photo');
+    expect(photoShows(view.src, all, 2_000)).toBe(false);
+    // Once its wait is over the photo is tried again in its own turn.
+    expect(photoCard(THREE, 0, failA, 1_000 + PHOTO_RETRY_MS)).toMatchObject({ src: a });
+    // Without failures the turn is unchanged.
+    expect(photoCard(THREE, 2)).toMatchObject({ caption: 'On this day, 2023' });
+    const card = readFileSync(new URL('../client/src/wall/home/PhotoCard.tsx', import.meta.url), 'utf8');
+    expect(card).toContain('photoCard(block, index, failures, Date.now())');
+  });
+});
+
 describe('wall photo · a photo still loading', () => {
   test('the card is no control until its photo has loaded: a stalled image opens nothing', () => {
     const html = renderToStaticMarkup(createElement(PhotoCard, { block: BLOCK, index: 0, onOpen: () => {} }));
