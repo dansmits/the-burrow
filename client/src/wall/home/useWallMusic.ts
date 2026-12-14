@@ -35,7 +35,8 @@ export function useWallMusic(): WallMusic {
   const [starting, setStarting] = useState(false);
   const latest = useRef<WallMusicState | null>(null);
   // A play the server sent but could not confirm, with the line to show if it never starts.
-  const watch = useRef<(WallStart & { message: string }) | null>(null);
+  // `shown`: the line is already on the card (a speaker error), and is taken back if the room starts after all.
+  const watch = useRef<(WallStart & { message: string; shown: boolean }) | null>(null);
   // Each read and each finished command takes the next number; a read older than the last command is dropped.
   const count = useRef(0);
   const settledAt = useRef(0);
@@ -57,6 +58,7 @@ export function useWallMusic(): WallMusic {
           watch.current = null;
           setStarting(false);
           if (!wallStarted(next, w)) setProblem(w.message);
+          else if (w.shown) setProblem('');
         }
       }
     } catch {
@@ -92,7 +94,12 @@ export function useWallMusic(): WallMusic {
           const token = result.confirmation;
           setQuestion({ words: wallTakeoverWords(result), replace: () => { void send(token); }, keep: () => setQuestion(null) });
         } else if (play && 'outcome' in result && result.outcome === 'unknown' && result.affected.length) {
-          watch.current = { ...wallStartFrom(before, result.affected, at), message: result.message };
+          watch.current = { ...wallStartFrom(before, result.affected, at), message: result.message, shown: false };
+        } else if (play && 'ok' in result && result.reason === 'speaker_error' && result.affected?.length) {
+          // Said at once, but some speakers start anyway a moment later: keep watching and take it back if so.
+          setStarting(false);
+          setProblem(wallMusicProblem(result));
+          watch.current = { ...wallStartFrom(before, result.affected, at), message: wallMusicProblem(result), shown: true };
         } else {
           setStarting(false);
           setProblem(wallMusicProblem(result));

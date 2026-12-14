@@ -2417,7 +2417,8 @@ export type WallMusicResult =
   | { outcome: 'confirmed'; affected: string[] }
   | { outcome: 'unknown'; affected: string[]; message: string }
   | { outcome: 'takeover'; confirmation: string; question: { people: { room: string; name: string; title: string; tv: boolean }[]; requested?: string; rooms: string[]; grouped_message: string | null } }
-  | { ok: false; reason: string; message?: string };
+  /** `speaker_error`: the speaker reported a problem and had not started; `affected` are the rooms the wall keeps watching. */
+  | { ok: false; reason: string; message?: string; affected?: string[] };
 
 class ApiError extends Error {
   constructor(readonly status: number, message: string, readonly code?: string, readonly body?: unknown) {

@@ -122,6 +122,15 @@ function groupRooms(client: HomeAssistantClient, players: Map<string, string>, s
 }
 const unknown = (affected: string[]) => ({ outcome: 'unknown' as const, affected, message: 'The command was sent; the speaker result is unknown. Check the rooms before trying again.' });
 /**
+ * Home Assistant answered the play with an error and the room has not started. Not proof it never
+ * will (Dan's Echo, 2026-12-14, played a station after reporting "Music provider music is not
+ * available"), so `affected` lets the wall keep watching and take the line back if it starts.
+ */
+const speakerError = (room: string, affected: string[]) => ({
+  ok: false as const, reason: 'speaker_error' as const, affected,
+  message: `The ${ROOM_NAMES[room] ?? 'room'} speaker reported a problem and didn't start. Try again, or check the speaker in Music Assistant.`,
+});
+/**
  * `user` is the family member playing, or `null` for the kitchen wall (run ISA
  * burrow-wall-command-center F5): the wall's music belongs to nobody, so it
  * leaves no play record, recent or last room, and asks before it replaces a
@@ -169,8 +178,16 @@ export async function playMusic(ctx: Ctx, user: string | null, raw: unknown) {
       await client.sonosService(room, 'join', { group_members: affected.filter(id => id !== room) }, signal);
       if (!await client.observeEntities(affected, signal) || affected.some(id => JSON.stringify([...roomState(client, id).members].sort()) !== JSON.stringify([...affected].sort()))) return unknown(affected);
     }
-    await client.musicService(room, 'music_assistant', 'play_media', { media_id: item.id, media_type: item.type, enqueue }, signal);
-    if (b.shuffle === true && (enqueue === 'replace' || enqueue === 'play')) await client.musicService(room, 'media_player', 'shuffle_set', { shuffle: true }, signal);
+    // An error answer (400 or 500: Music Assistant or the speaker raised it) is remembered, not trusted at once:
+    // the room is still checked, and only a room that has not started is reported as a problem.
+    let errored = false;
+    try {
+      await client.musicService(room, 'music_assistant', 'play_media', { media_id: item.id, media_type: item.type, enqueue }, signal);
+    } catch (error) {
+      if (!(error instanceof MusicServiceError) || (error.status !== 400 && error.status !== 500)) throw error;
+      errored = true;
+    }
+    if (!errored && b.shuffle === true && (enqueue === 'replace' || enqueue === 'play')) await client.musicService(room, 'media_player', 'shuffle_set', { shuffle: true }, signal);
     for (let attempt = 0; attempt < 6; attempt++) {
       if (attempt) await new Promise(resolve => setTimeout(resolve, 400));
       if (!await client.observeEntities(affected, signal)) continue;
@@ -212,7 +229,7 @@ export async function playMusic(ctx: Ctx, user: string | null, raw: unknown) {
         return { outcome: 'confirmed' as const, affected };
       }
     }
-    return unknown(affected);
+    return errored ? speakerError(room, affected) : unknown(affected);
   } catch (error) {
     if (dispatched) return unknown(affected);
     if (error instanceof HttpError) throw error;
