@@ -198,3 +198,55 @@ test('the wall\'s play, control and group keep the Music page\'s 30 s allowance 
   for (const action of ['play', 'control', 'group']) expect(requestTimeoutSeconds('POST', `/api/panel/m/music/${action}`)).toBe(30);
   expect(requestTimeoutSeconds('GET', '/api/panel/m/music/state')).toBeNull();
 });
+
+// The house's saved playlists join the hearted lists (2026-12-14: "pull everything under playlists").
+const saved = (uri: string, name: string) => ({ uri, media_type: 'playlist', name, artists: [], image: null });
+const library = (...items: unknown[]) => ({ changed_states: [], service_response: { items } });
+
+test('saved playlists: the library\'s playlists follow the hearted lists, once each, without Music Assistant\'s generated mixes', async () => {
+  process.env.BURROW_MUSIC_ASSISTANT_PROVIDER = 'spotify--fixture';
+  const s = await setup();
+  try {
+    s.f.catalogue(undefined, library(
+      saved('library://playlist/10', '2000s Hip-Hop'),
+      saved('library://playlist/4', '500 Random tracks (from library)'),
+      saved(`spotify--fixture://playlist/${id22(1)}`, 'Playlist 1'),
+      saved('library://playlist/22', '90s Pop'),
+    ));
+    await s.heart(playlist(1)); s.f.tick();
+    await s.heart(album(2)); s.f.tick();
+    const at = (id: string, minutes: number) => s.app.db.query('UPDATE music_hearts SET at=? WHERE spotify_id=?').run(new Date(Date.UTC(2026, 11, 14, 7, minutes)).toISOString(), id);
+    at(playlist(1).id, 1); at(album(2).id, 2);
+    const state = await s.wall('/state');
+    expect(state.lists.map((l: any) => l.title)).toEqual(['Album 2', 'Playlist 1', '2000s Hip-Hop', '90s Pop']);
+    expect(state.lists[2]).toEqual({ id: 'library://playlist/10', type: 'playlist', title: '2000s Hip-Hop', subtitle: expect.any(String) });
+  } finally { delete process.env.BURROW_MUSIC_ASSISTANT_PROVIDER; s.done(); }
+});
+
+test('saved playlists play from the wall; a library playlist that is not saved, or a generated mix, is still refused', async () => {
+  const s = await setup();
+  try {
+    s.f.catalogue(undefined, library(saved('library://playlist/10', '2000s Hip-Hop'), saved('library://playlist/4', '500 Random tracks (from library)')));
+    expect((await s.wall('/play', { id: 'library://playlist/10' })).outcome).toBe('confirmed');
+    expect(s.plays().at(-1)!.body).toMatchObject({ entity_id: 'media_player.kitchen_2', media_id: 'library://playlist/10', media_type: 'playlist', enqueue: 'replace' });
+    s.f.tick();
+    await s.wall('/play', { id: 'library://playlist/4' }, 400);
+    await s.wall('/play', { id: 'library://playlist/99' }, 400);
+    expect(s.plays()).toHaveLength(1);
+  } finally { s.done(); }
+});
+
+test('saved playlists are read at most every five minutes, and a failed read keeps the last good list', async () => {
+  const { wallSavedLists, WALL_SAVED_LISTS_MS } = await import('../server/modules/music/wall.ts');
+  const s = await setup();
+  try {
+    s.f.catalogue(undefined, library(saved('library://playlist/10', '2000s Hip-Hop')));
+    const reads = () => s.f.calls.filter(c => c.path.endsWith('/get_library')).length;
+    expect((await wallSavedLists(1_000)).map(l => l.title)).toEqual(['2000s Hip-Hop']);
+    expect((await wallSavedLists(1_000 + WALL_SAVED_LISTS_MS - 1)).map(l => l.title)).toEqual(['2000s Hip-Hop']);
+    expect(reads()).toBe(1);
+    s.f.catalogue(undefined, { changed_states: [], service_response: { nothing: true } });
+    expect((await wallSavedLists(1_000 + WALL_SAVED_LISTS_MS)).map(l => l.title)).toEqual(['2000s Hip-Hop']);
+    expect(reads()).toBe(2);
+  } finally { s.done(); }
+});

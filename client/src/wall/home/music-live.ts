@@ -26,7 +26,7 @@ export function wallKeepRoom(state: WallMusicState, shown: string | null, paused
   if (room.state === 'Playing') return room.id;
   return room.state === 'Paused' && pausedHere?.room === room.id && now - pausedHere.at < WALL_MUSIC_KEEP_PAUSED_MS ? room.id : null;
 }
-/** How many hearted lists sit on the card itself; the rest are in the sheet. */
+/** How many lists (hearted first, then saved playlists) sit on the card itself; the rest are in the sheet. */
 export const WALL_MUSIC_CHIPS = 2;
 /** One tap of − or + on a room's volume. */
 export const WALL_MUSIC_VOLUME_STEP = 0.05;
