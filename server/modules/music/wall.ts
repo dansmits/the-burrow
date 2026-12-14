@@ -5,6 +5,7 @@ import { DEMO_MUSIC_PLAYLISTS, isMusicDemo, sharedMusicHomeAssistant as sharedHo
 import { badRequest, json, notFound } from '../../lib/http.ts';
 import { inNets, wallNets } from '../../lib/nets.ts';
 import type { Ctx, PanelApiCtx } from '../../module.ts';
+import { savedPlaylists } from './catalogue.ts';
 import { controlMusic, groupMusic, playMusic } from './commands.ts';
 import { pairedMusicPlayers, roomState } from './state.ts';
 import { ROOM_NAMES, roomId, type MusicItem } from './store.ts';
@@ -20,9 +21,10 @@ import { ROOM_NAMES, roomId, type MusicItem } from './store.ts';
  * member's music (ISC-215).
  *
  * The wall plays only what someone in the family has hearted, as a playlist
- * or an album (Alex, 2026-11-24: "Everyone's hearts"; ISC-64, ISC-216), so no
- * request from the wall can name an announcement, a dinner call or any other
- * media (ISC-68). Volume has no ceiling below the phone's (Alex: "No limits").
+ * or an album (Alex, 2026-11-24: "Everyone's hearts"; ISC-64, ISC-216), then
+ * the house's saved playlists in its Music Assistant library, so no request
+ * from the wall can name an announcement, a dinner call or any other media
+ * (ISC-68). Volume has no ceiling below the phone's (Alex: "No limits").
  */
 
 const WALL_ACTOR = {
@@ -55,8 +57,30 @@ export type WallRoom = {
   group_names: string[];
 };
 
-/** Every playlist and album a family member has hearted, newest heart first, each once. */
-export function wallLists(db: DB): WallList[] {
+/** How long the wall keeps the library's saved playlists before asking again (the wall polls every 45 s). */
+export const WALL_SAVED_LISTS_MS = 5 * 60_000;
+const savedLists = new WeakMap<object, { at: number; lists: WallList[] }>();
+
+/**
+ * The house's saved playlists in its Music Assistant library, by name, read at most
+ * every five minutes per house connection. A failed read keeps the last good list,
+ * or none: the wall never shows an error for a library that is briefly away.
+ */
+export async function wallSavedLists(now = Date.now()): Promise<WallList[]> {
+  if (isMusicDemo()) return [];
+  const client = await sharedHomeAssistant();
+  if (!client) return [];
+  const kept = savedLists.get(client);
+  if (kept && now - kept.at < WALL_SAVED_LISTS_MS) return kept.lists;
+  const { playlists, message } = await savedPlaylists();
+  if (message) return kept?.lists ?? [];
+  const lists = playlists.map(({ id, type, title, subtitle }): WallList => ({ id, type, title, subtitle }));
+  savedLists.set(client, { at: now, lists });
+  return lists;
+}
+
+/** Every playlist and album a family member has hearted, newest heart first, then the house's saved playlists; each once. */
+export function wallLists(db: DB, saved: WallList[] = []): WallList[] {
   // guests: returns no other person's name: reads only the family's hearted lists (guests left out by role), and no name or person id leaves it
   const rows = db.query<{ spotify_id: string; item: string }, []>(
     `SELECT h.spotify_id, h.item FROM music_hearts h JOIN users u ON u.id = h.user_id
@@ -72,6 +96,11 @@ export function wallLists(db: DB): WallList[] {
     if (item.type !== 'playlist' && item.type !== 'album') continue;
     seen.add(row.spotify_id);
     lists.push({ id: item.id, type: item.type, title: item.title, subtitle: item.subtitle });
+  }
+  for (const list of saved) {
+    if (seen.has(list.id) || list.type !== 'playlist') continue;
+    seen.add(list.id);
+    lists.push(list);
   }
   if (lists.length === 0 && isMusicDemo()) {
     return DEMO_MUSIC_PLAYLISTS.map((p) => ({
@@ -123,7 +152,7 @@ function chosenRooms(raw: unknown): string[] {
 
 export async function musicPanelApi(ctx: PanelApiCtx): Promise<Response | null> {
   if (ctx.method === 'GET' && ctx.subPath === '/state') {
-    return json({ ...await wallRooms(), lists: wallLists(ctx.db), home: wallHomeRoom() });
+    return json({ ...await wallRooms(), lists: wallLists(ctx.db, await wallSavedLists()), home: wallHomeRoom() });
   }
 
   if (ctx.method === 'POST' && ctx.subPath === '/control') {
@@ -142,8 +171,8 @@ export async function musicPanelApi(ctx: PanelApiCtx): Promise<Response | null> 
     const nets = wallNets() ?? '127.0.0.1,::1';
     if (!inNets(ctx.ip || '127.0.0.1', nets)) throw notFound();
     const body = await ctx.body<{ id?: unknown; rooms?: unknown; confirmation?: unknown }>();
-    const list = wallLists(ctx.db).find((l) => l.id === body?.id);
-    if (!list) throw badRequest('Only music someone in the family has hearted plays from the wall.');
+    const list = wallLists(ctx.db, await wallSavedLists()).find((l) => l.id === body?.id);
+    if (!list) throw badRequest('Only hearted music and the saved playlists play from the wall.');
     const rooms = await reachable(body.rooms === undefined ? [wallHomeRoom()] : chosenRooms(body.rooms));
     if (!rooms.length) throw badRequest("Can't reach those rooms. Check the speakers are plugged in, or choose another room.");
     const item: MusicItem = { ...list, art: null };
