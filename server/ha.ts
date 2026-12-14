@@ -166,7 +166,7 @@ function validServiceData(
     if (service === 'get_queue') return keys.length === 0;
     return keys.join() === 'enqueue,media_id,media_type'
       && typeof data.media_id === 'string' && musicIdType(data.media_id) !== null
-      && ['track', 'album', 'artist', 'playlist'].includes(String(data.media_type))
+      && ['track', 'album', 'artist', 'playlist', 'radio'].includes(String(data.media_type))
       && musicIdType(data.media_id) === data.media_type
       && typeof data.enqueue === 'string' && ['play', 'replace', 'next', 'add'].includes(data.enqueue);
   }

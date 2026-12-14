@@ -493,7 +493,7 @@ export function demoImageResponse(path: string): Response {
 // 3. Map, Weather & Music In-Memory Home Assistant Demo Provider (ISC-17, ISC-18)
 // ---------------------------------------------------------------------------
 
-const DEMO_TRACKS = [
+export const DEMO_TRACKS = [
   { id: 'spotify:track:1111111111111111111111', title: 'Sunday Morning Jazz', artist: 'Warm Hearth Trio', album: 'Coffee & Sunlight', duration: 214 },
   { id: 'spotify:track:2222222222222222222222', title: 'Fireside Waltz', artist: 'Warm Hearth Trio', album: 'Coffee & Sunlight', duration: 198 },
   { id: 'spotify:track:3333333333333333333333', title: 'Maple Leaf Stroll', artist: 'Acoustic Pines', album: 'Autumn Trails', duration: 185 },

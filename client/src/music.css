@@ -148,3 +148,6 @@
   .ad-page .ad-work .mu-keeper label{display:grid;grid-template-columns:4.5rem minmax(0,1fr);align-items:center;gap:var(--sp-3)}
   .ad-page .ad-work .mu-keeper select{width:100%;min-height:44px;border-radius:var(--radius-sm);background-color:var(--surface-2);border:1px solid var(--line-soft);font-size:16px}
 }
+.mu-row-play{margin-left:6px}.mu-chev{display:grid;place-items:center;color:var(--ink-3);font-size:26px}
+.mu-crumb{font-size:12px!important;letter-spacing:.12em;text-transform:uppercase;color:var(--on-bg-2);margin:4px 0 8px}
+.mu-more{width:100%;margin:0 0 12px;padding:10px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--ink)}

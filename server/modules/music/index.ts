@@ -10,6 +10,7 @@ import { boundedHABytes } from '../../ha.ts';
 import { sharedMusicHomeAssistant as sharedHomeAssistant } from '../../demo/index.ts';
 import { savedPlaylists, searchCatalogue, collectionTracks } from './catalogue.ts';
 import { musicPanelApi } from './wall.ts';
+import { browseAllowed, openItem, readArt, readFolder } from './assistant.ts';
 
 export function musicPerson(ctx: Ctx): string {
   const id = ctx.actor.kind === 'user' ? ctx.actor.user.id : agentPerson(ctx.db, ctx.actor, ctx.url.searchParams.get('user'));
@@ -49,6 +50,13 @@ export const music: BurrowModule = {
     { method: 'GET', path: '/browse', scope: 'music:read', handler: async ctx => {
       const user = musicPerson(ctx); return { favorites: personalItems(ctx.db, 'music_hearts', user), recents: personalItems(ctx.db, 'music_recents', user), ...await savedPlaylists(ctx.req.signal) };
     } },
+    { method: 'GET', path: '/folder', scope: 'music:read', handler: async ctx => {
+      browseAllowed(musicPerson(ctx)); return readFolder(ctx.url.searchParams.get('path') ?? '', ctx.req.signal);
+    } },
+    { method: 'GET', path: '/open', scope: 'music:read', handler: async ctx => {
+      browseAllowed(musicPerson(ctx)); return openItem(ctx.url.searchParams.get('id'), ctx.req.signal);
+    } },
+    { method: 'GET', path: '/art', scope: 'music:read', handler: ctx => { musicPerson(ctx); return readArt(ctx.url.searchParams.get('id')); } },
     { method: 'GET', path: '/rooms', scope: 'music:read', handler: ctx => roomView(ctx.db, musicPerson(ctx)) },
     { method: 'GET', path: '/keeper', scope: 'music:read', admin: true, handler: ctx => {
       keeperPerson(ctx.db, ctx.actor);

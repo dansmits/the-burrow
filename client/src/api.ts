@@ -2209,7 +2209,14 @@ export type GringottsWidget = {
   diff_dollars: number | null;
 };
 
-export type MusicItem = { id: string; type: 'track' | 'album' | 'artist' | 'playlist'; title: string; subtitle: string; art: string | null };
+export type MusicItem = { id: string; type: 'track' | 'album' | 'artist' | 'playlist' | 'radio'; title: string; subtitle: string; art: string | null };
+/** One thing in a Music Assistant Browse folder: a folder to open, or something to play or open. */
+export type MusicEntry =
+  | { kind: 'folder'; path: string; title: string; subtitle: string; art: string | null }
+  | { kind: 'item'; item: MusicItem; genres: string[] };
+export type MusicFolder = { path: string; entries: MusicEntry[]; genres: string[]; message: string | null };
+/** An opened playlist or album (its songs) or artist (their albums, as entries). */
+export type MusicOpened = { id: string; songs: MusicItem[]; entries: MusicEntry[]; message: string | null };
 export type MusicRoom = {
   id: string; name: string; player?: string | null; state: 'Playing' | 'Paused' | 'Idle' | 'TV audio' | 'Offline'; symbol: string;
   playable: boolean; reason: string | null; title: string; artist: string; art: string | null; position: number; duration: number;
@@ -2218,7 +2225,7 @@ export type MusicRoom = {
 };
 export type MusicRooms = { rooms: MusicRoom[]; target: string | null };
 export type MusicBrowse = { favorites: MusicItem[]; recents: MusicItem[]; playlists: MusicItem[]; message?: string | null };
-export type MusicSections = { songs: MusicItem[]; artists: MusicItem[]; albums: MusicItem[]; playlists: MusicItem[] };
+export type MusicSections = { songs: MusicItem[]; artists: MusicItem[]; albums: MusicItem[]; playlists: MusicItem[]; radio: MusicItem[] };
 export type MusicQueueItem = { queue_item_id: string; name: string; media_item?: { name?: string; uri?: string }; item?: MusicItem | null };
 export type MusicQueue = { source: 'ma' | 'spotify'; items: number; current_index: number; current_item: MusicQueueItem | null; next_item: MusicQueueItem | null; shuffle_enabled: boolean; repeat_mode: string };
 export type MusicQuestion = { people: { room: string; name: string; title: string; tv: boolean }[]; rooms: string[]; grouped_message: string | null; requested?: string; action?: 'add' | 'replace' };
@@ -2402,7 +2409,8 @@ export type WallMusicRoom = {
   group_names: string[];
 };
 export type WallMusicList = { id: string; type: 'playlist' | 'album'; title: string; subtitle: string };
-export type WallMusicState = { connected: boolean; rooms: WallMusicRoom[]; lists: WallMusicList[]; home: string };
+/** `recents`: the wall's last five plays, Browse's "Jump back in" (absent from a server before Browse). */
+export type WallMusicState = { connected: boolean; rooms: WallMusicRoom[]; lists: WallMusicList[]; home: string; recents?: MusicItem[] };
 export type WallMusicAction = 'play' | 'pause' | 'next' | 'back' | 'volume';
 /** What a wall music command answers: confirmed, sent but unconfirmed, refused for a moment, or a question first. */
 export type WallMusicResult =
@@ -2603,7 +2611,7 @@ export function reportWrite(path: string, method: string, ok: boolean,
 }
 
 async function musicCall<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const contexts: Record<string, Parameters<typeof musicFailure>[0]> = { rooms: 'rooms', browse: 'browse', search: 'search', collection: 'collection', queue: 'queue', target: 'target', favorites: 'heart', keeper: 'keeper', 'home-speaker': 'keeper' };
+  const contexts: Record<string, Parameters<typeof musicFailure>[0]> = { rooms: 'rooms', browse: 'browse', folder: 'browse', open: 'collection', search: 'search', collection: 'collection', queue: 'queue', target: 'target', favorites: 'heart', keeper: 'keeper', 'home-speaker': 'keeper' };
   const context = contexts[path.split('/')[4]!.split('?')[0]!] ?? 'command';
   try { return await call<T>(path, init); }
   catch (error) {
@@ -2909,6 +2917,8 @@ export const api = {
     studyWrite<StudyVerseMoved>(`${STUDY}/decks/${enc(slug)}/order`, 'PATCH', input),
   musicRooms: (signal?: AbortSignal) => musicCall<MusicRooms>('/api/m/music/rooms', { signal }),
   musicBrowse: (signal?: AbortSignal) => musicCall<MusicBrowse>('/api/m/music/browse', { signal }),
+  musicFolder: (path: string, signal?: AbortSignal) => musicCall<MusicFolder>(`/api/m/music/folder?path=${encodeURIComponent(path)}`, { signal }),
+  musicOpen: (id: string, signal?: AbortSignal) => musicCall<MusicOpened>(`/api/m/music/open?id=${encodeURIComponent(id)}`, { signal }),
   musicSearch: (query: string, signal?: AbortSignal) => musicCall<{ sections: MusicSections; message: string | null }>(`/api/m/music/search?q=${encodeURIComponent(query)}`, { signal }),
   musicCollection: (item: MusicItem, signal?: AbortSignal) => musicCall<{ tracks: MusicItem[]; message: string }>(`/api/m/music/collection?id=${encodeURIComponent(item.id)}&title=${encodeURIComponent(item.title)}`, { signal }),
   musicQueue: (room: string, signal?: AbortSignal) => musicCall<{ queue: MusicQueue | null }>(`/api/m/music/queue?room=${encodeURIComponent(room)}`, { signal }),
@@ -3695,6 +3705,11 @@ export const api = {
     call<WallMusicResult>('/api/panel/m/music/control', { method: 'POST', body: JSON.stringify({ room, action, value }) }),
   panelMusicPlay: (id: string, rooms: string[] | undefined, confirmation?: string) =>
     call<WallMusicResult>('/api/panel/m/music/play', { method: 'POST', body: JSON.stringify({ id, rooms, confirmation }) }),
+  panelMusicPlayItem: (item: MusicItem, rooms: string[] | undefined, shuffle: boolean, confirmation?: string) =>
+    call<WallMusicResult>('/api/panel/m/music/play', { method: 'POST', body: JSON.stringify({ item, rooms, shuffle, confirmation }) }),
+  panelMusicFolder: (path: string, signal?: AbortSignal) => call<MusicFolder>(`/api/panel/m/music/folder?path=${encodeURIComponent(path)}`, { signal }),
+  panelMusicOpen: (id: string, signal?: AbortSignal) => call<MusicOpened>(`/api/panel/m/music/open?id=${encodeURIComponent(id)}`, { signal }),
+  panelMusicSearch: (query: string, signal?: AbortSignal) => call<{ sections: MusicSections; message: string | null }>(`/api/panel/m/music/search?q=${encodeURIComponent(query)}`, { signal }),
   panelMusicGroup: (room: string, rooms: string[], confirmation?: string) =>
     call<WallMusicResult>('/api/panel/m/music/group', { method: 'POST', body: JSON.stringify({ room, rooms, confirmation }) }),
   async panelMapSnapshot(entityId: string): Promise<Blob> {

@@ -48,6 +48,7 @@ export const NOT_IN_THE_EXPORT: Record<string, string> = {
   music_recents: 'Transient last 30 Burrow-started plays per person, not a listening history.',
   music_last_room: 'Transient last destination; the durable home speaker survives restore.',
   music_play_records: 'Transient attribution of a currently playing house queue; stale after restart.',
+  music_wall_recents: "Transient last five plays from the kitchen wall, its Browse 'Jump back in' row; not a listening history.",
   pensieve_sync:
     "the last good on-this-day set and people list read from the house Immich; Immich is the record, and the next poll rebuilds both within minutes of a restart",
   pensieve_cache:
