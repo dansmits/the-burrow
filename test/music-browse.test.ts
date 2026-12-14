@@ -252,3 +252,19 @@ test('wall: a station is confirmed by its queue even though the speaker shows th
     expect(result.outcome).toBe('confirmed');
   } finally { app.db.close(); f.client.stop(); }
 });
+
+test('wall: a speaker that answers a play with an error and has not started is named, not left unknown, and is not remembered', async () => {
+  const f = houseFixture(); await f.client.start(); configureHomeAssistant(f.client);
+  const { app, wall } = musicApp();
+  try {
+    f.tick(); f.playFailure(500);
+    const answer = await wall('/play', { item: { id: 'siriusxm://radio/big80s', type: 'radio', title: '80s on 8', subtitle: '', art: null } });
+    expect(answer.ok).toBe(false);
+    expect(answer.reason).toBe('speaker_error');
+    expect(answer.message).toMatch(/^The .+ speaker reported a problem and didn't start\./);
+    expect(answer.affected).toHaveLength(1);
+    expect((await wall('/state')).recents).toEqual([]);
+    const audit = app.db.query("SELECT meta FROM audit_log WHERE action='music.panel.play'").get() as { meta: string };
+    expect(JSON.parse(audit.meta).outcome).toBe('speaker_error');
+  } finally { app.db.close(); f.client.stop(); }
+});

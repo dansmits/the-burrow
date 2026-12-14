@@ -52,7 +52,10 @@ for (const mode of ['unchanged', 'failed'] as const) test(`${mode} replacement p
     const original = (await call(`/queue?room=${f.sonos[1]}`)).queue.current_item.queue_item_id;
     if (mode === 'unchanged') f.noConfirm(); else f.playFailure(500);
     const prompt = await call('/play', body, 'nora'); expect(prompt.question.people[0].name).toBe('Leo');
-    expect((await call('/play', { ...body, confirmation: prompt.confirmation }, 'nora')).outcome).toBe('unknown');
+    const answer = await call('/play', { ...body, confirmation: prompt.confirmation }, 'nora');
+    // A speaker that answers with an error and has not started is said plainly; silence stays unknown.
+    if (mode === 'unchanged') expect(answer.outcome).toBe('unknown');
+    else expect(answer).toMatchObject({ ok: false, reason: 'speaker_error', affected: [f.sonos[1]] });
     expect((await call(`/queue?room=${f.sonos[1]}`)).queue.current_item.queue_item_id).toBe(original);
     expect((await call('/rooms')).rooms[1]).toMatchObject({ state: 'Playing', title: 'Fixture song' });
     expect((await call('/play', body, 'nora')).question.people[0].name).toBe('Leo');
