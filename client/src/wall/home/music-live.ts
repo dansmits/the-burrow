@@ -1,4 +1,4 @@
-import type { WallMusicList, WallMusicResult, WallMusicRoom, WallMusicState } from '../../api.ts';
+import type { WallMusicResult, WallMusicRoom, WallMusicState } from '../../api.ts';
 
 /**
  * The home board's Music card in pass 2 (run ISA burrow-wall-command-center
@@ -26,12 +26,8 @@ export function wallKeepRoom(state: WallMusicState, shown: string | null, paused
   if (room.state === 'Playing') return room.id;
   return room.state === 'Paused' && pausedHere?.room === room.id && now - pausedHere.at < WALL_MUSIC_KEEP_PAUSED_MS ? room.id : null;
 }
-/** How many lists (hearted first, then saved playlists) sit on the card itself; the rest are in the sheet. */
-export const WALL_MUSIC_CHIPS = 2;
 /** One tap of − or + on a room's volume. */
 export const WALL_MUSIC_VOLUME_STEP = 0.05;
-/** How many lists one page of the sheet shows: it never scrolls. */
-export const WALL_MUSIC_LIST_PAGE = 7;
 
 export type WallNowPlaying = {
   /** The speaker the controls go to: the group's first member, which leads it. */
@@ -82,11 +78,6 @@ export function wallNowPlaying(state: WallMusicState, shown: string | null = nul
   };
 }
 
-/** The lists on the card itself, and how many more wait in the sheet. */
-export function wallMusicChips(lists: WallMusicList[]): { chips: WallMusicList[]; more: number } {
-  return { chips: lists.slice(0, WALL_MUSIC_CHIPS), more: Math.max(0, lists.length - WALL_MUSIC_CHIPS) };
-}
-
 /** One tap of − or +, kept between silent and full: the wall has no ceiling below the phone's (ISC-67). */
 export function wallVolumeStep(volume: number, direction: 1 | -1): number {
   const next = Math.round((volume + direction * WALL_MUSIC_VOLUME_STEP) * 100) / 100;
@@ -108,6 +99,27 @@ export function wallPlayRooms(state: WallMusicState, chosen: readonly string[]):
 export function wallToggleRoom(state: WallMusicState, chosen: readonly string[], id: string): string[] {
   if (chosen.includes(id)) return chosen.filter((x) => x !== id);
   return state.rooms.find((r) => r.id === id)?.playable ? [...chosen, id] : [...chosen];
+}
+
+/**
+ * The chosen rooms after a tap in the Plays in sheet. One room at a time unless "Several rooms" is on:
+ * a tap then makes that room the only one, so a room picked earlier never stays chosen out of sight.
+ * With several on, a tap adds or removes the room. A room the house cannot reach is never chosen.
+ */
+export function wallPickRoom(state: WallMusicState, chosen: readonly string[], id: string, several: boolean): string[] {
+  if (several) return wallToggleRoom(state, chosen, id);
+  return state.rooms.find((r) => r.id === id)?.playable ? [id] : [...chosen];
+}
+
+/** The rooms the sheet shows as chosen: the chosen ones the house can reach, or the wall's own room when none are. */
+export function wallShownRooms(state: WallMusicState, chosen: readonly string[]): string[] {
+  return wallPlayRooms(state, chosen) ?? [state.home];
+}
+
+/** Where music plays, in words: "Kitchen", "Kitchen + Living Room". */
+export function wallWhere(state: WallMusicState, chosen: readonly string[]): string {
+  const names = state.rooms.filter((r) => chosen.includes(r.id) && r.playable).map((r) => r.name);
+  return names.length ? names.join(' + ') : state.rooms.find((r) => r.id === state.home)?.name ?? 'the Kitchen';
 }
 
 /** The question asked before the wall replaces a family member's music (ISC-215), in words. */

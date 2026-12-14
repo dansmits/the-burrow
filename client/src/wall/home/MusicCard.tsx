@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { api, type MapPanelBlock, type MusicItem, type WallMusicList } from '../../api.ts';
+import { api, type MapPanelBlock, type MusicItem } from '../../api.ts';
 import { musicCard } from './music.ts';
-import { wallKeepRoom, wallMusicChips, wallNowPlaying, wallPlayRooms } from './music-live.ts';
+import { wallKeepRoom, wallNowPlaying, wallPlayRooms, wallWhere } from './music-live.ts';
 import { useWallMusic, type WallMusic } from './useWallMusic.ts';
 import { MusicAsk, MusicSheet } from './MusicSheet.tsx';
 import { MusicBrowse } from './MusicBrowse.tsx';
@@ -20,8 +20,9 @@ const BROWSE = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12
  * pass 1: what the Map block's media players report, with play or pause
  * through the Map media route (music.ts). Playing is told by the word, the
  * turning record and the button's own label, never by colour alone (ISC-9).
- * Browse (Dan, 2026-12-14) opens every Music Assistant source full screen; the
- * quick picks stay on the card beside it.
+ * Simplified (approved mockup var/mockup-music.html, Dan 2026-12-14): under
+ * what is playing the card has just Browse, where all music is chosen (the
+ * family's hearted lists included), and "Plays in", which opens the rooms.
  */
 export function MusicCard({
   map,
@@ -41,7 +42,7 @@ export function MusicCard({
   const [last, setLast] = useState<string | null>(null);
   const own = useWallMusic();
   const live = music ?? own;
-  const [open, setOpen] = useState(false);
+  const [rooms, setRooms] = useState(false);
   const [browsing, setBrowsing] = useState(false);
   const [chosen, setChosen] = useState<string[]>([]);
   const view = musicCard(map, last);
@@ -91,17 +92,11 @@ export function MusicCard({
   }
 
   const state = live.state;
-  const { chips, more } = wallMusicChips(state.lists);
-  const chosenNames = state.rooms.filter((r) => chosen.includes(r.id) && r.playable).map((r) => r.name);
-  const where = chosenNames.length ? chosenNames.join(' + ') : state.rooms.find((r) => r.id === state.home)?.name ?? 'the Kitchen';
-  const play = (list: WallMusicList) => {
-    const rooms = wallPlayRooms(state, chosen);
-    live.run((confirmation) => api.panelMusicPlay(list.id, rooms, confirmation), true);
-  };
+  const where = wallWhere(state, chosen);
   const playItem = (item: MusicItem, shuffle: boolean) => {
-    const rooms = wallPlayRooms(state, chosen);
+    const to = wallPlayRooms(state, chosen);
     setBrowsing(false);
-    live.run((confirmation) => api.panelMusicPlayItem(item, rooms, shuffle, confirmation), true);
+    live.run((confirmation) => api.panelMusicPlayItem(item, to, shuffle, confirmation), true);
   };
   const control = (action: 'play' | 'pause' | 'next' | 'back') => {
     if (!np) return;
@@ -138,18 +133,14 @@ export function MusicCard({
             <div className="wall-disc" aria-hidden="true" />
             <div>
               <b>{lost ? 'Not sure what is playing' : 'Nothing playing'}</b>
-              <span>{lost ? 'The speakers are not answering' : state.lists.length ? `Tap a list to play it in ${where}` : `Browse to play something in ${where}`}</span>
+              <span>{lost ? 'The speakers are not answering' : 'Browse to play something'}</span>
             </div>
           </div>
         )}
-        <div className="wall-chips">
-          <button type="button" className="wall-chip wall-chip-browse" data-music="browse-open" onClick={() => setBrowsing(true)}>{BROWSE}Browse</button>
-          {chips.map((list) => (
-            <button key={list.id} type="button" className="wall-chip" data-music="list" disabled={live.busy} onClick={() => play(list)}>{list.title}</button>
-          ))}
-          {more ? <button type="button" className="wall-chip wall-chip-more" data-music="more" aria-label={`${more} more lists`} onClick={() => setOpen(true)}>More</button> : null}
-          <button type="button" className="wall-chip wall-chip-rooms" data-music="rooms" onClick={() => setOpen(true)}>
-            {chosenNames.length ? `Rooms · ${chosenNames.length}` : 'Rooms'}
+        <div className="wall-music-row">
+          <button type="button" className="wall-music-big" data-music="browse-open" onClick={() => setBrowsing(true)}>{BROWSE}Browse</button>
+          <button type="button" className="wall-music-big wall-music-where" data-music="rooms" onClick={() => setRooms(true)}>
+            <em>Plays in</em><b>{where}</b><span className="wall-music-chev" aria-hidden="true">›</span>
           </button>
         </div>
         {live.starting ? (
@@ -161,23 +152,23 @@ export function MusicCard({
       {browsing ? (
         <MusicBrowse
           recents={state.recents ?? []}
+          lists={state.lists}
           where={where}
           busy={live.busy}
           problem={live.problem}
           onPlay={playItem}
-          onRooms={() => setOpen(true)}
+          onRooms={() => setRooms(true)}
           onClose={() => setBrowsing(false)}
         />
       ) : null}
-      {open ? (
+      {rooms ? (
         <MusicSheet
           state={state}
           live={live}
           nowPlaying={np}
           chosen={chosen}
           onChosen={setChosen}
-          onPlay={(list) => { play(list); setOpen(false); }}
-          onClose={() => setOpen(false)}
+          onClose={() => setRooms(false)}
         />
       ) : null}
       {live.question ? <MusicAsk question={live.question} /> : null}

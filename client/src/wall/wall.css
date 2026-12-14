@@ -213,15 +213,18 @@ html.wall-doc #root { height: 100%; overflow: hidden; }
 .wall-ctl-small svg { width: 30px; height: 30px; fill: var(--ink); }
 .wall-ctl-small:disabled { opacity: .6; }
 .wall-np-words { min-width: 0; flex: 1; }
-.wall-chips { flex: none; display: flex; gap: 12px; margin-top: 12px; min-width: 0; }
-.wall-chip {
-  flex: 1 1 0; min-width: 0; max-width: 260px; height: 52px; margin: 0; padding: 0 14px; border-radius: 999px;
+/* Simplified (approved mockup var/mockup-music.html, Dan 2026-12-14): Browse, and Plays in, which opens the rooms. */
+.wall-music-row { flex: none; display: flex; gap: 14px; margin-top: 14px; min-width: 0; }
+.wall-music-big {
+  flex: 1 1 0; min-width: 0; height: 68px; margin: 0; padding: 0 22px; border-radius: 999px; box-sizing: border-box;
   border: 2px solid var(--gold); background: var(--surface-2); color: var(--ink); cursor: pointer; touch-action: manipulation;
-  font: 600 21px var(--wall-serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  display: flex; align-items: center; gap: 12px; font: 600 23px var(--wall-serif); white-space: nowrap; overflow: hidden;
 }
-.wall-chip:disabled { opacity: .6; }
-.wall-chip-more { flex: none; }
-.wall-chip-rooms { flex: none; margin-left: auto; background: transparent; border-style: dashed; }
+.wall-music-big svg { flex: none; width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; pointer-events: none; }
+.wall-music-where { background: transparent; border-style: dashed; }
+.wall-music-where em { flex: none; font-style: normal; font-weight: 400; font-size: 20px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); }
+.wall-music-where b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.wall-music-chev { flex: none; margin-left: auto; font-size: 30px; color: var(--gold-ink); }
 
 /* The Rooms sheet over the board: under Pat's layer (50), like the timer list (45). Nothing in it scrolls. */
 .wall-music-sheet { position: absolute; inset: 0; z-index: 45; display: grid; place-items: center; pointer-events: auto; }
@@ -247,61 +250,54 @@ html.wall-doc #root { height: 100%; overflow: hidden; }
 }
 .wall-music-button:disabled { opacity: .45; cursor: default; }
 .wall-music-button-go { background: var(--accent); color: var(--surface); border-color: var(--line); }
-.wall-music-sheet-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 900px 1fr; gap: 44px; }
-.wall-music-col { min-width: 0; display: flex; flex-direction: column; }
-.wall-music-col-head {
-  flex: none; display: flex; gap: 18px; align-items: baseline; margin: 10px 0 8px;
-  font: 600 22px var(--wall-serif); letter-spacing: .24em; text-transform: uppercase; color: var(--gold-ink);
+/* Plays in: the rooms, two to a row, each a tile to tap with its volume beside it. Nothing in it scrolls. */
+.wall-music-rooms-card { width: 1400px; height: 860px; }
+.wall-music-sub { flex: none; margin: 0 0 22px; font-size: 24px; color: var(--ink-2); }
+.wall-music-rooms { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 22px; }
+.wall-music-room {
+  min-width: 0; height: 120px; box-sizing: border-box; padding-right: 18px; display: flex; align-items: center; gap: 14px;
+  border-radius: 14px; border: 2px solid var(--line); background: var(--surface-2);
 }
-.wall-music-col-head em { font-style: normal; font-weight: 400; letter-spacing: .04em; text-transform: none; color: var(--ink-2); font-size: 22px; }
-.wall-music-rooms, .wall-music-lists { list-style: none; margin: 0; padding: 0; }
-.wall-music-room { height: 88px; display: flex; align-items: center; gap: 18px; border-bottom: 1.5px solid var(--surface-3); }
-.wall-music-room:last-child { border-bottom: 0; }
+.wall-music-room[data-picked="true"] { border: 3px solid var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
 .wall-music-room-pick {
-  flex: 1; min-width: 0; height: 76px; margin: 0; padding: 0 16px; display: flex; align-items: center; gap: 18px; text-align: left;
-  border: 2px solid transparent; border-radius: 12px; background: transparent; color: var(--ink); cursor: pointer; touch-action: manipulation; font: inherit;
+  flex: 1; min-width: 0; height: 100%; margin: 0; padding: 0 0 0 22px; display: flex; align-items: center; gap: 18px; text-align: left;
+  border: 0; background: transparent; color: var(--ink); cursor: pointer; touch-action: manipulation; font: inherit;
 }
-.wall-music-room-pick[aria-pressed="true"] { border-color: var(--gold); background: var(--surface-2); }
 .wall-music-room-pick:disabled { cursor: default; }
 /* An unplugged speaker keeps its words at full strength (read from a step back); its name and mark go quieter. */
 .wall-music-room[data-unavailable="true"] .wall-music-room-words b, .wall-music-room[data-unavailable="true"] .wall-music-mark { opacity: .6; }
 .wall-music-mark {
-  flex: none; width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--gold); display: grid; place-items: center;
-  font-size: 28px; font-weight: 700; color: var(--ink);
+  flex: none; width: 44px; height: 44px; border-radius: 50%; border: 3px solid var(--gold); display: grid; place-items: center;
+  font-size: 28px; font-weight: 700; color: var(--surface);
 }
-.wall-music-room[data-unavailable="true"] .wall-music-mark { border-style: dashed; }
+.wall-music-room[data-picked="true"] .wall-music-mark { background: var(--accent); border-color: var(--accent); }
+.wall-music-room[data-unavailable="true"] .wall-music-mark { border-style: dashed; color: var(--ink); }
 .wall-music-room-words { flex: 1; min-width: 0; }
-.wall-music-room-words b, .wall-music-list b { display: block; font-size: 32px; font-weight: 600; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wall-music-room-words em, .wall-music-list em { display: block; font-style: normal; font-size: 22px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wall-music-room-chosen { flex: none; width: 150px; font-size: 22px; font-weight: 600; color: var(--ink-2); text-align: right; }
-.wall-music-room-pick[aria-pressed="true"] .wall-music-room-chosen { color: var(--accent-ink); }
-.wall-music-volume { flex: none; display: flex; align-items: center; gap: 10px; }
+.wall-music-room-words b { display: block; font-size: 30px; font-weight: 600; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wall-music-room-words em { display: block; font-style: normal; font-size: 21px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wall-music-volume { flex: none; display: flex; align-items: center; gap: 8px; }
 .wall-music-vol {
   width: 64px; height: 64px; margin: 0; padding: 0; border-radius: 50%; border: 2px solid var(--gold);
-  background: var(--surface-2); color: var(--ink); font: 700 34px/1 var(--wall-serif); cursor: pointer; touch-action: manipulation;
+  background: var(--surface); color: var(--ink); font: 700 34px/1 var(--wall-serif); cursor: pointer; touch-action: manipulation;
 }
 .wall-music-vol { display: grid; place-items: center; }
 .wall-music-vol svg { width: 26px; height: 26px; fill: var(--ink); }
 .wall-music-vol:disabled { opacity: .45; cursor: default; }
-.wall-music-level { width: 82px; text-align: center; font-size: 26px; font-variant-numeric: tabular-nums; }
-.wall-music-join { flex: none; margin-top: 12px; align-self: flex-start; max-width: 100%; }
-.wall-music-lists li { height: 92px; border-bottom: 1.5px solid var(--surface-3); }
-.wall-music-lists li:last-child { border-bottom: 0; }
-.wall-music-list {
-  width: 100%; height: 100%; margin: 0; padding: 0 16px; text-align: left; border: 0; background: transparent; color: var(--ink);
-  cursor: pointer; touch-action: manipulation; font: inherit;
+.wall-music-level { width: 70px; text-align: center; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.wall-music-foot { flex: none; margin-top: auto; display: flex; align-items: center; gap: 18px; min-width: 0; }
+.wall-music-several {
+  flex: none; height: 72px; margin: 0; padding: 0 28px; border-radius: 999px; border: 2px dashed var(--gold); background: transparent; color: var(--ink);
+  font: 600 24px var(--wall-serif); cursor: pointer; touch-action: manipulation; white-space: nowrap;
 }
-.wall-music-list:disabled { opacity: .6; }
-.wall-music-empty { font-size: 26px; color: var(--ink-2); }
-.wall-music-pager { flex: none; display: flex; gap: 16px; margin-top: auto; }
+.wall-music-several[aria-pressed="true"] { border-style: solid; background: var(--surface-2); }
+.wall-music-note { min-width: 0; font-size: 21px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wall-music-join { min-width: 0; }
 .wall-music-ask-card { width: 1100px; padding: 44px 52px; }
 .wall-music-ask-card p { margin: 0 0 34px; font-size: 38px; line-height: 1.3; }
 .wall-music-ask-buttons { display: flex; justify-content: flex-end; gap: 20px; }
 
 /* Browse (approved mockup var/mockup-music-browse.html, Dan 2026-12-14): every Music Assistant source a level at a time,
    paged so nothing scrolls. 1800 wide so the wall keyboard's 1720 fits inside; every button at least 64 px, text 20 px or more. */
-.wall-chip-browse { flex: none; display: inline-flex; align-items: center; gap: 8px; }
-.wall-chip-browse svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; pointer-events: none; }
 .wb-card { width: 1800px; padding: 26px 40px 28px; }
 .wb svg { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; flex: none; }
 .wb svg.wb-fill { fill: currentColor; stroke: none; }
@@ -344,8 +340,9 @@ html.wall-doc #root { height: 100%; overflow: hidden; }
   flex: none; width: 112px; height: 112px; border-radius: 22px; display: grid; place-items: center; font: 800 30px var(--wall-serif);
   background: var(--surface-3); color: var(--ink); box-shadow: inset 0 0 0 2px var(--line-soft);
 }
-.wb-sources[data-count="4"] .wb-src { height: 140px; }
-.wb-sources[data-count="4"] .wb-logo { width: 96px; height: 96px; }
+.wb-sources:is([data-count="4"], [data-count="5"]) .wb-src { height: 140px; }
+.wb-sources:is([data-count="4"], [data-count="5"]) .wb-logo { width: 96px; height: 96px; }
+.wb-logo[data-source="hearted"] { color: var(--accent-ink); font-size: 48px; }
 .wb-src-words { flex: 1; min-width: 0; }
 .wb-src-words b { display: block; font-size: 33px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wb-src-words small { display: block; margin-top: 6px; font-size: 21px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
