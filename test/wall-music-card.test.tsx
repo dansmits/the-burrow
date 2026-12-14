@@ -6,7 +6,7 @@ import type { WallMusicRoom, WallMusicState } from '../client/src/api.ts';
 import { MusicCard } from '../client/src/wall/home/MusicCard.tsx';
 import { MusicSheet } from '../client/src/wall/home/MusicSheet.tsx';
 import {
-  WALL_MUSIC_POLL_MS, wallMusicChips, wallNowPlaying, wallPlayRooms, wallTakeoverWords, wallToggleRoom, wallVolumeStep, wallVolumeWords,
+  WALL_MUSIC_POLL_MS, wallNowPlaying, wallPickRoom, wallPlayRooms, wallShownRooms, wallTakeoverWords, wallToggleRoom, wallVolumeStep, wallVolumeWords, wallWhere,
 } from '../client/src/wall/home/music-live.ts';
 import type { WallMusic } from '../client/src/wall/home/useWallMusic.ts';
 
@@ -53,14 +53,36 @@ test('idle: with nothing playing the card says "Nothing playing" in words and of
   expect(html).not.toContain('aria-label="Next"');
 });
 
-test('idle start: the hearted lists sit on the card with nothing playing, and say where they will play', () => {
+test('simple card: under what plays there is only Browse and "Plays in" with the room, no lists or rooms chips', () => {
   const html = card(idleHouse());
-  expect(html).toContain('Tap a list to play it in Kitchen');
-  expect((html.match(/data-music="list"/g) ?? []).length).toBe(2);
-  expect(html).toContain('aria-label="7 more lists"');
-  expect(html).toContain('data-music="rooms"');
-  expect(wallMusicChips(lists)).toMatchObject({ more: 7 });
+  expect(html).toContain('Browse to play something');
+  expect(html).toContain('data-music="browse-open"');
+  expect(html).toMatch(/data-music="rooms"[^>]*>.*?Plays in.*?Kitchen/s);
+  expect(html).not.toContain('data-music="list"');
+  expect(html).not.toContain('data-music="more"');
   expect(wallPlayRooms(idleHouse(), [])).toBeUndefined();
+  expect(wallWhere(idleHouse(), [])).toBe('Kitchen');
+  expect(wallWhere(idleHouse(), [STUDY, kids_2])).toBe('Study');
+});
+
+test('plays in: a tap makes that room the only one, so a room chosen earlier never stays chosen out of sight', () => {
+  const state = idleHouse();
+  // The bug (Dan 2026-12-14): Family Room stayed chosen behind a later pick, and music went there too.
+  expect(wallPickRoom(state, [STUDY], KITCHEN, false)).toEqual([KITCHEN]);
+  expect(wallPickRoom(state, [KITCHEN], KITCHEN, false)).toEqual([KITCHEN]);
+  expect(wallPickRoom(state, [STUDY], kids_2, false)).toEqual([STUDY]);
+  // "Several rooms" adds and removes instead.
+  expect(wallPickRoom(state, [KITCHEN], STUDY, true)).toEqual([KITCHEN, STUDY]);
+  expect(wallPickRoom(state, [KITCHEN, STUDY], KITCHEN, true)).toEqual([STUDY]);
+  // With none chosen, the wall's own room shows as chosen, because that is where music goes.
+  expect(wallShownRooms(state, [])).toEqual([KITCHEN]);
+  const html = renderToStaticMarkup(createElement(MusicSheet, {
+    state, live: live(state), nowPlaying: null, chosen: [], onChosen: () => {}, onClose: () => {},
+  }));
+  expect(html).toMatch(/data-room="media_player.starter_kitchen" data-picked="true"/);
+  expect(html).toMatch(/data-room="media_player.starter_study" data-picked="false"/);
+  expect(html).toContain('data-music="several"');
+  expect(html).not.toContain('data-music="sheet-list"');
 });
 
 test('playlist: a list goes to the chosen rooms the house can reach', () => {
@@ -73,15 +95,12 @@ test('rooms and unavailable: the sheet lists every speaker in words, and one the
   expect(wallToggleRoom(state, [], STUDY)).toEqual([STUDY]);
   expect(wallToggleRoom(state, [STUDY], STUDY)).toEqual([]);
   const html = renderToStaticMarkup(createElement(MusicSheet, {
-    state, live: live(state), nowPlaying: null, chosen: [STUDY], onChosen: () => {}, onPlay: () => {}, onClose: () => {},
+    state, live: live(state), nowPlaying: null, chosen: [STUDY], onChosen: () => {}, onClose: () => {},
   }));
   expect(html).toContain('Kids 2');
-  expect(html).toContain('Unavailable');
+  expect(html).toMatch(/data-room="media_player.starter_kids_room_1"[^>]*data-unavailable="true"/);
   expect(html).toContain("Not answering · check it&#x27;s plugged in");
-  expect(html).toMatch(/aria-pressed="true"[^>]*>.*?Study.*?Chosen/s);
-  // Seven lists a page, so the sheet never scrolls: "1 of 2".
-  expect(html).toContain('1 of 2');
-  expect((html.match(/data-music="sheet-list"/g) ?? []).length).toBe(7);
+  expect(html).toMatch(/aria-pressed="true"[^>]*aria-label="Study: Idle, chosen"/);
 });
 
 test('volume: − and + step by 5% between silent and full, with no ceiling, and say the level in words', () => {
@@ -91,7 +110,7 @@ test('volume: − and + step by 5% between silent and full, with no ceiling, and
   expect(wallVolumeWords(1)).toBe('100%');
   const state = idleHouse();
   const html = renderToStaticMarkup(createElement(MusicSheet, {
-    state, live: live(state), nowPlaying: null, chosen: [], onChosen: () => {}, onPlay: () => {}, onClose: () => {},
+    state, live: live(state), nowPlaying: null, chosen: [], onChosen: () => {}, onClose: () => {},
   }));
   expect(html).toContain('aria-label="Kitchen louder"');
   expect(html).toContain('aria-label="Kitchen quieter"');

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { api, type MusicEntry, type MusicFolder, type MusicItem, type MusicOpened, type MusicSections } from '../../api.ts';
+import { api, type MusicEntry, type MusicFolder, type MusicItem, type MusicOpened, type MusicSections, type WallMusicList } from '../../api.ts';
 import { useWallHold } from '../hold.ts';
 import { Keyboard } from '../kit/Keyboard.tsx';
 import { WALL_IDLE_MS } from '../views/auto-view.ts';
@@ -12,7 +12,8 @@ import {
  * BROWSE on the kitchen wall (approved mockup var/mockup-music-browse.html, Dan 2026-12-14):
  * Music Assistant's own sources (Spotify, SiriusXM, the library), a level at a time, with
  * search across all of them on the wall's own keyboard and the wall's last five plays as
- * "Jump back in". Every list is paged, so nothing scrolls; every button is at least 64 px.
+ * "Jump back in". The family's hearted lists open from a Hearted tile beside the sources (moved
+ * off the card, approved mockup var/mockup-music.html, Dan 2026-12-14). Every list is paged, so nothing scrolls; every button is at least 64 px.
  * Playing goes back to the card (`onPlay`), which sends it to the chosen rooms and asks
  * before replacing a family member's music. It closes by itself after the wall's idle wait.
  */
@@ -21,6 +22,7 @@ type Level =
   | { kind: 'home' }
   | { kind: 'folder'; path: string; title: string }
   | { kind: 'open'; item: MusicItem }
+  | { kind: 'hearted' }
   | { kind: 'search' };
 
 const PLAY = <svg viewBox="0 0 24 24" aria-hidden="true" className="wb-fill"><path d="M7 4v16l13-8z" /></svg>;
@@ -114,9 +116,11 @@ type Loaded =
   | { key: string; problem: string };
 const levelKey = (level: Level) => level.kind === 'folder' ? `folder:${level.path}` : level.kind === 'open' ? `open:${level.item.id}` : level.kind;
 
-export function MusicBrowse({ recents, where, busy, problem, onPlay, onRooms, onClose }: {
+export function MusicBrowse({ recents, lists = [], where, busy, problem, onPlay, onRooms, onClose }: {
   /** The wall's last five plays, newest first. */
   recents: MusicItem[];
+  /** The family's hearted lists, hearted first, then saved playlists. */
+  lists?: WallMusicList[];
   /** Where a tap plays, in words: "Kitchen", "Kitchen + Study". */
   where: string;
   busy: boolean;
@@ -196,21 +200,30 @@ export function MusicBrowse({ recents, where, busy, problem, onPlay, onRooms, on
   const play = (item: MusicItem, shuffle = false) => onPlay(item, shuffle);
   const startSearch = () => { setQuery(''); setTyping(true); setSections(null); go({ kind: 'search' }); };
 
-  const crumbs = stack.slice(1).map((l) => l.kind === 'folder' ? l.title : l.kind === 'open' ? l.item.title : query.trim() && !typing ? `Search › “${query.trim()}”` : 'Search');
+  const crumbs = stack.slice(1).map((l) => l.kind === 'folder' ? l.title : l.kind === 'open' ? l.item.title : l.kind === 'hearted' ? 'Hearted' : query.trim() && !typing ? `Search › “${query.trim()}”` : 'Search');
   const ready = loaded && loaded.key === key ? loaded : null;
 
   let body: ReactNode;
   if (level.kind === 'home') {
     const sources = wallSourceOrder(root?.entries.filter((e): e is Extract<MusicEntry, { kind: 'folder' }> => e.kind === 'folder') ?? []).slice(0, 4);
+    const count = sources.length + (lists.length ? 1 : 0);
+    const hearted = lists.length ? (
+      <button type="button" className="wb-src" data-music="browse-hearted" onClick={() => go({ kind: 'hearted' })}>
+        <span className="wb-logo" data-source="hearted" aria-hidden="true">♥</span>
+        <span className="wb-src-words"><b>Hearted</b><small>{`${lists.length} ${lists.length === 1 ? 'list' : 'lists'} the family loves`}</small></span>
+        <span className="wb-chev" aria-hidden="true">{CHEVRON}</span>
+      </button>
+    ) : null;
     body = (
       <>
         <button type="button" className="wb-searchbar" data-music="browse-search" onClick={startSearch}>{SEARCH}<span>Search songs, artists, albums, playlists and stations</span></button>
         <div className="wb-colhead">Sources</div>
-        {rootProblem ? <p className="wb-note" role="alert">{rootProblem} <button type="button" className="wb-btn" onClick={() => setRetry((n) => n + 1)}>Try again</button></p>
+        {rootProblem ? <>{hearted ? <div className="wb-sources" data-count={1}>{hearted}</div> : null}<p className="wb-note" role="alert">{rootProblem} <button type="button" className="wb-btn" onClick={() => setRetry((n) => n + 1)}>Try again</button></p></>
           : !root ? <p className="wb-note" role="status">Finding your sources…</p>
-          : root.message ? <p className="wb-note">{root.message}</p>
+          : root.message ? <>{hearted ? <div className="wb-sources" data-count={1}>{hearted}</div> : null}<p className="wb-note">{root.message}</p></>
           : (
-            <div className="wb-sources" data-count={sources.length} style={{ gridTemplateColumns: `repeat(${sources.length === 4 ? 2 : Math.max(1, sources.length)}, minmax(0, 1fr))` }}>
+            <div className="wb-sources" data-count={count} style={{ gridTemplateColumns: `repeat(${count === 4 ? 2 : count > 4 ? 3 : Math.max(1, count)}, minmax(0, 1fr))` }}>
+              {hearted}
               {sources.map((source) => {
                 const from = wallSource(source.path);
                 return (
@@ -231,6 +244,17 @@ export function MusicBrowse({ recents, where, busy, problem, onPlay, onRooms, on
         ) : <p className="wb-note">What you play from the wall shows here, so it is one tap to play again.</p>}
       </>
     );
+  } else if (level.kind === 'hearted') {
+    const items = lists.map((list): MusicEntry => ({ kind: 'item', item: { ...list, art: null }, genres: [] }));
+    const { shown, page: at, pages } = wallPage(items, page, WALL_BROWSE_TILES);
+    body = items.length ? (
+      <>
+        <div className="wb-tiles">
+          {shown.map((entry) => entry.kind === 'item' ? <Tile key={entry.item.id} entry={entry} busy={busy} onFolder={openFolder} onOpen={openItem} onPlay={play} /> : null)}
+        </div>
+        <Pager page={at} pages={pages} words={`Page ${at + 1} of ${pages}`} onPage={setPage} />
+      </>
+    ) : <Problem title="Nothing hearted yet" words="Heart a playlist or album in Music and it shows here." />;
   } else if (level.kind === 'folder') {
     if (!ready) body = <Waiting words="Opening…" />;
     else if ('problem' in ready) body = <Problem title="This source isn't answering" words={ready.problem} onRetry={() => setRetry((n) => n + 1)} />;

@@ -69,6 +69,28 @@ test('home: search across the top, where it plays, and Jump back in with a play 
   expect(browse([])).toContain('What you play from the wall shows here');
 });
 
+test('hearted: the family\'s hearted lists moved off the card open from a Hearted tile beside the sources', () => {
+  const lists = [{ id: 'spotify:playlist:37i9dQZF1DX4o1oenSJRJd', type: 'playlist' as const, title: '2000s Hip-Hop', subtitle: 'Family' }];
+  const withLists = renderToStaticMarkup(createElement(MusicBrowse, {
+    recents: [], lists, where: 'Kitchen', busy: false, problem: '', onPlay: () => {}, onRooms: () => {}, onClose: () => {},
+  }));
+  // Before the sources answer, Browse waits; the Hearted tile sits in the sources grid once they do.
+  expect(withLists).toContain('Finding your sources');
+  const source = readFileSync(new URL('../client/src/wall/home/MusicBrowse.tsx', import.meta.url), 'utf8');
+  expect(source).toContain('data-music="browse-hearted"');
+  expect(source).toContain("kind: 'hearted'");
+  expect(browse([])).not.toContain('browse-hearted');
+});
+
+test('card geometry: Browse and Plays in on the card, and every room button in Plays in, are 64 px or more', () => {
+  const css = readFileSync(new URL('../client/src/wall/wall.css', import.meta.url), 'utf8');
+  for (const rule of ['.wall-music-big {', '.wall-music-vol {', '.wall-music-several {', '.wall-music-room {']) {
+    const body = css.slice(css.indexOf(rule), css.indexOf('}', css.indexOf(rule)));
+    const height = /(?:^|[\s;{])height: (\d+)px/.exec(body);
+    expect(Number(height?.[1]), rule).toBeGreaterThanOrEqual(64);
+  }
+});
+
 test('geometry: the keyboard fits inside Browse, and every Browse button is 64 px or more with text 20 px or more', () => {
   const css = readFileSync(new URL('../client/src/wall/wall.css', import.meta.url), 'utf8');
   const card = /\.wb-card \{ width: (\d+)px; padding: \d+px (\d+)px/.exec(css)!;
