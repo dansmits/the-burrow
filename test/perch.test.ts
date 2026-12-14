@@ -337,6 +337,7 @@ describe('the Perch letter half and schema', () => {
       'music_last_room',
       'music_play_records',
       'music_recents',
+      'music_wall_recents',
       'notes',
       'owlery_care',
       'owlery_letters',

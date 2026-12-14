@@ -151,6 +151,7 @@ describe('F1 · opening (ISC-1 to ISC-4)', () => {
       'wall/people/PersonMark.tsx': 'a family member\'s face, a crop a parent picked, served by the faces read; never a Pensieve memory',
       'wall/kit/KitPicture.tsx': 'painted pictures the Burrow serves from /wall/kit/; no photo at all',
       'wall/views/WallHouse.tsx': 'a house camera\'s still from the Map\'s snapshot read (the card PanelMapView drew before the new Map); never a Pensieve memory',
+      'wall/home/MusicBrowse.tsx': 'music cover art and station logos from Spotify or Music Assistant\'s image proxy, read through /api/panel/m/music/art; never a Pensieve memory',
       'wall/front/Masthead.tsx': 'the front page\'s title, the kit\'s painted masthead; no photo at all',
       'wall/map/WallMapFloor.tsx': 'the Map floor\'s own drawing, /map/ink-f1.webp and ink-f2.webp, the house plan traced into flat ink (wall-map run ISA ISC-17); no photo at all',
     };
