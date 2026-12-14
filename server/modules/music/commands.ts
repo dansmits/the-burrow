@@ -184,8 +184,10 @@ export async function playMusic(ctx: Ctx, user: string | null, raw: unknown) {
             && (enqueue !== 'next' || item.type !== 'track' || requestedNext);
         }
         const name = q.current_item?.media_item?.name ?? q.current_item?.name;
+        // A station's speaker shows the song on air, never the station's name: its queue naming the station is the match.
+        const matches = r.title === name || item.type === 'radio' && q.current_item?.media_item?.uri === item.id;
         return r.state === 'Playing' && !!q.current_item?.queue_item_id && q.current_item.queue_item_id !== old.current_item?.queue_item_id
-          && r.title === name && (item.type !== 'track' || name === item.title) && (b.shuffle !== true || r.shuffle);
+          && matches && (item.type !== 'track' || name === item.title) && (b.shuffle !== true || r.shuffle);
       });
       if (confirmed) {
         ctx.db.transaction(() => {

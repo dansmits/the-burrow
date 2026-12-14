@@ -240,3 +240,15 @@ test('wall: Browse and its play are LAN-only like every wall route', async () =>
     expect(f.calls.filter(c => c.path.endsWith('/play_media'))).toHaveLength(0);
   } finally { app.db.close(); f.client.stop(); }
 });
+
+test('wall: a station is confirmed by its queue even though the speaker shows the song on air, not the station', async () => {
+  const f = houseFixture(); await f.client.start(); configureHomeAssistant(f.client);
+  // The speaker reports the song the station is playing (Dan, 2026-12-14: "80s on 8" showed "You May Be Right (80)").
+  f.afterPlay(() => { for (const [, s] of f.states) if (s.state === 'playing') s.attributes.media_title = 'You May Be Right (80)'; });
+  const { app, wall } = musicApp();
+  try {
+    f.tick();
+    const result = await wall('/play', { item: { id: 'siriusxm://radio/big80s', type: 'radio', title: '80s on 8', subtitle: '', art: null } });
+    expect(result.outcome).toBe('confirmed');
+  } finally { app.db.close(); f.client.stop(); }
+});

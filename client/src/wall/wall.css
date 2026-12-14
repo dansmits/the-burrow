@@ -196,6 +196,14 @@ html.wall-doc #root { height: 100%; overflow: hidden; }
 .wall-ctl-big svg { width: 36px; height: 36px; fill: var(--surface); }
 .wall-ctl-big:disabled { opacity: .6; }
 .wall-music-line { flex: none; font-size: 22px; font-weight: 600; color: var(--accent-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A play on its way (sent, the speaker not yet heard from) and music playing: four bars, still when motion is turned down. */
+.wall-music-starting { display: flex; align-items: center; gap: 14px; color: var(--ink-2); }
+.wall-eq { flex: none; display: inline-flex; align-items: flex-end; gap: 4px; height: 22px; margin-right: 12px; vertical-align: -2px; }
+.wall-music-starting .wall-eq { margin-right: 0; }
+.wall-eq i { display: block; width: 5px; height: 40%; border-radius: 2px; background: var(--gold); transform-origin: bottom; }
+.wall-eq i:nth-child(2) { height: 80%; }
+.wall-eq i:nth-child(3) { height: 60%; }
+.wall-eq i:nth-child(4) { height: 100%; }
 /* Pass 2 (run ISA F5): back and next beside the big button, and a row of the family's hearted lists. */
 .wall-ctl { align-items: center; }
 .wall-ctl-small {
@@ -535,7 +543,12 @@ html.wall-doc #root { height: 100%; overflow: hidden; }
 /* ---------- motion, only for those who have not asked for less ---------- */
 @media (prefers-reduced-motion: no-preference) {
   .wall-music[data-playing="true"] .wall-disc { animation: wall-turn 6s linear infinite; }
+  .wall-eq i { animation: wall-eq 1.1s ease-in-out infinite; }
+  .wall-eq i:nth-child(2) { animation-delay: -.45s; }
+  .wall-eq i:nth-child(3) { animation-delay: -.8s; }
+  .wall-eq i:nth-child(4) { animation-delay: -.2s; }
   .wall-girl[data-done="true"] .wall-ring { animation: wall-shine 2.4s ease-in-out infinite; }
 }
 @keyframes wall-turn { to { transform: rotate(360deg); } }
+@keyframes wall-eq { 0%, 100% { transform: scaleY(.35); } 50% { transform: scaleY(1); } }
 @keyframes wall-shine { 50% { box-shadow: 0 0 0 12px color-mix(in srgb, var(--line) 12%, transparent); } }
