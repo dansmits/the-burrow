@@ -1,8 +1,9 @@
 /**
- * The Daily Burrow's rules (run ISA wall-kit F5, lane F):
- * when the front page is up, and what it says. Pure, with no DOM and no React,
- * so every rule is proven with a fake clock (test/wall-front-page.test.tsx);
- * FrontPage.tsx is the thin hook around it and FrontPageView.tsx draws it.
+ * The ambient screen's rules (it replaced The Daily Burrow, 2026-12-14; it is
+ * still called the front page in code): when it is up, and what it says. Pure,
+ * with no DOM and no React, so every rule is proven with a fake clock
+ * (test/wall-front-page.test.tsx); FrontPage.tsx is the thin hook around it and
+ * AmbientView.tsx draws it.
  *
  * WHEN IT IS UP (`frontStep`):
  * - Five minutes with no touch and no voice bring it up (ISC-40). Anything
@@ -15,19 +16,19 @@
  * - Once up it stays up (ISC-112) until a touch, a voice, or something coming
  *   through: Pat waking, a timer starting or ringing (ISC-47). The night hours
  *   beginning take it down too, so it never stands lit all night.
- * - A touch anywhere but the lead photograph begins to take it down at once
- *   and the touch reaches nothing under it (ISC-46): the layer keeps catching
- *   the finger until it lets go, then is gone. A touch on the photograph opens
- *   the memories viewer on it (the shell closes the front page by opening it).
+ * - A touch anywhere but the photograph's caption begins to take it down at
+ *   once and the touch reaches nothing under it (ISC-46): the layer keeps
+ *   catching the finger until it lets go, then is gone. A touch on the caption
+ *   opens the memories viewer on that photograph (the shell closes the front
+ *   page by opening it).
  *
- * WHAT IT SAYS: the masthead's date and edition, the lead photograph's
- * headline and caption (year, how long ago, who, where), and the day's news.
+ * WHAT IT SAYS: the clock and date, the day's still photographs with their
+ * caption (year, how long ago, who, where), the weather, and one glance at a
+ * time from the board (ambient.ts).
  */
 import type { CalendarDayView, PensieveFront, PensieveSlide, WallPerson } from '../../api.ts';
-import { pensieveSrc } from '../../pensieve.ts';
 import { HOUSE_TZ, houseDay } from '../home/header.ts';
 import { todayCard, type TodayRow } from '../home/today.ts';
-import { clipMayTry, clipWanted, refusedClips } from './clip.ts';
 
 /** Five quiet minutes bring the front page up (ISC-40). */
 export const FRONT_IDLE_MS = 5 * 60_000;
@@ -35,13 +36,9 @@ export const FRONT_IDLE_MS = 5 * 60_000;
 export const FRONT_CHECK_MS = 1_000;
 /** A touch that never became a tap (a drag, a cancelled touch) still lets the board back this soon after the finger lifts. */
 export const FRONT_LET_GO_MS = 120;
-/** The lead photograph turns to the next this often (ISC-45). */
-export const LEAD_TURN_MS = 45_000;
-/** The page turn itself, as the approved mockup draws it. */
-export const TURN_MS = 1_700;
 /** The night hours nobody has set yet: 9 PM to 6 AM (ISC-49), the same as the server's. */
 export const REST_DEFAULT = { from: '21:00', to: '06:00' } as const;
-/** The most of today's events the front page sets as news. */
+/** The most of today's events the ambient screen reads ahead. */
 export const AHEAD_MOST = 3;
 
 // ---------------------------------------------------------------- when it is up
@@ -121,43 +118,18 @@ export function inNightHours(now: Date, rest: { from: string; to: string }): boo
   return from < to ? at >= from && at < to : at >= from || at < to;
 }
 
-// ---------------------------------------------------------------- the masthead
+// ---------------------------------------------------------------- the clock
 
-const DATE = new Intl.DateTimeFormat('en-US', { timeZone: HOUSE_TZ, weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+const DATE = new Intl.DateTimeFormat('en-US', { timeZone: HOUSE_TZ, weekday: 'long', month: 'long', day: 'numeric' });
 const CLOCK = new Intl.DateTimeFormat('en-US', { timeZone: HOUSE_TZ, hour: 'numeric', minute: '2-digit' });
 
-/** "Sunday, November 22, 2026" in the house's zone. */
+/** "Sunday, November 22" in the house's zone. */
 export const frontDate = (now: Date) => DATE.format(now);
 
-/** The clock in the masthead's ear: "3:42" and "PM". */
+/** The clock: "3:42" and "PM". */
 export function frontClock(now: Date): { time: string; half: string } {
   const [time = '', half = ''] = CLOCK.format(now).split(/\s+/);
   return { time, half };
-}
-
-/** The edition the hour makes: morning until noon, afternoon until five, then evening. */
-export function frontEdition(now: Date): 'Morning' | 'Afternoon' | 'Evening' {
-  const at = houseMinutes(now);
-  return at < 12 * 60 ? 'Morning' : at < 17 * 60 ? 'Afternoon' : 'Evening';
-}
-
-const ROMAN: [number, string][] = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
-export function roman(value: number): string {
-  let left = Math.max(1, Math.floor(value));
-  let out = '';
-  for (const [size, letters] of ROMAN) while (left >= size) { out += letters; left -= size; }
-  return out;
-}
-
-/** The year the Burrow began: Vol. I. Each January 1 in the house starts the next volume (2026-11-23: "Vol. I, from 2026"). */
-export const FIRST_VOLUME_YEAR = 2026;
-
-/** The paper's volume and number, both read from the house day: a volume a year from 2026, and the day of the year. */
-export function frontIssue(now: Date): string {
-  const day = houseDay(now);
-  const year = Number(day.slice(0, 4));
-  const ofYear = Math.round((Date.parse(`${day}T00:00:00Z`) - Date.UTC(year, 0, 1)) / 86_400_000) + 1;
-  return `Vol. ${roman(year - FIRST_VOLUME_YEAR + 1)} · No. ${ofYear}`;
 }
 
 // ---------------------------------------------------------------- the lead photograph
@@ -174,20 +146,11 @@ export function countWords(value: number): string {
   return `${TENS[Math.floor(value / 10)]}${unit ? `-${UNITS[unit]}` : ''}`;
 }
 
-const title = (words: string) => words.replace(/(^|[\s-])([a-z])/g, (_, gap: string, letter: string) => `${gap}${letter.toUpperCase()}`);
-
 /** How long ago a year of this day was, in words: "eight years ago", "a year ago". */
 export function agoWords(year: number, now: Date): string {
   const years = Number(houseDay(now).slice(0, 4)) - year;
   if (years <= 0) return 'earlier this year';
   return years === 1 ? 'a year ago' : `${countWords(years)} years ago`;
-}
-
-/** The lead's headline: "Eight Years Ago Today". */
-export function leadHeadline(year: number, now: Date): string {
-  const years = Number(houseDay(now).slice(0, 4)) - year;
-  if (years <= 0) return 'Earlier This Year';
-  return years === 1 ? 'One Year Ago Today' : `${title(countWords(years))} Years Ago Today`;
 }
 
 /** Names as a sentence: "Cora", "Mama and Cora", "Papa, Mama and Cora". */
@@ -222,38 +185,6 @@ export function captionPeople(slide: PensieveSlide, people: readonly WallPerson[
   return found;
 }
 
-export type LeadOrderOptions = { now?: number };
-
-/**
- * The lead photographs in the order the page turns through them: ONLY playable
- * Live Photos from `front.live` whose motion clip is not in cooldown and whose
- * slide resolves to a valid panel Pensieve address (never still photos).
- * Under system `prefers-reduced-motion`, `LeadClip` suppresses `<video>`
- * playback while keeping the Live Photo's keyframe, headline, and caption.
- */
-export function leadOrder(
-  slides: readonly PensieveSlide[],
-  front: PensieveFront | undefined,
-  options: LeadOrderOptions = {},
-): { slide: PensieveSlide; motion: string }[] {
-  const now = options.now ?? Date.now();
-  const bySrc = new Map(slides.map((slide) => [slide.src, slide]));
-  const out: { slide: PensieveSlide; motion: string }[] = [];
-  const seen = new Set<string>();
-  for (const entry of front?.live ?? []) {
-    const motion = entry.motion;
-    if (!motion || !motion.startsWith('/api/panel/m/pensieve/motion/')) continue;
-    if (!clipWanted(motion, false) || !clipMayTry(refusedClips.get(motion), now)) continue;
-    const slide = bySrc.get(entry.src) ?? entry.slide;
-    if (!slide || slide.src !== entry.src) continue;
-    if (!pensieveSrc(slide.src)?.startsWith('/api/panel/m/pensieve/')) continue;
-    if (seen.has(slide.src)) continue;
-    seen.add(slide.src);
-    out.push({ slide, motion });
-  }
-  return out;
-}
-
 // ---------------------------------------------------------------- the news
 
 export type AheadRow = Pick<TodayRow, 'id' | 'kind' | 'time' | 'title' | 'flag'>;
@@ -271,21 +202,9 @@ export function dayAhead(calendar: CalendarDayView | null | undefined, now: Date
   return { rows: ahead.slice(0, AHEAD_MOST), more: Math.max(0, ahead.length - AHEAD_MOST) };
 }
 
-/** The day ahead's headline: "Three More Things Today". */
-export function aheadHeadline(count: number): string {
-  if (count === 0) return 'Nothing More on the Calendar Today';
-  return count === 1 ? 'One More Thing Today' : `${title(countWords(count))} More Things Today`;
-}
-
 /** Whether the calendar's news can be printed as today's: it is here, it is today's, and every feed is in step. */
 export function calendarHeard(calendar: CalendarDayView | null | undefined, now: Date): boolean {
   if (!calendar || calendar.date !== houseDay(now)) return false;
   const wired = (calendar.feeds ?? []).filter((feed) => feed.state !== 'not_connected');
   return wired.length > 0 && !calendar.stale && wired.every((feed) => feed.state === 'connected' && !feed.stale);
-}
-
-/** When the calendar was last heard from, in the house's clock, or null. */
-export function heardAt(calendar: CalendarDayView | null | undefined): string | null {
-  const at = calendar?.synced_at ? Date.parse(calendar.synced_at) : NaN;
-  return Number.isFinite(at) ? CLOCK.format(at) : null;
 }

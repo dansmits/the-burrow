@@ -143,16 +143,15 @@ describe('F1 · opening (ISC-1 to ISC-4)', () => {
     // door into the viewer (Alex, 2026-11-22: "Anytime we see the photo memory things, I want to be able to
     // jump into it"); a picture that is not a memory says so. A new file with an <img> fails this until it
     // is added with its reason.
-    // Two conditions from this guard's owner (2026-11-22): the front page's lead photograph is a memory, so
+    // Two conditions from this guard's owner (2026-11-22): the ambient screen's photograph is a memory, so
     // the file that draws it goes in MEMORIES with its own open control wired to onMemories; and if
     // PersonMark ever draws a face cut from a Pensieve photo of the day, it moves to MEMORIES.
-    const MEMORIES = ['screens/PensieveWall.tsx', 'wall/front/LeadPhoto.tsx', 'wall/home/PhotoCard.tsx', 'wall/memories/Memories.tsx'];
+    const MEMORIES = ['screens/PensieveWall.tsx', 'wall/front/AmbientView.tsx', 'wall/home/PhotoCard.tsx', 'wall/memories/Memories.tsx'];
     const NOT_MEMORIES: Record<string, string> = {
       'wall/people/PersonMark.tsx': 'a family member\'s face, a crop a parent picked, served by the faces read; never a Pensieve memory',
       'wall/kit/KitPicture.tsx': 'painted pictures the Burrow serves from /wall/kit/; no photo at all',
       'wall/views/WallHouse.tsx': 'a house camera\'s still from the Map\'s snapshot read (the card PanelMapView drew before the new Map); never a Pensieve memory',
       'wall/home/MusicBrowse.tsx': 'music cover art and station logos from Spotify or Music Assistant\'s image proxy, read through /api/panel/m/music/art; never a Pensieve memory',
-      'wall/front/Masthead.tsx': 'the front page\'s title, the kit\'s painted masthead; no photo at all',
       'wall/map/WallMapFloor.tsx': 'the Map floor\'s own drawing, /map/ink-f1.webp and ink-f2.webp, the house plan traced into flat ink (wall-map run ISA ISC-17); no photo at all',
     };
     expect(drawing).toEqual([...MEMORIES, ...Object.keys(NOT_MEMORIES)].sort());
@@ -161,7 +160,7 @@ describe('F1 · opening (ISC-1 to ISC-4)', () => {
       expect(source(`client/src/${file}`), file).not.toMatch(/pensieve\/asset|memories\/model|PensieveSlide/);
     }
     expect(source('client/src/wall/home/PhotoCard.tsx')).toContain('data-photo-open=""');
-    expect(source('client/src/wall/front/LeadPhoto.tsx')).toContain('data-photo-open=""');
+    expect(source('client/src/wall/front/AmbientView.tsx')).toContain('data-photo-open=""');
     expect(source('client/src/screens/PensieveWall.tsx')).toContain('data-pensieve-open=""');
     expect(source('client/src/wall/home/HomeBoard.tsx')).toContain('<PhotoCard block={blocks?.pensieve} index={turn} onOpen={onMemories} />');
     expect(source('client/src/wall/views/WallDay.tsx')).toContain('<PensieveWallSection block={blocks.pensieve} index={turn} now={now} onOpen={onMemories} />');

@@ -1,0 +1,155 @@
+/* The ambient screen (approved mockup var/mockup-ambient.html, 2026-12-14), in place of The Daily Burrow.
+   A layer over the home board, under Pat (z-index 50) and the timers' cards, the same rank as the memories
+   viewer (the two are never up together). Every colour is the look's own token, so each look dresses it with
+   no work; a look may add a frame below, in CSS alone. Motion is transform and opacity only, and only under
+   prefers-reduced-motion: no-preference; no colour moves. Every word is 20 px or more. */
+
+.wall-front-catch { position: absolute; inset: 0; z-index: 40; }
+.wall-amb {
+  position: absolute; inset: 0; overflow: clip;
+  background-color: var(--bg); color: var(--on-bg); font-family: var(--wall-serif);
+}
+.wall-amb[data-front-leaving="true"] { animation: wall-amb-out .15s ease-out both; }
+@keyframes wall-amb-out { to { opacity: 0; } }
+
+/* ---- the photograph: whole, over a blurred copy of itself; the next one fades in over the last ---- */
+.wall-amb-photo { position: absolute; inset: 0; overflow: clip; }
+.wall-amb-photo[data-amb-photo="coming"] { animation: wall-amb-in 2s ease both; }
+@keyframes wall-amb-in { from { opacity: 0; } to { opacity: 1; } }
+.wall-amb-photo img { position: absolute; display: block; pointer-events: none; user-select: none; }
+.wall-amb-blur { inset: -60px; width: calc(100% + 120px); height: calc(100% + 120px); object-fit: cover; filter: blur(40px) brightness(.6); }
+.wall-amb-fit { inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.wall-amb-photo[data-evening="true"] { filter: brightness(.8); }
+@media (prefers-reduced-motion: no-preference) {
+  .wall-amb-fit { animation: wall-amb-drift 40s ease-in-out infinite alternate; }
+}
+@keyframes wall-amb-drift { from { transform: scale(1.02) translate(0, 0); } to { transform: scale(1.08) translate(-1%, -.8%); } }
+
+/* No photographs today: the look's own ground and glow, never an empty frame. */
+.wall-amb-ground {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse 60% 70% at 70% 35%, var(--glow), transparent 70%),
+    radial-gradient(ellipse 50% 60% at 20% 80%, var(--glow-2), transparent 70%),
+    linear-gradient(160deg, var(--bg), var(--bg-2));
+}
+
+/* Two scrims, so the words always stand on a dark band however bright the photograph. */
+.wall-amb-scrim {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(to top, color-mix(in srgb, var(--bg-2) 88%, transparent) 0, color-mix(in srgb, var(--bg-2) 55%, transparent) 300px, transparent 540px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--bg-2) 70%, transparent) 0, transparent 200px);
+}
+.wall-amb-frame { position: absolute; inset: 0; pointer-events: none; }
+
+/* ---- the words ---- */
+.wall-amb-layer { position: absolute; inset: 56px 72px; }
+@media (prefers-reduced-motion: no-preference) { .wall-amb-layer { transition: transform 3s ease; } }
+
+.wall-amb-hint { position: absolute; left: 0; top: 0; font-size: 24px; color: var(--on-bg-2); }
+
+.wall-amb-wx { position: absolute; right: 0; top: 0; display: flex; align-items: center; gap: 22px; text-align: right; }
+.wall-amb-wx img { width: 76px; height: 76px; }
+.wall-amb-wx b { display: block; font-size: 64px; font-weight: 600; line-height: 1; color: var(--on-bg); }
+.wall-amb-wx span { display: block; font-size: 26px; color: var(--on-bg-2); margin-top: 6px; }
+
+.wall-amb-clock { position: absolute; left: 0; bottom: 0; max-width: 1060px; }
+.wall-amb-time { font-size: 210px; font-weight: 300; line-height: .9; letter-spacing: -.02em; color: var(--on-bg); font-variant-numeric: tabular-nums; }
+.wall-amb-time small { font-size: 64px; font-weight: 400; margin-left: 14px; letter-spacing: 0; color: var(--on-bg-2); }
+.wall-amb-date { margin-top: 18px; font-size: 44px; font-weight: 600; color: var(--on-bg); }
+
+/* The caption is the one control on the screen: a tap opens the album at this photograph. */
+.wall-amb-cap {
+  margin: 10px 0 0 -16px; min-height: 64px; max-width: 1060px; padding: 0 16px; box-sizing: border-box;
+  display: flex; align-items: center; gap: 14px; border: 0; border-radius: 14px; background: none;
+  font: inherit; font-size: 28px; color: var(--on-bg-2); text-align: left; cursor: pointer;
+}
+.wall-amb-cap b { color: var(--on-accent); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 460px; }
+.wall-amb-cap span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wall-amb-cap i { font-style: normal; font-size: 36px; line-height: 1; color: var(--on-bg); }
+.wall-amb-cap:focus-visible { outline: 3px solid var(--on-accent); outline-offset: 2px; }
+.wall-amb-cap-none { cursor: default; margin-left: 0; padding: 0; }
+
+/* ---- the glance card: one thing from the board at a time ---- */
+.wall-amb-glance {
+  position: absolute; right: 0; bottom: 0; width: 660px; min-height: 250px; box-sizing: border-box; padding: 30px 36px 26px;
+  display: flex; flex-direction: column; border-radius: 20px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent); color: var(--ink);
+  box-shadow: 0 0 0 2px var(--line), 0 24px 60px var(--wall-shade-2);
+}
+.wall-amb-glance[data-urgent="true"] { box-shadow: 0 0 0 4px var(--accent), 0 24px 60px var(--wall-shade-2); }
+@media (prefers-reduced-motion: no-preference) { .wall-amb-item { animation: wall-amb-in .6s ease both; } }
+.wall-amb-k { display: flex; align-items: center; gap: 14px; font-size: 22px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--gold-ink); }
+.wall-amb-k img { width: 34px; height: 34px; }
+.wall-amb-t {
+  margin-top: 14px; font-size: 46px; font-weight: 600; line-height: 1.12; color: var(--ink);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+.wall-amb-s { margin-top: 8px; font-size: 28px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.wall-amb-note { margin-top: 14px; height: 200px; border-radius: 10px; background: var(--surface-2); box-shadow: inset 0 0 0 2px var(--line-soft); padding: 8px; box-sizing: border-box; }
+.wall-amb-ink { display: block; width: 100%; height: 100%; }
+
+.wall-amb-rings { margin-top: 16px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px 24px; }
+.wall-amb-rings:is([data-count="5"], [data-count="6"]) { grid-template-columns: repeat(3, 1fr); }
+.wall-amb-ring { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.wall-amb-ring i {
+  flex: none; width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; position: relative;
+  font-style: normal; font-size: 24px; font-weight: 600; color: var(--ink);
+  background: conic-gradient(var(--accent) calc(var(--p) * 1%), var(--surface-3) 0);
+}
+.wall-amb-ring i::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: var(--surface); }
+.wall-amb-ring i span { position: relative; }
+.wall-amb-ring div { min-width: 0; }
+.wall-amb-ring b { display: block; font-size: 28px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wall-amb-ring em { display: block; font-style: normal; font-size: 22px; color: var(--ink-2); white-space: nowrap; }
+
+.wall-amb-count { margin-top: 6px; font-size: 120px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; color: var(--accent-ink); }
+.wall-amb-count small { font-size: 36px; font-weight: 400; margin-left: 14px; color: var(--ink-2); }
+.wall-amb-bar { margin-top: 18px; height: 14px; border-radius: 7px; background: var(--surface-3); overflow: hidden; }
+.wall-amb-bar i { display: block; height: 100%; width: calc(var(--p) * 1%); background: var(--accent); }
+
+.wall-amb-dots { margin-top: auto; padding-top: 18px; display: flex; gap: 10px; }
+.wall-amb-dots i { width: 12px; height: 12px; border-radius: 50%; background: var(--surface-3); }
+.wall-amb-dots i[data-on="true"] { background: var(--accent); }
+
+/* ---- each look's own frame: optional, CSS only ---- */
+
+/* Workshop: HUD corner brackets, a faint scan-line, a monospace glowing clock, a cold glow on the card. */
+:root[data-theme="workshop"] .wall-amb-frame {
+  background:
+    linear-gradient(var(--line) 0 0) 28px 28px / 120px 3px no-repeat, linear-gradient(var(--line) 0 0) 28px 28px / 3px 120px no-repeat,
+    linear-gradient(var(--line) 0 0) calc(100% - 28px) 28px / 120px 3px no-repeat, linear-gradient(var(--line) 0 0) calc(100% - 28px) 28px / 3px 120px no-repeat,
+    linear-gradient(var(--line) 0 0) 28px calc(100% - 28px) / 120px 3px no-repeat, linear-gradient(var(--line) 0 0) 28px calc(100% - 28px) / 3px 120px no-repeat,
+    linear-gradient(var(--line) 0 0) calc(100% - 28px) calc(100% - 28px) / 120px 3px no-repeat, linear-gradient(var(--line) 0 0) calc(100% - 28px) calc(100% - 28px) / 3px 120px no-repeat,
+    repeating-linear-gradient(0deg, var(--lab-grid-fine) 0 1px, transparent 1px 4px);
+}
+:root[data-theme="workshop"] :is(.wall-amb-time, .wall-amb-count) { font-family: 'JetBrains Mono', 'DejaVu Sans Mono', ui-monospace, monospace; font-weight: 400; letter-spacing: -.04em; }
+:root[data-theme="workshop"] .wall-amb-time { text-shadow: 0 0 28px var(--lab-glow); }
+:root[data-theme="workshop"] .wall-amb-glance { border-radius: 6px; box-shadow: 0 0 0 2px var(--line), 0 0 40px var(--glow), 0 24px 60px var(--wall-shade-2); }
+:root[data-theme="workshop"] .wall-amb-glance[data-urgent="true"] { box-shadow: 0 0 0 4px var(--accent), 0 0 50px var(--glow-2), 0 24px 60px var(--wall-shade-2); }
+:root[data-theme="workshop"] .wall-amb-ground {
+  background:
+    linear-gradient(var(--lab-grid) 1px, transparent 1px) 0 0 / 80px 80px,
+    linear-gradient(90deg, var(--lab-grid) 1px, transparent 1px) 0 0 / 80px 80px,
+    radial-gradient(ellipse 55% 65% at 68% 38%, var(--lab-glow), transparent 70%),
+    linear-gradient(160deg, var(--bg), var(--bg-2));
+}
+
+/* Christmas (all three): a garland of lights along the top and a warm vignette. */
+:root[data-theme^="christmas"] .wall-amb-frame {
+  background:
+    radial-gradient(circle at 50% 0, var(--gold) 0 7px, transparent 8px) 0 6px / 92px 40px repeat-x,
+    radial-gradient(circle at 50% 0, var(--accent) 0 6px, transparent 7px) 46px 20px / 92px 40px repeat-x,
+    radial-gradient(ellipse 34px 22px at 50% 0, var(--accent-2) 0 100%, transparent 100%) 0 0 / 46px 26px repeat-x,
+    radial-gradient(ellipse 120% 90% at 50% 50%, transparent 55%, color-mix(in srgb, var(--bg-2) 70%, transparent) 100%);
+}
+:root[data-theme^="christmas"] :is(.wall-amb-hint, .wall-amb-wx) { top: 44px; }
+
+/* Halloween: a low mist along the foot. */
+:root[data-theme="halloween"] .wall-amb-frame {
+  background:
+    radial-gradient(ellipse 70% 22% at 30% 100%, var(--glow), transparent 70%),
+    radial-gradient(ellipse 60% 18% at 80% 100%, var(--glow-2), transparent 70%);
+}
