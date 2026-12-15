@@ -873,6 +873,11 @@ class InMemoryDemoHomeAssistant {
     return { body, contentType: `multipart/x-mixed-replace; boundary=${boundary}` };
   }
 
+  /** The demo's intercom says nothing anywhere: no Echo is asked, nothing is kept. */
+  async announce(_actor: string, _entityIds: string[], _message: string): Promise<{ ok: true }> {
+    return { ok: true };
+  }
+
   async weatherForecasts(
     _entityId: string,
     _signal?: AbortSignal,

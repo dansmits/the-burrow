@@ -5,6 +5,7 @@ import { houseShortDate } from '../timers/model.ts';
 import { TimerPills } from '../timers/Timers.tsx';
 import type { WallPlaceId } from './places.ts';
 import { HeaderWeather } from '../weather/HeaderWeather.tsx';
+import { IntercomButton, useIntercom } from '../intercom/Intercom.tsx';
 import { HeaderRoomGate, useHeaderRoom } from '../weather/HeaderRoom.tsx';
 import { TimerControl } from '../timer-start/TimerControl.tsx';
 
@@ -105,6 +106,10 @@ function WallHeaderRow({ now, lost, weather, places = [], title }: WallHeaderPro
   const timers = room.timers;
   const weatherOn = places.includes('weather') && room.weather && !(lost && timers);
   const dateUnder = weatherOn && timers && !lost;
+  // The intercom's CALL pill (approved mockup wall-next, frame D): only while the house has intercom rooms,
+  // and not beside running timers or a lost notice, where the header has no room. With it the date is short.
+  const intercom = useIntercom();
+  const callOn = intercom !== null && !timers && !lost;
   return (
     <header className="wall-header" data-wall-card="header">
       <div className="wall-word">
@@ -116,8 +121,9 @@ function WallHeaderRow({ now, lost, weather, places = [], title }: WallHeaderPro
       {timers ? <TimerPills /> : null}
       {places.includes('timer') ? <div className="wall-place" data-place="timer"><TimerControl /></div> : null}
       {weatherOn ? <div className="wall-place" data-place="weather"><HeaderWeather weather={weather} now={now} /></div> : null}
+      {callOn ? <IntercomButton intercom={intercom} /> : null}
       <div className="wall-when">
-        {dateUnder ? null : <div className="wall-date">{timers ? houseShortDate(now) : clock.date}</div>}
+        {dateUnder ? null : <div className="wall-date">{timers || callOn ? houseShortDate(now) : clock.date}</div>}
         <div className="wall-clock">{clock.time}<span>{clock.half}</span></div>
       </div>
     </header>

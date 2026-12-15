@@ -48,6 +48,7 @@ import * as timerStart from './timer-start.ts';
 import * as weather from './weather.ts';
 import { houseControlRoutes } from './controls.ts';
 import { exportHouse, HOUSE_MIGRATION, housePanelApi, houseRoutes, restoreHouse } from './house.ts';
+import { intercomPanelApi } from './intercom.ts';
 import { dinnerControl, dinnerRoute, isDinnerScript } from './dinner.ts';
 import { sonosMembers } from './music.ts';
 import {
@@ -1513,6 +1514,13 @@ async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
     panelActor: PANEL_ACTOR,
   });
   if (house) return house;
+  // The intercom (intercom.ts): the wall's own addresses only, and only while BURROW_INTERCOM_ROOMS names rooms.
+  const intercom = await intercomPanelApi(ctx, {
+    homeAssistant,
+    wallAllowed: (c) => inNets(c.ip || '127.0.0.1', wallNets() ?? '127.0.0.1,::1'),
+    panelActor: PANEL_ACTOR,
+  });
+  if (intercom) return intercom;
   if (ctx.method === 'GET' && ctx.subPath === '/state') {
     const client = await homeAssistant();
     return json(anonymousPanelState(ctx.db, client));

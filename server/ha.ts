@@ -162,6 +162,13 @@ const ALLOWED_SERVICES = new Map<string, ReadonlySet<string>>([
   ['siren', new Set(['turn_on', 'turn_off'])],
 ]);
 
+/** An Echo's announce entity, as Home Assistant's Alexa Devices integration names it: `notify.<slug>`. */
+export const HA_NOTIFY_ENTITY = /^notify\.[a-z0-9_]+$/;
+/** The longest line the intercom says, in characters. */
+export const HA_ANNOUNCE_MAX = 150;
+/** The most rooms one announcement reaches. */
+export const HA_ANNOUNCE_MAX_ROOMS = 12;
+
 /** The heating and cooling modes the House dashboard may set. */
 export const HA_HVAC_MODES = ['off', 'heat', 'cool', 'heat_cool', 'auto', 'dry', 'fan_only'] as const;
 
@@ -518,6 +525,31 @@ export class HomeAssistantClient {
     });
     if (!response.ok) throw new Error(`Home Assistant service call failed (${response.status})`);
     return { ok: true, state: this.cache.get(entityId) };
+  }
+
+  /**
+   * Say one line on the house's Echos (the wall's intercom, approved mockup wall-next, frame D,
+   * 2026-12-15): only `notify.send_message`, only on `notify.<slug>` entities (Home Assistant's
+   * Alexa Devices integration gives each Echo a `notify.<echo>_announce`), only a short line of
+   * words. A separate, narrow door, as `sprinkler` is: the generic validator stays closed to
+   * `notify`, so no other control can make the house speak. Momentary: the Echos say it; nothing
+   * comes back. One-way: Home Assistant cannot start a Drop In.
+   */
+  async announce(actor: string, entityIds: string[], message: string): Promise<HACommandResult> {
+    if (entityIds.length === 0 || entityIds.length > HA_ANNOUNCE_MAX_ROOMS || new Set(entityIds).size !== entityIds.length
+      || entityIds.some((id) => !HA_NOTIFY_ENTITY.test(id))
+      || typeof message !== 'string' || !message.trim() || message !== message.trim() || [...message].length > HA_ANNOUNCE_MAX
+      || /[\p{Cc}\p{Cf}]/u.test(message)) {
+      return { ok: false, reason: 'not_allowed', message: 'That command is not available.' };
+    }
+    const refused = this.reserveCommands(actor, entityIds, true);
+    if (refused) return refused;
+    const response = await this.request('/api/services/notify/send_message', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ entity_id: entityIds, message }), signal: AbortSignal.timeout(8_000),
+    });
+    if (!response.ok) throw new Error(`Home Assistant service call failed (${response.status})`);
+    return { ok: true };
   }
 
   /** Shared ledger: one deliberate multi-step music operation consumes one actor slot. */
