@@ -808,8 +808,24 @@ export type MapPanelBlock = MapLiveState & { weather?: MapWeather; look_pack?: W
 export type WallIntercomRoom = { id: string; name: string };
 export type WallIntercom = { rooms: WallIntercomRoom[]; max: number };
 /** The dinner week as the wall reads it: today and the next seven days, and the dishes had before. */
-export type WallDinnerDay = { day: string; dish: string | null; via: 'phone' | 'voice' | 'wall' | null };
-export type WallDinnerState = { today: string; days: WallDinnerDay[]; recent: string[] };
+export type WallDinnerDay = {
+  day: string; dish: string | null; via: 'phone' | 'voice' | 'wall' | null;
+  /** The dinner board (approved mockup dinner-board v1): who cooks, and what the dish needs, each marked if on the grocery list. */
+  cook: DinnerCook | null;
+  needs: DinnerNeed[];
+};
+/** Who cooks a dinner: one of the family, everyone, or no one at home. */
+export type DinnerCook = { kind: 'person'; id: string; name: string } | { kind: 'together' } | { kind: 'out' };
+export type DinnerNeed = { name: string; norm: string; listed: boolean };
+/** The cook a wall tap asks for. */
+export type DinnerCookChoice = null | 'together' | 'out' | { person: string };
+export type WallDinnerState = {
+  today: string; days: WallDinnerDay[]; recent: string[];
+  /** The family, in family order: who may cook. */
+  people: { id: string; name: string }[];
+  /** After "Add to groceries": how many it put on the list. */
+  added?: number;
+};
 export type TrainingMeal = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 export type TrainingTrackerSet = {
   id: string;
@@ -1755,7 +1771,7 @@ export type GroceryPanelItem = {
   qty_note: string | null;
 };
 /** One day's dinner, one line (run ISA wall-kit F10, ISC-91 to ISC-93). */
-export type GroceryDinner = { day: string; dish: string };
+export type GroceryDinner = { day: string; dish: string; cook?: DinnerCook | null };
 export type GroceryPanelBlock = {
   needs: number;
   /** Lane D10's: the dinners set for today and the next 7 days, by day; a day with none is absent. */
@@ -3714,6 +3730,19 @@ export const api = {
     call<WallDinnerState>(`/api/panel/m/grocery/dinner/${encodeURIComponent(day)}`, { method: 'PUT', body: JSON.stringify({ dish }) }),
   panelDinnerClear: (day: string) =>
     call<WallDinnerState>(`/api/panel/m/grocery/dinner/${encodeURIComponent(day)}`, { method: 'DELETE' }),
+  /** The dinner board (approved mockup dinner-board v1): who cooks, what a dish needs, and shopping for it. */
+  panelDinnerCook: (day: string, cook: DinnerCookChoice) =>
+    call<WallDinnerState>(`/api/panel/m/grocery/dinner/${encodeURIComponent(day)}/cook`, {
+      method: 'PUT',
+      body: JSON.stringify(cook && typeof cook === 'object' ? { cook: 'person', person: cook.person } : { cook }),
+    }),
+  panelDinnerNeed: (day: string, name: string) =>
+    call<WallDinnerState>(`/api/panel/m/grocery/dinner/${encodeURIComponent(day)}/needs`, { method: 'POST', body: JSON.stringify({ name }) }),
+  panelDinnerForget: (day: string, name: string) =>
+    call<WallDinnerState>(`/api/panel/m/grocery/dinner/${encodeURIComponent(day)}/needs/remove`, { method: 'POST', body: JSON.stringify({ name }) }),
+  panelDinnerShop: (day: string, have: string[]) =>
+    call<WallDinnerState>(`/api/panel/m/grocery/dinner/${encodeURIComponent(day)}/shop`, { method: 'POST', body: JSON.stringify({ have }) }),
+  panelDinnerShopAll: () => call<WallDinnerState>('/api/panel/m/grocery/dinner/shop', { method: 'POST' }),
   panelAddGroceryItem: (name: string, qty_note?: string) =>
     call<GroceryPanelItem>('/api/panel/m/grocery/items', {
       method: 'POST',

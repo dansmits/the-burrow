@@ -9,6 +9,7 @@ import { seedUsers, userId } from '../server/seed.ts';
 
 const EXPECTED_TABLES = [
   'grocery_dinners',
+  'grocery_dish_needs',
   'grocery_item_requests',
   'grocery_items',
 ];
@@ -79,6 +80,7 @@ describe('grocery module skeleton', () => {
       'grocery/002_flatten.sql',
       'grocery/003_dinner.sql',
       'grocery/004_dinner_wall.sql',
+      'grocery/005_dinner_board.sql',
     ]);
     expect(
       grocery.routes.map(({ method, path, scope, admin }) => ({

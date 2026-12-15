@@ -460,7 +460,7 @@ describe('the kitchen wall\'s dinner week (approved mockup wall-next, frame C, 2
     expect(read.body.days).toHaveLength(8);
     const set = await send(app, `${W}/${addDays(TODAY, 2)}`, { method: 'PUT', body: { dish: '  Pizza   night ' }, ip: '127.0.0.1' });
     expect(set.status).toBe(200);
-    expect(set.body.days[2]).toEqual({ day: addDays(TODAY, 2), dish: 'Pizza night', via: 'wall' });
+    expect(set.body.days[2]).toEqual({ day: addDays(TODAY, 2), dish: 'Pizza night', via: 'wall', cook: null, needs: [] });
     expect(rows(app.db)).toEqual([{ day: addDays(TODAY, 2), dish: 'Pizza night', via: 'wall', set_by: null, set_at: expect.any(String) }]);
     const cleared = await send(app, `${W}/${addDays(TODAY, 2)}`, { method: 'DELETE', ip: '127.0.0.1' });
     expect(cleared.status).toBe(200);

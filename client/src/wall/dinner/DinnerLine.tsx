@@ -21,7 +21,8 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { GroceryDinner } from '../../api.ts';
 import { DISH_SIZES, dinnerOn } from './dinner.ts';
-import { DinnerWeek } from './DinnerWeek.tsx';
+import { CookMark, DinnerWeek } from './DinnerWeek.tsx';
+import { cookWords } from './week.ts';
 import './wall-dinner.css';
 
 export const READY: boolean = true;
@@ -64,6 +65,8 @@ function useDishFit(dish: React.RefObject<HTMLElement | null>, text: string | nu
  */
 export function DinnerLine({ dinner, day, onChanged }: DinnerLineProps) {
   const dish = dinnerOn(dinner, day);
+  // The dinner board (approved mockup dinner-board v1, frame F): tonight's cook's mark before THE WEEK ▸.
+  const cook = dish && Array.isArray(dinner) ? dinner.find((entry) => entry.day === day)?.cook ?? null : null;
   const ref = useRef<HTMLElement>(null);
   const [stage, setStage] = useState<HTMLElement | null>(null);
   useDishFit(ref, dish);
@@ -76,7 +79,7 @@ export function DinnerLine({ dinner, day, onChanged }: DinnerLineProps) {
         data-dinner={day}
         data-empty={dish ? 'false' : 'true'}
         aria-haspopup="dialog"
-        aria-label={dish ? `Dinner tonight: ${dish}. Open the week's dinners` : 'No dinner yet tonight. Plan dinner for the week'}
+        aria-label={dish ? `Dinner tonight: ${dish}${cook ? `. ${cookWords(cook)}` : ''}. Open the week's dinners` : 'No dinner yet tonight. Plan dinner for the week'}
         onClick={(event) => setStage(event.currentTarget.closest<HTMLElement>('[data-wall="stage"]'))}
       >
         <span className="wall-dinner-mark" aria-hidden="true"><LookGlyph name="dinner" on="card" size={50} /></span>
@@ -84,6 +87,7 @@ export function DinnerLine({ dinner, day, onChanged }: DinnerLineProps) {
         {dish
           ? <b ref={ref} className="wall-dinner-dish" aria-hidden="true">{dish}</b>
           : <span className="wall-dinner-plan" aria-hidden="true">Plan dinner for the week</span>}
+        {cook ? <span className="wall-dinner-cookmark" aria-hidden="true"><CookMark cook={cook} size="avatar" /></span> : null}
         <span className="wall-dinner-more" aria-hidden="true">{dish ? 'The week ▸' : '▸'}</span>
       </button>
       {stage ? createPortal(<DinnerWeek onClose={() => setStage(null)} onChanged={onChanged} />, stage) : null}
