@@ -9,6 +9,7 @@
  */
 import { createContext, useContext, useId, type CSSProperties } from 'react';
 import { glyphShape, glyphStyle, type GlyphName, type GlyphStyle } from './glyphs.ts';
+import { LookPackContext } from './pack.ts';
 import './look-glyph.css';
 
 /** The theme word the house wears; the wall provides it from its season, and everything else draws Everyday. */
@@ -30,11 +31,16 @@ export function LookGlyph({ name, on, size, style, className }: {
   className?: string;
 }) {
   const theme = useContext(LookThemeContext);
+  // A worn look pack's own picture for this place stands in for the drawing (docs/LOOK-PACKS.md).
+  const picture = useContext(LookPackContext)[`icons.${name}`];
   const drawn = style ?? glyphStyle(theme);
   const id = `lg${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const inner = { __html: glyphShape(name, drawn, theme) };
   const paint = { '--lg-paint': `url(#${id}f)` } as CSSProperties;
   const classes = ['look-glyph', className].filter(Boolean).join(' ');
+  if (picture) {
+    return <img className={`${classes} look-glyph-picture`} data-glyph={name} data-glyph-style="pack" src={picture} alt="" aria-hidden="true" width={size} height={size} draggable={false} />;
+  }
   if (drawn === 'hud') {
     return (
       <svg className={classes} data-glyph={name} data-glyph-style="hud" viewBox="0 0 48 48" width={size} height={size} aria-hidden="true" focusable="false">

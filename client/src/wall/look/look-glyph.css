@@ -1,6 +1,7 @@
 /* The look's graphics (LookGlyph.tsx). A picture only: it never takes a tap,
    the HTML button around it does. Each rule names its own fill and stroke, so
    an older icon rule on the button (fill: none; a stroke) cannot reach in. */
+img.look-glyph-picture { flex: none; object-fit: contain; pointer-events: none; }
 svg.look-glyph { flex: none; overflow: visible; pointer-events: none; fill: none; stroke: none; }
 .look-glyph .lg-shape { fill: var(--lg-paint); stroke: none; }
 .look-glyph .lg-shape .lg-line { fill: none; stroke: var(--lg-paint); stroke-width: 3.4; stroke-linecap: round; }

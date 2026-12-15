@@ -4,6 +4,7 @@
  * header the UI gets and a token holder does not.
  */
 
+import type { PackListing, WornPack } from '../../shared/look-packs.ts';
 import { musicFailure, MusicRequestError } from './music-errors.ts';
 import { ANSWERED_AS_HEADER } from '../../shared/answered-as.ts';
 import {
@@ -801,7 +802,8 @@ export type MapWeather = {
   hours?: MapWeatherHour[];
   detail?: MapWeatherDetail;
 };
-export type MapPanelBlock = MapLiveState & { weather?: MapWeather };
+/** The Map's wall block: the house state, the weather, and the look pack the house wears, if any. */
+export type MapPanelBlock = MapLiveState & { weather?: MapWeather; look_pack?: WornPack };
 /** The intercom's rooms: each an Echo's announce entity and the room's name. */
 export type WallIntercomRoom = { id: string; name: string };
 export type WallIntercom = { rooms: WallIntercomRoom[]; max: number };
@@ -4131,6 +4133,30 @@ export const api = {
         body: JSON.stringify({ user_ids: userIds }),
       },
     ),
+
+  /** Look packs (docs/LOOK-PACKS.md), a parent's: the list, wearing one or none, and removing one. */
+  lookPacks: () => call<{ packs: PackListing[] }>('/api/m/map/look/packs'),
+  wearLookPack: (pack: string | null) => call<{ packs: PackListing[] }>('/api/m/map/look/pack', { method: 'PUT', body: JSON.stringify({ pack }) }),
+  removeLookPack: (id: string) => call<{ packs: PackListing[] }>(`/api/m/map/look/packs/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  /** A look pack's zip, sent as its own bytes, so it deliberately does not go through `call` (which sends JSON). */
+  async installLookPack(file: File): Promise<{ packs: PackListing[] }> {
+    const path = '/api/m/map/look/packs';
+    let ok = false;
+    try {
+      const sent = sending(path, 'POST');                                    // the same gate as `call`
+      if (!sent) return never<{ packs: PackListing[] }>();
+      const res = await fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/zip' }, body: file });
+      if (!admitted(sent, res)) return never<{ packs: PackListing[] }>();
+      ok = res.ok;
+      const body = await res.json().catch(() => null);
+      if (documentRetired()) return never<{ packs: PackListing[] }>();
+      if (!res.ok) throw new ApiError(res.status, body?.message ?? 'that pack did not install');
+      return body as { packs: PackListing[] };
+    } finally {
+      reportWrite(path, 'POST', ok);
+    }
+  },
 
   /** Multipart, so it deliberately does not go through `call`. */
   async uploadMedia(file: File): Promise<MediaRow> {

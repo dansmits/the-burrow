@@ -21,6 +21,7 @@ export const RESERVED_MIGRATIONS = {
   'pensieve/004_motion.sql': "lane F: the kept Live Photo clips, if they need a table (F5)",
   'grocery/003_dinner.sql': 'lane D10: dinner (F10)',
   'grocery/004_dinner_wall.sql': 'feat/dinner-week: dinner written at the kitchen wall',
+  'map/015_look_packs.sql': 'feat/look-packs: a household\'s own look packs',
   'owlery/004_note.sql': 'lane E: the note board (F6)',
   'tasks/004_pin_wait.sql': 'held: the PIN wait (ISC-125), until Alex decides how it behaves',
   'tasks/005_koin.sql': 'lane G: Burrow Koin (F9)',

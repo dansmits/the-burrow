@@ -160,6 +160,7 @@ describe("Marauder's Map registry contract", () => {
       'map/012_wall_expansion',
       'map/013_look.sql',
       'map/014_house.sql',
+      'map/015_look_packs.sql',
     ]);
     expect(typeof map.widget).toBe('function');
     expect(typeof map.panel).toBe('function');
@@ -193,6 +194,11 @@ describe("Marauder's Map registry contract", () => {
       { method: 'POST', path: '/dinner', scope: 'map:write', admin: true },
       { method: 'GET', path: '/look', scope: 'map:read', admin: true },
       { method: 'PUT', path: '/look', scope: 'map:write', admin: true },
+      { method: 'GET', path: '/look/packs', scope: 'map:read', admin: true },
+      { method: 'POST', path: '/look/packs', scope: 'map:write', admin: true },
+      { method: 'PUT', path: '/look/pack', scope: 'map:write', admin: true },
+      { method: 'DELETE', path: '/look/packs/:id', scope: 'map:write', admin: true },
+      { method: 'GET', path: '/look/packs/:id/:slot', scope: 'map:read', admin: true },
       { method: 'GET', path: '/house/items', scope: 'map:read', admin: true },
       { method: 'PUT', path: '/house/items/:entityId', scope: 'map:write', admin: true },
       { method: 'DELETE', path: '/house/items/:entityId', scope: 'map:write', admin: true },

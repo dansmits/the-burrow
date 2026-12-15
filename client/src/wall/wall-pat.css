@@ -487,6 +487,11 @@
   background: radial-gradient(ellipse at 25% 50%, var(--pat-fae-wing), transparent 60%), radial-gradient(ellipse at 75% 50%, var(--pat-fae-wing), transparent 60%);
   opacity: .65;
 }
+/* A look pack's own pictures stand in for the glow: the fairy's picture, and the core's. */
+.wall-pat-fae-light[data-picture]::before { display: none; }
+.wall-pat-fae-light img { position: absolute; inset: -14px; width: 54px; height: 54px; object-fit: contain; }
+.wall-pat-fae-core[data-picture] { background: none; overflow: hidden; }
+.wall-pat-fae-core img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
 .wall-pat-fae .wall-pat-orb-mark { left: 22px; right: 22px; top: 63px; }
 .wall-pat-button[data-pat-status="active"] .wall-pat-fae-trail,
 .wall-pat-button[data-pat-status="active"] .wall-pat-fae-ring { animation-duration: 2.4s; }

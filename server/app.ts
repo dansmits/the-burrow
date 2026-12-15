@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
+import { maySeePackMedia } from './modules/map/look-pack.ts';
 import { ankiMark } from './modules/scriptorium/anki-state.ts';
 import { studySwitched } from './modules/scriptorium/study/state.ts';
 import { join } from 'node:path';
@@ -58,6 +59,7 @@ export const MEDIA_GATES: {
 }[] = [
   { module: 'owlery', may: mayHearVoice },
   { module: 'scriptorium', may: maySeeCardMedia },
+  { module: 'map', may: maySeePackMedia },
 ];
 import { namePeople } from './lib/guests.ts';
 import { encodeStatic } from './lib/static-encoding.ts';

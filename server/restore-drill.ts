@@ -435,6 +435,8 @@ const CARRIED_COLUMNS: Record<string, readonly string[]> = {
   pensieve_front: ['rest_from', 'wake_at', 'set_by', 'set_at'],
   // The house's theme: map/look.json carries the choice, the Christmas look and when it was set.
   map_look: ['choice', 'christmas_look', 'updated_at'],
+  // Look packs: map/look-packs.json carries every column, each pack named by its id, its pictures by media id.
+  map_look_packs: ['id', 'name', 'base', 'tokens', 'assistant', 'images', 'worn', 'installed_at'],
   // Countdowns (wall beats Skylight F4): calendar/countdowns.json carries every column, its people by username.
   calendar_countdowns: ['id', 'kind', 'event_id', 'name', 'day', 'added_by', 'via'],
   calendar_countdown_hidden: ['kind', 'person_id', 'day', 'hidden_by'],
@@ -705,6 +707,11 @@ function lookOf(db: DB, columns: string[]): Map<string, Fields> {
   return keyed(db.query<Row, []>(`SELECT 'look' AS "@row", ${selected('l', columns)} FROM map_look l`).all(), () => 'look');
 }
 
+/** The house's look packs, each named by its id. */
+function packsOf(db: DB, columns: string[]): Map<string, Fields> {
+  return keyed(db.query<Row, []>(`SELECT p.id AS "@pack", ${selected('p', columns)} FROM map_look_packs p ORDER BY p.id`).all(), (row) => String(row['@pack']));
+}
+
 function frontOf(db: DB, columns: string[]): Map<string, Fields> {
   return keyed(namedPeople(db, db.query<Row, []>(`SELECT 'night' AS "@row", ${selected('f', columns)} FROM pensieve_front f`).all(), ['set_by']), () => 'night');
 }
@@ -840,6 +847,7 @@ export function contentDifferences(a: DB, b: DB, sides: Sides = LIVE_AND_RESTORE
     ...(hasTable(a, 'pensieve_faces') && hasTable(b, 'pensieve_faces') ? both('pensieve_faces', facesOf) : []),
     ...(hasTable(a, 'pensieve_front') && hasTable(b, 'pensieve_front') ? both('pensieve_front', frontOf) : []),
     ...(hasTable(a, 'map_look') && hasTable(b, 'map_look') ? both('map_look', lookOf) : []),
+    ...(hasTable(a, 'map_look_packs') && hasTable(b, 'map_look_packs') ? both('map_look_packs', packsOf) : []),
     ...both('calendar_countdowns', countdownsOf),
     ...both('calendar_countdown_hidden', countdownHidesOf),
     ...GUIDED_TABLES.flatMap(table => both(table, (db, columns) => guidedOf(db, table, columns))),

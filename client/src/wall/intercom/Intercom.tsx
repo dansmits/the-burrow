@@ -41,7 +41,7 @@ export function IntercomButton({ intercom }: { intercom: WallIntercom }) {
         aria-label="Call the house: say something on the Echos"
         onClick={(event) => setStage(event.currentTarget.closest<HTMLElement>('[data-wall="stage"]'))}
       >
-        <LookGlyph name="intercom" on="ground" />
+        <LookGlyph name="intercom" on="ground" size={40} />
         <b>CALL</b>
       </button>
       {stage ? createPortal(<IntercomSheet intercom={intercom} onClose={() => setStage(null)} />, stage) : null}

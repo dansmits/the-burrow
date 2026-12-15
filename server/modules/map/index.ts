@@ -9,6 +9,7 @@ import { now } from '../../lib/ids.ts';
 import { inNets, wallNets } from '../../lib/nets.ts';
 import { exactKeys, fileText, jsonArray, validIso } from '../../lib/restore.ts';
 import { exportLook, lookRoutes, lookSeason, restoreLook } from './look.ts';
+import { exportPacks, lookPackPanelApi, lookPackRoutes, restorePacks, wornPackView } from './look-pack.ts';
 import type {
   BurrowModule,
   Ctx,
@@ -293,6 +294,7 @@ function exportMap(db: DB): ExportFile[] {
       content: JSON.stringify(dogSightings, null, 2) + '\n',
     },
     ...exportLook(db),
+    ...exportPacks(db),
     ...exportHouse(db),
   ];
 }
@@ -307,6 +309,7 @@ function exportMap(db: DB): ExportFile[] {
 function restoreMap(db: DB, files: readonly ExportFile[]): void {
   // The house's look stands on its own: an export may carry it with or without a plan.
   restoreLook(db, files);
+  restorePacks(db, files);
   restoreHouse(db, files);
   const KNOWN = new Set<string>([MAP_LAYOUT_VERSION_V1, MAP_LAYOUT_VERSION_V2, MAP_LAYOUT_VERSION]);
   // The envelope format arrived with v2, so only v2 exports (main's writer
@@ -1521,6 +1524,9 @@ async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
     panelActor: PANEL_ACTOR,
   });
   if (intercom) return intercom;
+  // The worn look pack's pictures (look-pack.ts): the wall's own addresses only.
+  const pack = lookPackPanelApi(ctx, (c) => inNets(c.ip || '127.0.0.1', wallNets() ?? '127.0.0.1,::1'));
+  if (pack) return pack;
   if (ctx.method === 'GET' && ctx.subPath === '/state') {
     const client = await homeAssistant();
     return json(anonymousPanelState(ctx.db, client));
@@ -1687,6 +1693,10 @@ export const map: BurrowModule = {
       sql: readFileSync(join(import.meta.dir, 'migrations', '013_look.sql'), 'utf8'),
     },
     HOUSE_MIGRATION,
+    {
+      name: 'map/015_look_packs.sql',
+      sql: readFileSync(join(import.meta.dir, 'migrations', '015_look_packs.sql'), 'utf8'),
+    },
   ],
 
   // The house's look (Wall settings → Theme) is the season every surface wears.
@@ -1695,6 +1705,7 @@ export const map: BurrowModule = {
   routes: [
     dinnerRoute,
     ...lookRoutes,
+    ...lookPackRoutes,
     ...houseRoutes({ homeAssistant }),
     ...houseControlRoutes({ homeAssistant, current: currentHomeAssistant, person: mine,
       actor: ctx => actorKey(ctx.actor), spells: visibleMapSpells,
@@ -1894,11 +1905,14 @@ export const map: BurrowModule = {
     warmHomeAssistant();
     const client = currentHomeAssistant();
     // The weather is lane D3's (`weather.ts`); while it is off the block is the house state alone.
-    return withLaneFields(anonymousPanelState(
+    const state = withLaneFields(anonymousPanelState(
       ctx.db,
       client,
       ctx.today,
     ), [['weather', weather, () => weather.panelWeather(ctx.db, client, ctx.today)]]);
+    // The look pack the house wears, if any (look-pack.ts): its colours, assistant and picture addresses.
+    const pack = wornPackView(ctx.db);
+    return pack ? { ...state, look_pack: pack } : state;
   },
 
   panelApi,

@@ -15,6 +15,7 @@
  * Every colour is the look's own token; a look may add a frame in CSS alone
  * (wall-ambient.css). Every word is 20 px or more.
  */
+import { usePackPicture } from '../look/pack.ts';
 import { LookGlyph } from '../look/LookGlyph.tsx';
 import type { GlyphName } from '../look/glyphs.ts';
 import { useEffect, useState, type CSSProperties } from 'react';
@@ -172,6 +173,8 @@ export function AmbientView({ panel, now, lost, photo, timers, leaving = false, 
     return () => window.clearInterval(every);
   }, []);
   const [dx, dy] = DRIFT_SPOTS[drift]!;
+  // A worn look pack's own ground for the quiet screen, when no photo is shown (docs/LOOK-PACKS.md).
+  const ambientGround = usePackPicture('background.ambient');
 
   return (
     <div
@@ -188,7 +191,7 @@ export function AmbientView({ panel, now, lost, photo, timers, leaving = false, 
           <Photo key={shown.src} slide={shown} coming evening={evening} onFailed={onPhotoFailed} />
         </>
       ) : (
-        <div className="wall-amb-ground" data-amb="ground" />
+        <div className="wall-amb-ground" data-amb="ground" style={ambientGround ? { background: `center / cover no-repeat url("${ambientGround}")` } : undefined} />
       )}
       <div className="wall-amb-scrim" aria-hidden="true" />
       <div className="wall-amb-frame" aria-hidden="true" />

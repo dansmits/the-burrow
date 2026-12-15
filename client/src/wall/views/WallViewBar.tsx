@@ -16,7 +16,7 @@ export const WALL_VIEW_TITLE: Record<WallDoor, { title: string; sub: string }> =
 };
 
 export function WallDoorIcon({ door }: { door: WallDoor | 'home' }) {
-  if (door !== 'home') return <LookGlyph name={door} on="ground" className="wall-door-icon" />;
+  if (door !== 'home') return <LookGlyph name={door} on="ground" size={56} className="wall-door-icon" />;
   return (
     <svg className="wall-door-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
       <path d="M30 10L16 24l14 14" /><path d="M17 24h24" />

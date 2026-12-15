@@ -16,7 +16,7 @@ export function Dock({ onDoor, pat }: { onDoor: (door: WallDoor) => void; pat: R
         : (
           <div key={door.id} className="wall-door-slot">
             <button type="button" className="wall-door" data-wall-door={door.id} onClick={() => onDoor(door.id)}>
-              <LookGlyph name={door.id} on="ground" />
+              <LookGlyph name={door.id} on="ground" size={68} />
               <span className="wall-door-words"><b>{door.label}</b><span>{door.sub}</span></span>
             </button>
           </div>

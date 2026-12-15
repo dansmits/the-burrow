@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { LookPackContext, useWornPack } from './look/pack.ts';
+import { PackCharacters } from './look/PackCharacters.tsx';
 import { LookThemeContext } from './look/LookGlyph.tsx';
 import { api, call, type MapCommandResult, type MapDevice, type PensievePanelBlock, type PensieveSlide } from '../api.ts';
 import { pensieveSrc } from '../pensieve.ts';
@@ -83,6 +85,9 @@ function useWallDocument() {
   }, []);
 }
 
+
+/** No pack, no pictures: one empty object, so the context does not change on every read. */
+const NO_PICTURES = {};
 export type WallMediaDeps = {
   command: () => Promise<MapCommandResult>;
   /** The house accepted the command: the panel reader's mark. */
@@ -317,8 +322,14 @@ function WallStage() {
   const placesOn = wallPlacesToday(wallPlacesOn(), panel?.blocks.grocery?.dinner, houseDay(now), panel?.blocks.map?.weather, now, panel?.blocks.pensieve?.people, panel?.blocks.calendar?.countdowns);
   const music = useMemo(() => ({ busy: musicBusy, problem: musicProblem, onMedia: (id: string, action: 'play' | 'pause') => { void onMedia(id, action); } }), [musicBusy, musicProblem, onMedia]);
 
+  // The look pack the house wears, if any (docs/LOOK-PACKS.md): its colours and assistant go on here,
+  // its pictures reach their places through LookPackContext.
+  const pack = panel?.blocks.map?.look_pack ?? null;
+  useWornPack(pack);
+  const packWall = pack?.pictures['background.wall'];
   return (
       <LookThemeContext.Provider value={season.theme}>
+      <LookPackContext.Provider value={pack?.pictures ?? NO_PICTURES}>
       <WallHoldContext.Provider value={hold}>
       <WallFacesProvider people={panel?.blocks.pensieve?.people}>
       <div
@@ -329,7 +340,11 @@ function WallStage() {
         data-wall-pat={pat.phase}
         data-places={placesOn.length ? placesOn.join(' ') : undefined}
         data-season={season.name}
-        style={{ transform: `translate(-50%, -50%) scale(${scale})` }}
+        data-pack={pack ? pack.id : undefined}
+        style={{
+          transform: `translate(-50%, -50%) scale(${scale})`,
+          ...(packWall ? { backgroundImage: `url("${packWall}")`, backgroundSize: 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' } : {}),
+        }}
       >
         {view === 'home'
           ? (
@@ -356,6 +371,7 @@ function WallStage() {
               under={memories !== null}
             />
           )}
+        {view === 'home' ? <PackCharacters /> : null}
         {/* The Daily Burrow (lane F): a layer over the home board, only on home with the viewer closed, under Pat and the timers. */}
         {FRONT_PAGE_READY && view === 'home' && !memories
           ? <FrontPage panel={panel} now={now} lost={lost} patActive={pat.active} openPhoto={openMemories} />
@@ -369,6 +385,7 @@ function WallStage() {
       </div>
       </WallFacesProvider>
       </WallHoldContext.Provider>
+      </LookPackContext.Provider>
       </LookThemeContext.Provider>
   );
 }

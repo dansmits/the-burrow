@@ -16,6 +16,8 @@ import {
   DEFAULT_HOUSE_LOOK, houseSeasonOn, isChristmasLook, isHouseThemeChoice, type HouseLook,
 } from '../../../shared/themes.ts';
 import { houseDayOf } from './weather.ts';
+import { wornPack } from './look-pack.ts';
+import { seasonOfTheme } from '../../../shared/christmas.ts';
 
 export const LOOK_EXPORT_PATH = 'map/look.json';
 
@@ -50,6 +52,10 @@ export function parseLook(raw: unknown, where: string): HouseLook {
 
 /** The season hook: the same theme for every viewer, by the house's day. */
 export function lookSeason(ctx: SeasonCtx): SeasonAnswer {
+  // A worn look pack wears its base look all year, the way choosing that look would.
+  const pack = wornPack(ctx.db);
+  const packSeason = pack ? seasonOfTheme(pack.base) : null;
+  if (packSeason) return packSeason.theme === packSeason.name ? { name: packSeason.name } : { name: packSeason.name, look: packSeason.theme };
   const season = houseSeasonOn(readLook(ctx.db), houseDayOf(ctx.today));
   return season.theme === season.name ? { name: season.name } : { name: season.name, look: season.theme };
 }
@@ -57,7 +63,15 @@ export function lookSeason(ctx: SeasonCtx): SeasonAnswer {
 /** What the Theme page reads and writes: the choice, the Christmas look, and what today means. */
 function lookPage(db: DB) {
   const look = readLook(db);
-  return { choice: look.choice, christmas_look: look.christmasLook, today: houseSeasonOn(look, houseDayOf(new Date())) };
+  const pack = wornPack(db);
+  const packSeason = pack ? seasonOfTheme(pack.base) : null;
+  return {
+    choice: look.choice,
+    christmas_look: look.christmasLook,
+    today: packSeason ?? houseSeasonOn(look, houseDayOf(new Date())),
+    // A worn look pack wears over the choice until it is taken off (look-pack.ts).
+    ...(pack && packSeason ? { pack: { id: pack.id, name: pack.name } } : {}),
+  };
 }
 
 export const lookRoutes: Route[] = [
