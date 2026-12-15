@@ -8,6 +8,7 @@
  * layers painted once and moved only by transform and opacity (ISC-94).
  */
 import { LookPackContext } from '../look/pack.ts';
+import { LookThemeContext, scriptLook } from '../look/LookGlyph.tsx';
 import {
   createContext,
   useCallback,
@@ -183,6 +184,7 @@ export function PatButtonView({ state, onTap }: { state: PatState; onTap: () => 
   const status = patButtonStatus(state);
   const line = patButtonLine(state);
   const orb = assistantOrb();
+  const script = scriptLook(useContext(LookThemeContext));
   return (
     <button
       type="button"
@@ -201,7 +203,7 @@ export function PatButtonView({ state, onTap }: { state: PatState; onTap: () => 
         </span>
       )}
       <span className="wall-pat-door-words">
-        <b>{assistantWord()}</b>
+        <b>{script ? assistantName() : assistantWord()}</b>
         <span>{line}</span>
       </span>
     </button>

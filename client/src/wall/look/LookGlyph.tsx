@@ -13,6 +13,15 @@ import { LookPackContext } from './pack.ts';
 import './look-glyph.css';
 
 /** The theme word the house wears; the wall provides it from its season, and everything else draws Everyday. */
+/**
+ * The looks that write the wall's two big words, the house name and the
+ * assistant's, in a script face as their family wrote them (approved mockup
+ * var/mockup-theme-fairytale.html): Briar Rose.
+ */
+export function scriptLook(theme: string | undefined): boolean {
+  return theme === 'fairytale';
+}
+
 export const LookThemeContext = createContext<string>('base');
 
 const SPARK = (x: number, y: number, r: number) => {

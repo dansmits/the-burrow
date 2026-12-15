@@ -77,3 +77,18 @@ describe('a look that tells its own story swaps the shape', () => {
     }
   });
 });
+
+describe('Briar Rose writes its two big words in script', () => {
+  test('only Briar Rose is a script look; it keeps the name as written, every other look capitalises', async () => {
+    const { scriptLook } = await import('../client/src/wall/look/LookGlyph.tsx');
+    const { wallTitleText } = await import('../client/src/wall/home/WallHeader.tsx');
+    expect(scriptLook('fairytale')).toBe(true);
+    for (const theme of THEME_NAMES.filter((t) => t !== 'fairytale')) expect(scriptLook(theme)).toBe(false);
+    expect(wallTitleText('The Burrow', true)).toBe('The Burrow');
+    expect(wallTitleText(undefined, true)).toBe('The Burrow');
+    expect(wallTitleText('The Burrow')).toBe('THE BURROW');
+    const css = readFileSync(join(import.meta.dir, '..', 'client', 'src', 'wall', 'wall-themes.css'), 'utf8');
+    expect(css).toContain(':root[data-theme="fairytale"] .wall-word-title');
+    expect(readFileSync(join(import.meta.dir, '..', 'design', 'tokens.css'), 'utf8')).toMatch(/--wall-script:[^;]*Z003[^;]*cursive;/);
+  });
+});

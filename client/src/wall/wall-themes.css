@@ -83,3 +83,13 @@
   background-size: 230px 200px, 190px 260px, 150px 170px, auto;
   background-position: 0 0, 70px 30px, 110px 120px, 0 0;
 }
+
+/* Briar Rose writes the house name and the assistant's word in script, as the family wrote them
+   (approved mockup var/mockup-theme-fairytale.html; WallHeader.tsx and Pat.tsx keep their case). */
+:root[data-theme="fairytale"] .wall-word-title {
+  font-family: var(--wall-script); font-size: 64px; font-weight: 400; letter-spacing: .02em; line-height: .95;
+}
+:root[data-theme="fairytale"] .wall-word small { margin-top: 2px; }
+:root[data-theme="fairytale"] .wall-pat-door-words b {
+  font-family: var(--wall-script); font-size: 58px; font-weight: 400; letter-spacing: .02em; line-height: 1;
+}

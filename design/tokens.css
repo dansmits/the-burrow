@@ -695,6 +695,10 @@
    foot of the wall, and the three-fairy orb. Original drawing; public domain tale. */
 :root[data-theme="fairytale"],
 [data-theme-preview="fairytale"] {
+  /* The house name and the assistant's word, in script (approved mockup). Installed faces only:
+     Snell Roundhand on an iPad or Mac, Z003 (URW's Chancery, beside the P052 the wall's serif
+     already counts on) on a Linux kiosk. */
+  --wall-script: 'Great Vibes', 'Parisienne', 'Pinyon Script', 'Snell Roundhand', 'Apple Chancery', Z003, 'URW Chancery L', cursive;
   --bg:         #5a1d4c;   /* plum evening */
   --bg-2:       #2e0c2a;
 
