@@ -8,7 +8,7 @@
  * shared definitions anywhere on the page.
  */
 import { createContext, useContext, useId, type CSSProperties } from 'react';
-import { glyphShape, glyphStyle, type GlyphName, type GlyphStyle } from './glyphs.ts';
+import { glyphShape, glyphStyle, isWeatherName, weatherShape, type GlyphName, type GlyphStyle, type WeatherName } from './glyphs.ts';
 import { LookPackContext } from './pack.ts';
 import './look-glyph.css';
 
@@ -29,8 +29,35 @@ const SPARK = (x: number, y: number, r: number) => {
   return `M${x} ${y - r}C${x + k} ${y - k} ${x + k} ${y - k} ${x + r} ${y}C${x + k} ${y + k} ${x + k} ${y + k} ${x} ${y + r}C${x - k} ${y + k} ${x - k} ${y + k} ${x - r} ${y}C${x - k} ${y - k} ${x - k} ${y - k} ${x} ${y - r}z`;
 };
 
+/** A gradient over the 48 grid itself: a weather mark's flat lines (fog, a snowflake's arm) have no height of their own to span. */
+const GRID = { gradientUnits: 'userSpaceOnUse', x1: '0', y1: '4', x2: '0', y2: '44' } as const;
+const BOX = { x1: '0', y1: '0', x2: '0', y2: '1' } as const;
+const GRID_TRIM = { gradientUnits: 'userSpaceOnUse', x1: '4', y1: '4', x2: '44', y2: '44' } as const;
+const BOX_TRIM = { x1: '0', y1: '0', x2: '1', y2: '1' } as const;
+
+/** Everyday's weather paints (approved weather-marks v2): a warm sun, a pale moon, soft clouds, blue rain, a yellow bolt. */
+function WeatherPaints({ id }: { id: string }) {
+  const paint = (n: string, hi: string, lo: string, low = false) => (
+    <linearGradient id={`${id}${n}`} gradientUnits="userSpaceOnUse" x1="0" y1={low ? '26' : '6'} x2="0" y2={low ? '46' : '40'}>
+      <stop offset="0" style={{ stopColor: `var(${hi})` }} />
+      <stop offset="1" style={{ stopColor: `var(${lo})` }} />
+    </linearGradient>
+  );
+  return (
+    <>
+      {paint('s', '--glyph-wx-sun-hi', '--glyph-wx-sun-lo')}
+      {paint('m', '--glyph-wx-moon-hi', '--glyph-wx-moon-lo')}
+      {paint('c', '--glyph-wx-cloud-hi', '--glyph-wx-cloud-lo')}
+      {paint('d', '--glyph-wx-cloud-dark-hi', '--glyph-wx-cloud-dark-lo')}
+      {paint('r', '--glyph-wx-rain-hi', '--glyph-wx-rain-lo', true)}
+      {paint('b', '--glyph-wx-bolt-hi', '--glyph-wx-bolt-lo', true)}
+    </>
+  );
+}
+
 export function LookGlyph({ name, on, size, style, className }: {
-  name: GlyphName;
+  /** A place's graphic, or a sky's mark (weather/sky.ts). */
+  name: GlyphName | WeatherName;
   /** The cream card or the jewel ground: the accent looks draw differently on each. */
   on: 'card' | 'ground';
   /** A test's or a preview's own style; the wall reads its look. */
@@ -41,11 +68,15 @@ export function LookGlyph({ name, on, size, style, className }: {
 }) {
   const theme = useContext(LookThemeContext);
   // A worn look pack's own picture for this place stands in for the drawing (docs/LOOK-PACKS.md).
-  const picture = useContext(LookPackContext)[`icons.${name}`];
+  const pictures = useContext(LookPackContext);
+  const weather = isWeatherName(name);
+  const picture = weather ? undefined : pictures[`icons.${name as GlyphName}`];
   const drawn = style ?? glyphStyle(theme);
   const id = `lg${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
-  const inner = { __html: glyphShape(name, drawn, theme) };
+  const inner = { __html: weather ? weatherShape(name) : glyphShape(name as GlyphName, drawn, theme) };
   const paint = { '--lg-paint': `url(#${id}f)` } as CSSProperties;
+  const span = weather ? GRID : BOX;
+  const trimSpan = weather ? GRID_TRIM : BOX_TRIM;
   const classes = ['look-glyph', className].filter(Boolean).join(' ');
   if (picture) {
     return <img className={`${classes} look-glyph-picture`} data-glyph={name} data-glyph-style="pack" src={picture} alt="" aria-hidden="true" width={size} height={size} draggable={false} />;
@@ -54,7 +85,7 @@ export function LookGlyph({ name, on, size, style, className }: {
     return (
       <svg className={classes} data-glyph={name} data-glyph-style="hud" viewBox="0 0 48 48" width={size} height={size} aria-hidden="true" focusable="false">
         <defs>
-          <linearGradient id={`${id}f`} x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id={`${id}f`} {...span}>
             <stop offset="0" style={{ stopColor: 'var(--glyph-holo-1)' }} />
             <stop offset=".55" style={{ stopColor: 'var(--glyph-holo-2)' }} />
             <stop offset="1" style={{ stopColor: 'var(--glyph-holo-3)' }} />
@@ -78,12 +109,12 @@ export function LookGlyph({ name, on, size, style, className }: {
     return (
       <svg className={classes} data-glyph={name} data-glyph-style="fairy" viewBox="0 0 48 48" width={size} height={size} aria-hidden="true" focusable="false">
         <defs>
-          <linearGradient id={`${id}f`} x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id={`${id}f`} {...span}>
             <stop offset="0" style={{ stopColor: 'var(--glyph-gown-1)' }} />
             <stop offset=".5" style={{ stopColor: 'var(--glyph-gown-2)' }} />
             <stop offset="1" style={{ stopColor: 'var(--glyph-gown-3)' }} />
           </linearGradient>
-          <linearGradient id={`${id}t`} x1="0" y1="0" x2="1" y2="1">
+          <linearGradient id={`${id}t`} {...trimSpan}>
             <stop offset="0" style={{ stopColor: 'var(--glyph-trim-1)' }} />
             <stop offset=".45" style={{ stopColor: 'var(--glyph-trim-2)' }} />
             <stop offset=".7" style={{ stopColor: 'var(--glyph-trim-3)' }} />
@@ -96,8 +127,14 @@ export function LookGlyph({ name, on, size, style, className }: {
         <g filter={`url(#${id}s)`}>
           <g className="lg-shape lg-gown" style={{ ...paint, '--lg-trim': `url(#${id}t)` } as CSSProperties} transform="translate(2 3) scale(.9167)" dangerouslySetInnerHTML={inner} />
         </g>
-        <path className="lg-spark" style={{ fill: `url(#${id}t)` }} d={SPARK(41, 8, 4)} />
-        <path className="lg-spark" style={{ fill: `url(#${id}t)` }} d={SPARK(6, 10, 2.4)} />
+        {weather
+          ? (name === 'clear-night' ? null : <path className="lg-spark" style={{ fill: `url(#${id}t)` }} d={SPARK(43, 7, 3.4)} />)
+          : (
+            <>
+              <path className="lg-spark" style={{ fill: `url(#${id}t)` }} d={SPARK(41, 8, 4)} />
+              <path className="lg-spark" style={{ fill: `url(#${id}t)` }} d={SPARK(6, 10, 2.4)} />
+            </>
+          )}
       </svg>
     );
   }
@@ -111,12 +148,18 @@ export function LookGlyph({ name, on, size, style, className }: {
   return (
     <svg className={classes} data-glyph={name} data-glyph-style="classic" data-on={on} viewBox="0 0 48 48" width={size} height={size} aria-hidden="true" focusable="false">
       <defs>
-        <linearGradient id={`${id}f`} x1="0" y1="0" x2="0" y2="1">
+        {weather ? <WeatherPaints id={id} /> : null}
+        <linearGradient id={`${id}f`} {...span}>
           <stop offset="0" style={{ stopColor: on === 'ground' ? 'var(--glyph-ground-hi)' : 'var(--glyph-card-hi)' }} />
           <stop offset="1" style={{ stopColor: on === 'ground' ? 'var(--glyph-ground-lo)' : 'var(--glyph-card-lo)' }} />
         </linearGradient>
       </defs>
-      <g className="lg-shape" style={paint} transform="translate(2 2) scale(.9167)" dangerouslySetInnerHTML={inner} />
+      <g
+        className={weather ? 'lg-shape lg-classic' : 'lg-shape'}
+        style={weather ? { ...paint, '--wx-sun': `url(#${id}s)`, '--wx-moon': `url(#${id}m)`, '--wx-cloud': `url(#${id}c)`, '--wx-cloud-dark': `url(#${id}d)`, '--wx-rain': `url(#${id}r)`, '--wx-bolt': `url(#${id}b)` } as CSSProperties : paint}
+        transform="translate(2 2) scale(.9167)"
+        dangerouslySetInnerHTML={inner}
+      />
     </svg>
   );
 }

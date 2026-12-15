@@ -16,3 +16,30 @@ svg.look-glyph { flex: none; overflow: visible; pointer-events: none; fill: none
 .look-glyph .lg-gown { stroke: var(--lg-trim); stroke-width: 1; stroke-linejoin: round; }
 .look-glyph .lg-gown .lg-gem { fill: var(--glyph-gem); }
 .look-glyph .lg-spark { stroke: none; }
+
+/* The weather marks (approved weather-marks v2): a cloud parted from the sun or the cloud behind it
+   by a line in the ground it sits on (--lg-bg: the card, unless a place says it is on the ground). */
+.look-glyph { --lg-bg: var(--surface); }
+.look-glyph .lg-shape .lg-thin { stroke-width: 2.2; }
+.look-glyph .lg-shape .lg-cut { stroke: var(--lg-bg); stroke-width: 3; paint-order: stroke; stroke-linejoin: round; }
+.look-glyph .lg-holo .lg-cut { stroke: var(--glyph-holo-edge); stroke-width: .9; }
+.look-glyph .lg-yard .lg-cut { stroke: var(--glyph-yard-edge); stroke-width: 2.2; }
+.look-glyph .lg-yard .lg-cloud { fill: var(--glyph-yard-cloud); }
+.look-glyph .lg-yard .lg-fall { fill: var(--glyph-yard-rain); }
+.look-glyph .lg-yard .lg-fall.lg-line { stroke: var(--glyph-yard-rain); }
+.look-glyph .lg-gown .lg-cut { stroke: var(--lg-trim); stroke-width: 1.2; }
+.look-glyph .lg-gown .lg-fall { fill: var(--glyph-gem); }
+.look-glyph .lg-gown .lg-fall.lg-line { stroke: var(--glyph-trim-2); fill: none; }
+.look-glyph .lg-gown .lg-line { stroke: var(--lg-paint); }
+/* Everyday and the seasons: the weather in its own colours, the same on every accent look. */
+.look-glyph .lg-classic .lg-sun { fill: var(--wx-sun); stroke: var(--glyph-wx-sun-edge); stroke-width: .8; stroke-linejoin: round; paint-order: stroke; }
+.look-glyph .lg-classic .lg-moon { fill: var(--wx-moon); stroke: var(--glyph-wx-moon-edge); stroke-width: .8; paint-order: stroke; }
+.look-glyph .lg-classic .lg-cloud { fill: var(--wx-cloud); stroke: var(--glyph-wx-cloud-edge); stroke-width: 1.1; stroke-linejoin: round; paint-order: stroke; }
+.look-glyph .lg-classic .lg-cloud.lg-cut { stroke: var(--glyph-wx-cloud-edge); stroke-width: 1.4; }
+.look-glyph .lg-classic .lg-back .lg-cloud { fill: var(--wx-cloud-dark); }
+.look-glyph .lg-classic .lg-fall { fill: var(--wx-rain); }
+.look-glyph .lg-classic .lg-star { fill: var(--glyph-wx-moon-hi); stroke: var(--glyph-wx-moon-edge); stroke-width: .5; }
+.look-glyph .lg-classic .lg-fall.lg-line { fill: none; stroke: var(--glyph-wx-snow); }
+.look-glyph .lg-classic .lg-bolt { fill: var(--wx-bolt); stroke: var(--glyph-wx-bolt-edge); stroke-width: .8; stroke-linejoin: round; paint-order: stroke; }
+.look-glyph .lg-classic .lg-wind { stroke: var(--glyph-wx-wind); }
+.look-glyph .lg-classic .lg-fog { stroke: var(--glyph-wx-fog); }

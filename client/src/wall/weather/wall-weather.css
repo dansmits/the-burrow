@@ -27,8 +27,7 @@
 .wall-wx-more { font-size: 20px; letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
 .wall-wx-mark { flex: none; display: block; width: 64px; height: 64px; }
 .wall-wx .wall-wx-mark { width: 56px; height: 56px; }
-.wall-wx .wall-wx-mark > .wall-kit-picture { width: 56px; height: 56px; }
-.wall-wx-mark > .wall-kit-picture { display: block; }
+.wall-wx-mark > .look-glyph { display: block; width: 100%; height: 100%; }
 .wall-wx-temp {
   flex: none; font-size: 44px; font-weight: 600; line-height: 1;
   font-variant-numeric: lining-nums tabular-nums; color: var(--on-bg);
@@ -47,7 +46,7 @@
 .wall-dwx[data-on="ground"] { color: var(--on-bg-2); }
 .wall-dwx[data-on="ground"] b { color: var(--on-bg); }
 .wall-dwx-mark { flex: none; display: block; }
-.wall-dwx-mark > .wall-kit-picture { display: block; }
+.wall-dwx-mark > .look-glyph { display: block; width: 100%; height: 100%; }
 .wall-dwx b { font-weight: 700; font-variant-numeric: lining-nums; }
 .wall-dwx small { font-variant-numeric: lining-nums; }
 
@@ -94,7 +93,7 @@
   cursor: pointer; touch-action: manipulation;
 }
 .wall-wxs-mark { display: block; flex: none; }
-.wall-wxs-mark > .wall-kit-picture, .wall-wxs-now-mark > .wall-kit-picture { display: block; }
+.wall-wxs-mark > .look-glyph, .wall-wxs-now-mark > .look-glyph { display: block; width: 100%; height: 100%; }
 
 .wall-wxs-now {
   flex: none; display: grid; grid-template-columns: 150px 1fr auto; gap: 36px; align-items: center;

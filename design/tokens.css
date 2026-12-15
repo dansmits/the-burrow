@@ -183,6 +183,18 @@
   /* Backyard: sunshine yellow inside a navy outline, a cartoon's bold line. */
   --glyph-yard-fill: #ffc53d;
   --glyph-yard-edge: #1b2d4d;
+  --glyph-yard-cloud: #fbfdff;  /* Backyard's weather: a white cloud and blue rain */
+  --glyph-yard-rain:  #3f97f2;
+  /* The weather marks on Everyday and the seasons (approved weather-marks v2): their own colours on every accent look */
+  --glyph-wx-sun-hi: #ffe27a;  --glyph-wx-sun-lo: #f39a1e;  --glyph-wx-sun-edge: #c7650c;
+  --glyph-wx-moon-hi: #fff6cf; --glyph-wx-moon-lo: #f2c94c; --glyph-wx-moon-edge: #b8871a;
+  --glyph-wx-cloud-hi: #ffffff; --glyph-wx-cloud-lo: #a9bccf; --glyph-wx-cloud-edge: #5b7088;
+  --glyph-wx-cloud-dark-hi: #c9d4e0; --glyph-wx-cloud-dark-lo: #6c7f95;
+  --glyph-wx-rain-hi: #7cc4ff; --glyph-wx-rain-lo: #1f6fd1;
+  --glyph-wx-snow: #8fd3ff;
+  --glyph-wx-bolt-hi: #fff07a; --glyph-wx-bolt-lo: #f5a316; --glyph-wx-bolt-edge: #b86a00;
+  --glyph-wx-wind: #5e9fd6;
+  --glyph-wx-fog: #8a9bad;
   /* Briar Rose: the gown's pinks, a gold edge, a pale gem, and gold sparkles. */
   --glyph-gown-1: #ffd3e5;
   --glyph-gown-2: #f38bb6;

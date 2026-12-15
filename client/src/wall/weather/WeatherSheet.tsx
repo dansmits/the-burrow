@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MapWeather } from '../../api.ts';
 import { useWallHold } from '../hold.ts';
-import { KitPicture } from '../kit/KitPicture.tsx';
+import { WeatherMark } from './WeatherMark.tsx';
 import { WALL_IDLE_MS } from '../views/auto-view.ts';
 import { feelsLike, weatherSheet } from './sheet.ts';
 
@@ -38,7 +38,7 @@ export function WeatherSheetView({ weather, now, onClose, onTouch }: { weather: 
         </div>
         <div className="wall-wxs-now">
           <span className="wall-wxs-now-mark" aria-hidden="true">
-            {model.now ? <KitPicture place="wx" name={model.now.mark} on="card" size={150} /> : null}
+            {model.now ? <WeatherMark mark={model.now.mark} on="card" size={150} /> : null}
           </span>
           <div className="wall-wxs-now-temp">
             <b>{model.now?.temperature ?? '–'}</b>
@@ -55,7 +55,7 @@ export function WeatherSheetView({ weather, now, onClose, onTouch }: { weather: 
             {model.hours.map((hour) => (
               <li key={hour.at} aria-label={`${hour.label}: ${[hour.word, hour.temperature, hour.rain ? `${hour.rain} chance of rain` : null].filter(Boolean).join(', ')}`}>
                 <span>{hour.label}</span>
-                <span className="wall-wxs-mark" aria-hidden="true">{hour.mark ? <KitPicture place="wx" name={hour.mark} on="card" size={48} /> : null}</span>
+                <span className="wall-wxs-mark" aria-hidden="true"><WeatherMark mark={hour.mark} on="card" size={48} /></span>
                 <b>{hour.temperature ?? '–'}</b>
                 <small>{hour.rain ?? ' '}</small>
               </li>
@@ -67,7 +67,7 @@ export function WeatherSheetView({ weather, now, onClose, onTouch }: { weather: 
             {model.days.map((day) => (
               <li key={day.day}>
                 <b className="wall-wxs-day">{day.label}</b>
-                <span className="wall-wxs-mark" aria-hidden="true">{day.mark ? <KitPicture place="wx" name={day.mark} on="card" size={84} /> : null}</span>
+                <span className="wall-wxs-mark" aria-hidden="true"><WeatherMark mark={day.mark} on="card" size={84} /></span>
                 <span className="wall-wxs-hl"><b>{day.high ?? '–'}</b> <span>{day.low ?? '–'}</span></span>
                 <span className="wall-wxs-word">{day.word ?? ' '}</span>
                 <span className="wall-wxs-rain">{day.rain ? `Rain ${day.rain}` : ' '}</span>

@@ -67,3 +67,45 @@ export function glyphShape(name: GlyphName, style: GlyphStyle, theme = 'base'): 
   }
   return BASE[name];
 }
+
+// ── the weather marks (approved mockup weather-marks v2, 2026-12-15) ─────────
+// One shape per sky (weather/sky.ts names the mark), drawn by every look in its
+// own style. Parts carry a class so a look may colour them: `lg-sun`, `lg-moon`,
+// `lg-cloud` (`lg-cut` parts it from what is behind), `lg-fall` (rain, snow,
+// stars), `lg-bolt`, and `lg-wind` / `lg-fog` lines.
+
+export const WEATHER_NAMES = ['clear', 'clear-night', 'partly-cloudy', 'cloudy', 'fog', 'rain', 'snow', 'storm', 'wind'] as const;
+export type WeatherName = (typeof WEATHER_NAMES)[number];
+
+export function isWeatherName(name: string): name is WeatherName {
+  return (WEATHER_NAMES as readonly string[]).includes(name);
+}
+
+const cloud = (dx: number, dy: number, cls = 'lg-cloud') =>
+  `<path class="${cls}" transform="translate(${dx} ${dy})" d="M13 34h22a8 8 0 0 0 1.5-15.9A11 11 0 0 0 15 20a7 7 0 0 0-2 14z"/>`;
+const rays = (cx: number, cy: number, r: number, n: number, len: number, w: number) =>
+  Array.from({ length: n }, (_, i) => `<path d="M${cx - w} ${cy - r - 2}L${cx} ${cy - r - 2 - len}L${cx + w} ${cy - r - 2}z" transform="rotate(${(i * 360) / n} ${cx} ${cy})"/>`).join('');
+/** A four-point star, for the night sky and Briar Rose's sparkle. */
+export const starPath = (x: number, y: number, r: number) => {
+  const k = 0.18 * r;
+  return `M${x} ${y - r}C${x + k} ${y - k} ${x + k} ${y - k} ${x + r} ${y}C${x + k} ${y + k} ${x + k} ${y + k} ${x} ${y + r}C${x - k} ${y + k} ${x - k} ${y + k} ${x - r} ${y}C${x - k} ${y - k} ${x - k} ${y - k} ${x} ${y - r}z`;
+};
+const flake = (x: number, y: number) => [0, 60, 120].map((a) => `<path class="lg-line lg-thin lg-fall" d="M${x} ${y - 3.6}V${y + 3.6}" transform="rotate(${a} ${x} ${y})"/>`).join('');
+const drop = (x: number, y: number) => `<path class="lg-fall" d="M${x} ${y}l2.6 4.4a3 3 0 1 1-5.2 0z"/>`;
+
+const WEATHER: Record<WeatherName, string> = {
+  clear: `<g class="lg-sun"><circle cx="24" cy="24" r="8.5"/>${rays(24, 24, 8.5, 8, 5.5, 2)}</g>`,
+  'clear-night': `<path class="lg-moon" d="M29 7a17 17 0 1 0 12 28A14 14 0 0 1 29 7z"/><g class="lg-fall lg-star"><path d="${starPath(37, 13, 3.6)}"/><path d="${starPath(42, 22, 2.2)}"/></g>`,
+  'partly-cloudy': `<g class="lg-sun"><circle cx="18" cy="17" r="7"/>${rays(18, 17, 7, 7, 4.5, 1.6)}</g>${cloud(1, 5, 'lg-cloud lg-cut')}`,
+  cloudy: `<g class="lg-back" opacity=".85">${cloud(5, -7)}</g>${cloud(-2, 4, 'lg-cloud lg-cut')}`,
+  fog: `${cloud(0, -6)}<path class="lg-line lg-fog" d="M9 34h26"/><path class="lg-line lg-fog" d="M14 40.5h25"/>`,
+  rain: `${cloud(0, -5)}${drop(16, 33)}${drop(25, 34)}${drop(34, 33)}`,
+  snow: `${cloud(0, -5)}${flake(15, 37)}${flake(24.5, 40)}${flake(34, 37)}`,
+  storm: `${cloud(0, -6)}<path class="lg-bolt" d="M26 27l-8 10h5.5l-3.5 8 10-11.5h-5.5l3.5-6.5z"/>`,
+  wind: '<path class="lg-line lg-wind" d="M6 19h22a5 5 0 1 0-5-5"/><path class="lg-line lg-wind" d="M6 27h30a5 5 0 1 1-5 5"/><path class="lg-line lg-wind" d="M6 35h15"/>',
+};
+
+/** A sky's mark: the same shape in every look; the look's style colours it. */
+export function weatherShape(name: WeatherName): string {
+  return WEATHER[name];
+}
