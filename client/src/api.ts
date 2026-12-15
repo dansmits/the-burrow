@@ -785,13 +785,21 @@ export function isMapSpeakerCandidate(id: string): boolean {
   return ['unnamed_room_2', 'tv_speaker', 'master_bedroom', 'kitchen', 'study', 'unnamed_room', 'unnamed_room_3'].some(name => id === `media_player.${name}`);
 }
 /** One day ahead on the wall (run ISA wall-kit F3, ISC-31): the sky in a word, the high and the low. */
-export type MapWeatherDay = { day: string; condition: string; high: number | null; low: number | null };
+export type MapWeatherDay = { day: string; condition: string; high: number | null; low: number | null; rain?: number };
+/** One hour ahead, for the weather sheet (2026-12-15). */
+export type MapWeatherHour = { at: string; condition: string; temperature: number | null; rain?: number };
+/** The rest of the reading now, for the weather sheet: each only when the house gives it. */
+export type MapWeatherDetail = {
+  feels_like?: number; humidity?: number; wind?: number; wind_unit?: string; uv?: number; sunrise?: string; sunset?: string;
+};
 /** The wall's weather (F3, ISC-30 to ISC-33): now, with its age, and the days ahead. Lane D3 fills it. */
 export type MapWeather = {
   now: { condition: string; temperature: number | null; unit: string | null; observed_at: string | null; stale: boolean } | null;
   forecast: MapWeatherDay[];
   /** When the house gave the forecast, or null with none; the wall withholds a forecast held over two hours (ISC-32). */
   forecast_at: string | null;
+  hours?: MapWeatherHour[];
+  detail?: MapWeatherDetail;
 };
 export type MapPanelBlock = MapLiveState & { weather?: MapWeather };
 export type TrainingMeal = 'breakfast' | 'lunch' | 'dinner' | 'snack';

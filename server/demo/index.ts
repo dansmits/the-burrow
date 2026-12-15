@@ -875,8 +875,10 @@ class InMemoryDemoHomeAssistant {
 
   async weatherForecasts(
     _entityId: string,
+    _signal?: AbortSignal,
+    type: 'daily' | 'hourly' = 'daily',
   ): Promise<HAForecastDay[]> {
-    return demoWeatherForecastDays();
+    return type === 'hourly' ? demoWeatherForecastHours() : demoWeatherForecastDays();
   }
 
   async musicPlayers(): Promise<Map<string, string>> {
@@ -1045,15 +1047,39 @@ export function demoWeatherForecastDays(
   at = Date.now(),
 ): HAForecastDay[] {
   const today = dayOf(at, tz());
-  const conditions = ['sunny', 'partlycloudy', 'sunny', 'cloudy', 'sunny'] as const;
-  const highs = [72, 75, 74, 68, 71];
-  const lows = [54, 56, 55, 51, 53];
+  const conditions = ['sunny', 'partlycloudy', 'rainy', 'cloudy', 'sunny'] as const;
+  const highs = [72, 75, 66, 68, 71];
+  const lows = [54, 56, 52, 51, 53];
+  const rain = [5, 20, 70, 30, 0];
   return conditions.map((condition, idx) => ({
     datetime: `${shiftDay(today, idx)}T12:00:00Z`,
     condition,
     temperature: highs[idx]!,
     templow: lows[idx]!,
+    rain: rain[idx]!,
+    wind: 6 + idx,
   }));
+}
+
+/** The demo's next twelve hours, from the top of this hour: in memory only, like every demo reading. */
+export function demoWeatherForecastHours(at = Date.now()): HAForecastDay[] {
+  const top = Math.floor(at / 3_600_000) * 3_600_000;
+  const hourOf = new Intl.DateTimeFormat('en-US', { timeZone: tz(), hour: 'numeric', hourCycle: 'h23' });
+  return Array.from({ length: 12 }, (_, idx) => {
+    const at = top + idx * 3_600_000;
+    const hour = Number(hourOf.format(at));
+    const day = hour >= 7 && hour < 18;
+    // Warmest mid-afternoon, coolest before dawn; a passing cloud bank late in the day.
+    const temperature = Math.round(63 + 9 * Math.cos(((hour - 15) / 24) * 2 * Math.PI));
+    const cloudy = hour >= 16 && hour < 20;
+    return {
+      datetime: new Date(at).toISOString(),
+      condition: cloudy ? 'partlycloudy' : day ? 'sunny' : 'clear-night',
+      temperature,
+      templow: null,
+      rain: cloudy ? 20 : 0,
+    } satisfies HAForecastDay;
+  });
 }
 
 let sharedDemoHA: InMemoryDemoHomeAssistant | null = null;

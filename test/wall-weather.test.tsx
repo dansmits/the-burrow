@@ -101,7 +101,7 @@ describe('the header\'s weather (ISC-30, ISC-32)', () => {
     expect(out).toContain('<span class="wall-wx-mark" data-mark="partly-cloudy" aria-hidden="true"><img class="wall-kit-picture" src="/wall/kit/wx/partly-cloudy.ground.svg" alt="Partly cloudy: a sun behind a cloud" width="64" height="64" draggable="false"/></span>');
     expect(out).toContain('<b class="wall-wx-temp" aria-hidden="true">61°</b>');
     expect(out).toContain('<span>Partly cloudy</span>');
-    expect(out).toContain('aria-label="Partly cloudy, 61 degrees"');
+    expect(out).toContain('aria-label="Partly cloudy, 61 degrees. Open the forecast"');
     expect(out).not.toContain('old');
   });
 
@@ -109,7 +109,7 @@ describe('the header\'s weather (ISC-30, ISC-32)', () => {
     const out = html(createElement(HeaderWeather, { weather: wx({ observed_at: ago(3 * HOUR + 5 * MIN) }), now: NOW }));
     expect(out).toContain('data-wx="old"');
     expect(out).toContain('<span class="wall-wx-age">3 hours old</span>');
-    expect(out).toContain('aria-label="Weather 3 hours old: Partly cloudy, 61 degrees"');
+    expect(out).toContain('aria-label="Weather 3 hours old: Partly cloudy, 61 degrees. Open the forecast"');
   });
 
   test('dormant, unavailable or gone: nothing at all', () => {
@@ -128,7 +128,7 @@ describe('the header\'s weather (ISC-30, ISC-32)', () => {
   test('a temperature the house did not send leaves the word alone', () => {
     const out = html(createElement(HeaderWeather, { weather: wx({ temperature: null }), now: NOW }));
     expect(out).not.toContain('wall-wx-temp');
-    expect(out).toContain('aria-label="Partly cloudy"');
+    expect(out).toContain('aria-label="Partly cloudy. Open the forecast"');
   });
 
   test('a kit without the sky\'s mark leaves its box empty, never a glyph, and the word still names the sky', () => {
@@ -216,7 +216,7 @@ describe('a day\'s forecast (ISC-31)', () => {
 
 describe('the weather\'s files keep the wall\'s rules', () => {
   test('the corpus is the folder\'s five files', () => {
-    expect(FILES.sort()).toEqual([`${DIR}/DayForecast.tsx`, `${DIR}/HeaderRoom.tsx`, `${DIR}/HeaderWeather.tsx`, `${DIR}/sky.ts`, `${DIR}/wall-weather.css`]);
+    expect(FILES.sort()).toEqual([`${DIR}/DayForecast.tsx`, `${DIR}/HeaderRoom.tsx`, `${DIR}/HeaderWeather.tsx`, `${DIR}/WeatherSheet.tsx`, `${DIR}/sheet.ts`, `${DIR}/sky.ts`, `${DIR}/wall-weather.css`]);
   });
 
   test('nothing asks anyone for anything: no fetch, no call, no address, no socket, no picture tag (ISC-33)', () => {

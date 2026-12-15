@@ -41,10 +41,13 @@ describe('weather.get_forecasts, the forecast read', () => {
       redirect: 'error',
     }]);
     expect(days.length).toBe(7);
-    expect(days[0]).toEqual({ datetime: '2026-11-22T18:00:00.000Z', condition: 'partlycloudy', temperature: 61, templow: 45 });
+    // The wind rides along when the provider gives it (the weather sheet, 2026-12-15).
+    expect(days[0]).toEqual({ datetime: '2026-11-22T18:00:00.000Z', condition: 'partlycloudy', temperature: 61, templow: 45, wind: 9.3 });
     expect(days.map(({ condition }) => condition)).toEqual(['partlycloudy', 'rainy', 'lightning-rainy', 'sunny', 'cloudy', 'snowy-rainy', 'windy-variant']);
-    // Only the four fields the wall reads come through.
-    for (const day of days) expect(Object.keys(day).sort()).toEqual(['condition', 'datetime', 'temperature', 'templow']);
+    // Only the fields the wall reads come through: the four, and the rain chance and wind when given (2026-12-15).
+    for (const day of days) {
+      expect(Object.keys(day).filter((key) => !['condition', 'datetime', 'temperature', 'templow', 'rain', 'wind'].includes(key))).toEqual([]);
+    }
   });
 
   test('refuses any entity that is not a weather entity before anything is sent', async () => {

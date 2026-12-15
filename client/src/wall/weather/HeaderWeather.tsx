@@ -15,10 +15,13 @@
  * the panel the wall already read and the Burrow's own kit files; the
  * component asks nothing of anyone.
  */
+import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { MapWeather } from '../../api.ts';
 import { KitPicture } from '../kit/KitPicture.tsx';
 import type { KitLists } from '../kit/kit.ts';
 import { currentWeather } from './sky.ts';
+import { WeatherSheet } from './WeatherSheet.tsx';
 import './wall-weather.css';
 
 export const READY: boolean = true;
@@ -27,19 +30,31 @@ export const READY: boolean = true;
 export type HeaderWeatherProps = { weather: MapWeather | undefined; now: Date; kit?: KitLists };
 
 export function HeaderWeather({ weather, now, kit }: HeaderWeatherProps) {
+  const [stage, setStage] = useState<HTMLElement | null>(null);
   const sky = currentWeather(weather, now);
   if (!sky) return null;
   const said = sky.kind === 'current'
     ? `${sky.word}${sky.temperature ? `, ${sky.temperature.slice(0, -1)} degrees` : ''}`
     : `Weather ${sky.age}: ${sky.word}${sky.temperature ? `, ${sky.temperature.slice(0, -1)} degrees` : ''}`;
+  // A tap opens the weather sheet over the stage (approved mockup wall-next, frame B, 2026-12-15).
   return (
-    <div className="wall-wx" data-wx={sky.kind} role="img" aria-label={said}>
-      <span className="wall-wx-mark" data-mark={sky.mark} aria-hidden="true"><KitPicture place="wx" name={sky.mark} on="ground" size={64} kit={kit} /></span>
-      {sky.temperature ? <b className="wall-wx-temp" aria-hidden="true">{sky.temperature}</b> : null}
-      <span className="wall-wx-words" aria-hidden="true">
-        <span>{sky.word}</span>
-        {sky.kind === 'old' ? <span className="wall-wx-age">{sky.age}</span> : null}
-      </span>
-    </div>
+    <>
+      <button
+        type="button"
+        className="wall-wx"
+        data-wx={sky.kind}
+        aria-label={`${said}. Open the forecast`}
+        aria-haspopup="dialog"
+        onClick={(event) => setStage(event.currentTarget.closest<HTMLElement>('[data-wall="stage"]'))}
+      >
+        <span className="wall-wx-mark" data-mark={sky.mark} aria-hidden="true"><KitPicture place="wx" name={sky.mark} on="ground" size={64} kit={kit} /></span>
+        {sky.temperature ? <b className="wall-wx-temp" aria-hidden="true">{sky.temperature}</b> : null}
+        <span className="wall-wx-words" aria-hidden="true">
+          <span>{sky.word}</span>
+          {sky.kind === 'old' ? <span className="wall-wx-age">{sky.age}</span> : <span className="wall-wx-more">Forecast ▸</span>}
+        </span>
+      </button>
+      {stage ? createPortal(<WeatherSheet weather={weather} now={now} onClose={() => setStage(null)} />, stage) : null}
+    </>
   );
 }
