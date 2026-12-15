@@ -178,6 +178,12 @@ describe('Groceries person-bound agent lane', () => {
       { method: 'PUT', route: '/dinner/:day', path: '/dinner/2026-11-22', body: { dish: 'No binding' } },
       { method: 'DELETE', route: '/dinner/:day', path: '/dinner/2026-11-22' },
       { method: 'POST', route: '/dinner/voice', path: '/dinner/voice', body: { dish: 'No binding' } },
+      // The dinner board's parent routes (mockup dinner-phone v1).
+      { method: 'POST', route: '/dinner/shop', path: '/dinner/shop', body: {} },
+      { method: 'PUT', route: '/dinner/:day/cook', path: '/dinner/2026-11-22/cook', body: { cook: 'out' } },
+      { method: 'POST', route: '/dinner/:day/needs', path: '/dinner/2026-11-22/needs', body: { name: 'No binding' } },
+      { method: 'POST', route: '/dinner/:day/needs/remove', path: '/dinner/2026-11-22/needs/remove', body: { name: 'No binding' } },
+      { method: 'POST', route: '/dinner/:day/shop', path: '/dinner/2026-11-22/shop', body: {} },
     ] as const;
 
     expect(writeCases.map(({ method, route }) => `${method} ${route}`).sort()).toEqual(

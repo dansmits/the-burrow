@@ -12,7 +12,8 @@ import { join } from 'node:path';
 import { createApp } from '../server/app.ts';
 import { openDb, type DB } from '../server/db.ts';
 import { writeExport } from '../server/export.ts';
-import { rid } from '../server/lib/ids.ts';
+import { rid, sha256 } from '../server/lib/ids.ts';
+import { COOKIE } from '../server/auth.ts';
 import { allMigrations } from '../server/modules/index.ts';
 import { grocery } from '../server/modules/grocery/index.ts';
 import { addDays, readDinners, setDinnerClock } from '../server/modules/grocery/dinner.ts';
@@ -42,8 +43,9 @@ function freshApp(): App {
   return app;
 }
 
-async function send(app: App, path: string, init: { method?: string; body?: unknown; ip?: string } = {}) {
+async function send(app: App, path: string, init: { method?: string; body?: unknown; ip?: string; cookie?: string } = {}) {
   const headers: Record<string, string> = { host: 'burrow.local' };
+  if (init.cookie) headers.cookie = init.cookie;
   if (init.body !== undefined) headers['content-type'] = 'application/json';
   const response = await app.fetch(new Request(`http://burrow.local${path}`, {
     method: init.method ?? 'GET', headers, body: init.body === undefined ? undefined : JSON.stringify(init.body),
@@ -207,5 +209,80 @@ describe('the board is the family\'s and durable', () => {
     expect(readDinners(older, { byName: new Map(), byId: new Map() } as never)).toEqual([
       { day: TODAY, dish: 'Tacos', via: 'wall', set_by: null, set_at: '2026-11-22T22:00:00.000Z', cook: null, cook_id: null },
     ]);
+  });
+});
+
+/** A signed-in phone for `user`: a session row, as the sign-in writes it. */
+function sessionFor(app: App, user: string): string {
+  const raw = `${rid('sid')}${crypto.randomUUID().replaceAll('-', '')}`;
+  app.db.query('INSERT INTO sessions (id, user_id, created_at, expires_at, user_agent) VALUES (?, ?, ?, ?, ?)')
+    .run(sha256(raw), user, new Date().toISOString(), '2099-01-01T00:00:00Z', 'dinner-board-test');
+  return `${COOKIE}=${raw}`;
+}
+const byRole = (db: DB, role: 'admin' | 'member') =>
+  db.query<{ id: string; name: string }, [string]>('SELECT id, name FROM users WHERE role = ? AND disabled_at IS NULL ORDER BY sort, id').get(role)!;
+
+describe('the board on a parent\'s phone (approved mockup dinner-phone v1)', () => {
+  const P = '/api/m/grocery/dinner';
+  const AWAY = '198.51.100.7';
+
+  test('a parent sets the cook, remembers and forgets things, and shops a day and the week from anywhere; the items are theirs; each write is audited as the phone without the dish', async () => {
+    const app = freshApp();
+    const parent = byRole(app.db, 'admin');
+    const cookie = sessionFor(app, parent.id);
+    const phone = (path: string, init: { method?: string; body?: unknown } = {}) => send(app, `${P}${path}`, { ...init, cookie, ip: AWAY });
+    expect((await phone(`/${TODAY}`, { method: 'PUT', body: { dish: 'Chicken tacos' } })).status).toBe(200);
+    expect((await phone(`/${addDays(TODAY, 1)}`, { method: 'PUT', body: { dish: 'Salmon and rice' } })).status).toBe(200);
+
+    const cook = await phone(`/${TODAY}/cook`, { method: 'PUT', body: { cook: 'person', person: parent.id } });
+    expect(cook.status).toBe(200);
+    expect(cook.body.days[0].cook).toEqual({ kind: 'person', id: parent.id, name: expect.any(String) });
+    expect(cook.body.people.length).toBeGreaterThan(0);
+    expect((await phone(`/${TODAY}/cook`, { method: 'PUT', body: { cook: null } })).body.days[0].cook).toBeNull();
+
+    for (const name of ['Tortillas', 'Salsa', 'Cheddar']) expect((await phone(`/${TODAY}/needs`, { method: 'POST', body: { name } })).status).toBe(200);
+    await phone(`/${addDays(TODAY, 1)}/needs`, { method: 'POST', body: { name: 'salsa' } });
+    await phone(`/${addDays(TODAY, 1)}/needs`, { method: 'POST', body: { name: 'Lemons' } });
+    const forgot = await phone(`/${TODAY}/needs/remove`, { method: 'POST', body: { name: 'CHEDDAR' } });
+    expect(forgot.body.days[0].needs.map(({ name }: { name: string }) => name)).toEqual(['Tortillas', 'Salsa']);
+
+    const day = await phone(`/${TODAY}/shop`, { method: 'POST', body: {} });
+    expect(day.status).toBe(200);
+    expect(day.body.added).toBe(2);
+    expect(day.body.days[0].needs.every(({ listed }: { listed: boolean }) => listed)).toBe(true);
+    const week = await phone('/shop', { method: 'POST', body: {} });
+    expect(week.body.added).toBe(1);
+    expect(active(app.db)).toEqual([
+      { name: 'Lemons', added_by: parent.id }, { name: 'Salsa', added_by: parent.id }, { name: 'Tortillas', added_by: parent.id },
+    ]);
+
+    const board = audits(app.db).filter(({ action }) => action.startsWith('grocery.dinner.') && action !== 'grocery.dinner.set');
+    expect(board.length).toBeGreaterThan(0);
+    for (const row of board) expect(JSON.parse(row.meta).via).toBe('phone');
+    const all = JSON.stringify(audits(app.db));
+    for (const word of ['tacos', 'Salmon', 'Tortillas', 'Lemons', 'Cheddar']) expect(all).not.toContain(word);
+    expect(audits(app.db).filter(({ action }) => action === 'grocery.item.add')).toHaveLength(3);
+  });
+
+  test('the board\'s phone writes are a parent\'s: a member is refused and nothing is written; a day needs its dinner first', async () => {
+    const app = freshApp();
+    const parent = sessionFor(app, byRole(app.db, 'admin').id);
+    const member = sessionFor(app, byRole(app.db, 'member').id);
+    await send(app, `${P}/${TODAY}`, { method: 'PUT', body: { dish: 'Chili' }, cookie: parent });
+    const before = audits(app.db).length;
+    for (const [path, method, body] of [
+      [`/${TODAY}/cook`, 'PUT', { cook: 'out' }],
+      [`/${TODAY}/needs`, 'POST', { name: 'Beans' }],
+      [`/${TODAY}/needs/remove`, 'POST', { name: 'Beans' }],
+      [`/${TODAY}/shop`, 'POST', {}],
+      ['/shop', 'POST', {}],
+    ] as const) {
+      expect((await send(app, `${P}${path}`, { method, body, cookie: member })).status, path).toBe(403);
+    }
+    expect(audits(app.db)).toHaveLength(before);
+    const none = await send(app, `${P}/${addDays(TODAY, 2)}/needs`, { method: 'POST', body: { name: 'Beans' }, cookie: parent });
+    expect(none.status).toBe(400);
+    expect(JSON.stringify(none.body)).toContain('save one first');
+    expect((await send(app, `${P}/${addDays(TODAY, -1)}/cook`, { method: 'PUT', body: { cook: 'out' }, cookie: parent })).status).toBe(400);
   });
 });

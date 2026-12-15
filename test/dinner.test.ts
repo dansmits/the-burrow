@@ -435,6 +435,11 @@ describe('midnight rollover checks a single instant after reading the request bo
       const btnProps = Object.entries(openBtn).find(([key]) => key.startsWith('__reactProps$'))![1] as { onClick: () => void };
       await act(async () => { btnProps.onClick(); });
       await act(async () => { await Promise.resolve(); });
+      // The tapped day's own page opens (the dinner board on the phone, mockup dinner-phone v1); Days goes back to the rolled list.
+      expect(dom.container.querySelector('h1')?.textContent).toBe('Tuesday');
+      const daysBtn = [...dom.container.querySelectorAll('button')].find((button) => button.textContent === 'Days')!;
+      const daysProps = Object.entries(daysBtn).find(([key]) => key.startsWith('__reactProps$'))![1] as { onClick: () => void };
+      await act(async () => { daysProps.onClick(); });
       expect(dom.container.querySelector('[data-dinner-day="2026-11-22"]')).toBeNull();
       expect(dom.container.querySelector('[data-dinner-day="2026-11-23"]')?.textContent).toContain('Tonight');
       expect(dom.container.querySelector('[data-dinner-day="2026-11-30"]')).not.toBeNull();

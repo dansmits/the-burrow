@@ -38,7 +38,7 @@ import type { Ctx, ExportFile, PanelApiCtx, RestorePeople, Route, ViewCtx } from
 import { inNets } from '../../lib/nets.ts';
 import { nameFor, namePeople } from '../../lib/guests.ts';
 import { houseTimeZone } from '../calendar/time.ts';
-import { addWallItem, listedNorms, norm } from './wall-item.ts';
+import { addPersonItem, addWallItem, listedNorms, norm } from './wall-item.ts';
 
 /** The days a dinner may be set for: today and the next seven (ISC-91). */
 export const DINNER_DAYS_AHEAD = 7;
@@ -294,6 +294,22 @@ function dinnerState(db: DB, today: string, viewer = '') {
 
 export type DinnerState = ReturnType<typeof dinnerState>;
 
+/** Whose names the answer is written for: the signed-in person, or no one. */
+function viewerOf(ctx: Ctx): string {
+  return ctx.actor.kind === 'user' ? ctx.actor.user.id : '';
+}
+
+/** The phone's hand on the board: the parent (or the person an agent's token is bound to), audited by `record`. */
+function phoneHand(ctx: Ctx, record: BoardHand['record']): BoardHand {
+  return { via: 'phone', person: setter(ctx), record };
+}
+
+async function boardBody(ctx: Ctx): Promise<Record<string, unknown>> {
+  const body = await ctx.body<unknown>();
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw badRequest('the dinner board needs a body');
+  return body as Record<string, unknown>;
+}
+
 async function objectBody(ctx: Ctx): Promise<Record<string, unknown>> {
   const body = await ctx.body<unknown>();
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw badRequest('dinner needs a line of words');
@@ -305,7 +321,7 @@ export const dinnerRoutes: Route[] = [
     method: 'GET',
     path: '/dinner',
     scope: 'grocery:read',
-    handler: (ctx) => dinnerState(ctx.db, houseDayOf(clock()), ctx.actor.kind === 'user' ? ctx.actor.user.id : ''),
+    handler: (ctx) => dinnerState(ctx.db, houseDayOf(clock()), viewerOf(ctx)),
   },
   {
     method: 'PUT',
@@ -320,7 +336,7 @@ export const dinnerRoutes: Route[] = [
       // The day and the way it was set; never the dish.
       writeDinner(ctx.db, { day, dish, via: 'phone', set_by: setter(ctx), set_at: now() },
         () => audit(ctx.db, ctx.actor, 'grocery.dinner.set', day, { via: 'phone' }));
-      return dinnerState(ctx.db, today);
+      return dinnerState(ctx.db, today, viewerOf(ctx));
     },
   },
   {
@@ -335,7 +351,68 @@ export const dinnerRoutes: Route[] = [
         const cleared = ctx.db.query('DELETE FROM grocery_dinners WHERE day = ?').run(day).changes;
         audit(ctx.db, ctx.actor, 'grocery.dinner.clear', day, { cleared: cleared > 0 });
       }).immediate();
-      return dinnerState(ctx.db, today);
+      return dinnerState(ctx.db, today, viewerOf(ctx));
+    },
+  },
+  // The dinner board on a parent's phone (approved mockup dinner-phone v1): the wall's own writes
+  // (shopBoard, setCook, changeNeed, shopDay), audited here as the parent; the items they add are theirs.
+  {
+    method: 'POST',
+    path: '/dinner/shop',
+    scope: 'grocery:write',
+    admin: true,
+    handler: (ctx) => {
+      const today = houseDayOf(clock());
+      const added = shopBoard(ctx.db, today, phoneHand(ctx, (action, target, meta) => audit(ctx.db, ctx.actor, action, target, meta)));
+      return { ...dinnerState(ctx.db, today, viewerOf(ctx)), added };
+    },
+  },
+  {
+    method: 'PUT',
+    path: '/dinner/:day/cook',
+    scope: 'grocery:write',
+    admin: true,
+    handler: async (ctx) => {
+      const body = await boardBody(ctx);
+      const today = houseDayOf(clock());
+      setCook(ctx.db, dinnerDay(ctx.params.day, today), body, phoneHand(ctx, (action, target, meta) => audit(ctx.db, ctx.actor, action, target, meta)));
+      return dinnerState(ctx.db, today, viewerOf(ctx));
+    },
+  },
+  {
+    method: 'POST',
+    path: '/dinner/:day/needs',
+    scope: 'grocery:write',
+    admin: true,
+    handler: async (ctx) => {
+      const body = await boardBody(ctx);
+      const today = houseDayOf(clock());
+      changeNeed(ctx.db, dinnerDay(ctx.params.day, today), body.name, true, phoneHand(ctx, (action, target, meta) => audit(ctx.db, ctx.actor, action, target, meta)));
+      return dinnerState(ctx.db, today, viewerOf(ctx));
+    },
+  },
+  {
+    method: 'POST',
+    path: '/dinner/:day/needs/remove',
+    scope: 'grocery:write',
+    admin: true,
+    handler: async (ctx) => {
+      const body = await boardBody(ctx);
+      const today = houseDayOf(clock());
+      changeNeed(ctx.db, dinnerDay(ctx.params.day, today), body.name, false, phoneHand(ctx, (action, target, meta) => audit(ctx.db, ctx.actor, action, target, meta)));
+      return dinnerState(ctx.db, today, viewerOf(ctx));
+    },
+  },
+  {
+    method: 'POST',
+    path: '/dinner/:day/shop',
+    scope: 'grocery:write',
+    admin: true,
+    handler: async (ctx) => {
+      const body = await boardBody(ctx);
+      const today = houseDayOf(clock());
+      const added = shopDay(ctx.db, dinnerDay(ctx.params.day, today), body.have, phoneHand(ctx, (action, target, meta) => audit(ctx.db, ctx.actor, action, target, meta)));
+      return { ...dinnerState(ctx.db, today, viewerOf(ctx)), added };
     },
   },
   {
@@ -472,6 +549,112 @@ export function insertDinners(db: DB, rows: readonly DinnerRow[]): void {
 
 // ---------------------------------------------------------------- the kitchen wall
 
+// ---------------------------------------------------------------- the board's writes
+
+/**
+ * Who changes the board, and how it is audited: the kitchen wall (no one's;
+ * an item it adds names no person) or a parent on a phone (the items they add
+ * are theirs, as on the phone's own grocery list). `record` is the handler's
+ * own audit call, run inside each write's transaction.
+ */
+export type BoardHand = {
+  via: 'wall' | 'phone';
+  person: string | null;
+  record: (action: string, target: string, meta: Record<string, unknown>) => void;
+};
+
+/** Puts `names` on the grocery list that are not on it; returns how many it added. The caller holds the transaction. */
+function shopNames(db: DB, names: readonly string[], hand: BoardHand): number {
+  let added = 0;
+  for (const name of names) {
+    const put = hand.person
+      ? addPersonItem(db, name, hand.person, (action, id) => hand.record(action, id, { user: hand.person }))
+      : addWallItem(db, name, null, (action, id) => hand.record(action, id, {}));
+    if (put.added) added += 1;
+  }
+  return added;
+}
+
+/** "Add all": what every dinner of the board's days still needs, each once. Returns how many it added. */
+export function shopBoard(db: DB, today: string, hand: BoardHand): number {
+  return db.transaction(() => {
+    const listed = listedNorms(db);
+    const wanted = new Map<string, string>();
+    const days = db
+      .query<{ dish: string }, [string, string]>('SELECT dish FROM grocery_dinners WHERE day >= ? AND day <= ? ORDER BY day')
+      .all(today, addDays(today, BOARD_DAYS - 1));
+    for (const { dish } of days) {
+      for (const need of dishNeeds(db, dish)) if (!listed.has(need.norm_name) && !wanted.has(need.norm_name)) wanted.set(need.norm_name, need.name);
+    }
+    const count = shopNames(db, [...wanted.values()], hand);
+    hand.record('grocery.dinner.shop', today, { via: hand.via, days: BOARD_DAYS, added: count });
+    return count;
+  }).immediate();
+}
+
+/** A day's dinner, which the cook, the shopping and the remembered list all belong to; refused in words when there is none. */
+function dinnerOn(db: DB, day: string): { dish: string } {
+  const dinner = db.query<{ dish: string }, [string]>('SELECT dish FROM grocery_dinners WHERE day = ?').get(day);
+  if (!dinner) throw badRequest('that day has no dinner yet: save one first');
+  return dinner;
+}
+
+/** Sets or clears who cooks a day's dinner: `{cook: null | 'together' | 'out' | 'person', person?}`. */
+export function setCook(db: DB, day: string, body: Record<string, unknown>, hand: BoardHand): void {
+  dinnerOn(db, day);
+  const cook = body.cook;
+  if (cook !== null && cook !== 'person' && cook !== 'together' && cook !== 'out') throw badRequest('a cook is a person, together, out, or no one');
+  let person: string | null = null;
+  if (cook === 'person') {
+    const asked = typeof body.person === 'string' ? body.person : '';
+    // guests: returns no other person's name: an id check, and a guest is never a cook (SQL role clause)
+    person = db
+      .query<{ id: string }, [string]>("SELECT id FROM users WHERE id = ? AND role IN ('admin', 'member') AND disabled_at IS NULL")
+      .get(asked)?.id ?? null;
+    if (!person) throw badRequest('the cook is one of the family');
+  }
+  db.transaction(() => {
+    db.query('UPDATE grocery_dinners SET cook = ?, cook_id = ? WHERE day = ?').run(cook, person, day);
+    hand.record('grocery.dinner.cook', day, { via: hand.via, cook });
+  }).immediate();
+}
+
+/** Puts what a day's dinner still needs on the grocery list, less what the house has this time (`have`). Returns how many it added. */
+export function shopDay(db: DB, day: string, have: unknown, hand: BoardHand): number {
+  const dinner = dinnerOn(db, day);
+  const kept = new Set(Array.isArray(have) ? have.filter((name): name is string => typeof name === 'string').map(norm) : []);
+  return db.transaction(() => {
+    const listed = listedNorms(db);
+    const count = shopNames(db, dishNeeds(db, dinner.dish).filter((need) => !listed.has(need.norm_name) && !kept.has(need.norm_name)).map(({ name }) => name), hand);
+    hand.record('grocery.dinner.shop', day, { via: hand.via, days: 1, added: count });
+    return count;
+  }).immediate();
+}
+
+/** Remembers (`add`) or forgets one thing a day's dish needs; the list is the dish's, so the next time it is on, it is there. */
+export function changeNeed(db: DB, day: string, value: unknown, add: boolean, hand: BoardHand): void {
+  const dinner = dinnerOn(db, day);
+  const name = needText(value);
+  const key = dishKey(dinner.dish);
+  db.transaction(() => {
+    if (add) {
+      const held = db.query<{ n: number; last: number | null }, [string]>(
+        'SELECT COUNT(*) AS n, MAX(position) AS last FROM grocery_dish_needs WHERE dish_key = ?',
+      ).get(key)!;
+      const fresh = !db.query('SELECT 1 FROM grocery_dish_needs WHERE dish_key = ? AND norm_name = ?').get(key, norm(name));
+      if (fresh && held.n >= NEEDS_MAX) throw badRequest(`a dinner remembers ${NEEDS_MAX} things at most`);
+      db.query(
+        `INSERT INTO grocery_dish_needs (dish_key, norm_name, name, position, created_at) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(dish_key, norm_name) DO NOTHING`,
+      ).run(key, norm(name), name, (held.last ?? -1) + 1, now());
+      hand.record('grocery.dinner.need.add', day, { via: hand.via });
+    } else {
+      const forgot = db.query('DELETE FROM grocery_dish_needs WHERE dish_key = ? AND norm_name = ?').run(key, norm(name)).changes;
+      hand.record('grocery.dinner.need.remove', day, { via: hand.via, forgot: forgot > 0 });
+    }
+  }).immediate();
+}
+
 /**
  * The wall's dinner week (approved mockup var/mockup-wall-next.html, frame C,
  * Dan 2026-12-15), in place of the family's dry-erase board, and its board
@@ -516,29 +699,10 @@ export async function dinnerPanelApi(
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw badRequest(message);
     return body as Record<string, unknown>;
   };
-  /** Puts `names` on the grocery list that are not on it; returns how many it added. */
-  const shop = (names: readonly string[]) => {
-    let added = 0;
-    for (const name of names) {
-      if (addWallItem(ctx.db, name, null, (action, id) => record(action, id, {})).added) added += 1;
-    }
-    return added;
-  };
+  const hand: BoardHand = { via: 'wall', person: null, record };
 
   if (shopAll) {
-    const added = ctx.db.transaction(() => {
-      const listed = listedNorms(ctx.db);
-      const wanted = new Map<string, string>();
-      const days = ctx.db
-        .query<{ dish: string }, [string, string]>('SELECT dish FROM grocery_dinners WHERE day >= ? AND day <= ? ORDER BY day')
-        .all(today, addDays(today, BOARD_DAYS - 1));
-      for (const { dish } of days) {
-        for (const need of dishNeeds(ctx.db, dish)) if (!listed.has(need.norm_name) && !wanted.has(need.norm_name)) wanted.set(need.norm_name, need.name);
-      }
-      const count = shop([...wanted.values()]);
-      record('grocery.dinner.shop', today, { via: 'wall', days: BOARD_DAYS, added: count });
-      return count;
-    }).immediate();
+    const added = shopBoard(ctx.db, today, hand);
     return json({ ...dinnerState(ctx.db, today), added });
   }
 
@@ -560,57 +724,11 @@ export async function dinnerPanelApi(
 
   // The rest belong to a day's dinner: there must be one to cook, to shop for, or to remember for.
   const body = await objectOf('the dinner board needs a body');
-  const dinner = ctx.db.query<{ dish: string }, [string]>('SELECT dish FROM grocery_dinners WHERE day = ?').get(day);
-  if (!dinner) throw badRequest('that day has no dinner yet: save one first');
-
-  if (tail === '/cook') {
-    const cook = body.cook;
-    if (cook !== null && cook !== 'person' && cook !== 'together' && cook !== 'out') throw badRequest('a cook is a person, together, out, or no one');
-    let person: string | null = null;
-    if (cook === 'person') {
-      const asked = typeof body.person === 'string' ? body.person : '';
-      // guests: returns no other person's name: an id check, and a guest is never a cook (SQL role clause)
-      person = ctx.db
-        .query<{ id: string }, [string]>("SELECT id FROM users WHERE id = ? AND role IN ('admin', 'member') AND disabled_at IS NULL")
-        .get(asked)?.id ?? null;
-      if (!person) throw badRequest('the cook is one of the family');
-    }
-    ctx.db.transaction(() => {
-      ctx.db.query('UPDATE grocery_dinners SET cook = ?, cook_id = ? WHERE day = ?').run(cook, person, day);
-      record('grocery.dinner.cook', day, { via: 'wall', cook });
-    }).immediate();
-    return json(dinnerState(ctx.db, today));
-  }
-
-  if (tail === '/shop') {
-    const have = new Set(Array.isArray(body.have) ? body.have.filter((name): name is string => typeof name === 'string').map(norm) : []);
-    const added = ctx.db.transaction(() => {
-      const listed = listedNorms(ctx.db);
-      const count = shop(dishNeeds(ctx.db, dinner.dish).filter((need) => !listed.has(need.norm_name) && !have.has(need.norm_name)).map(({ name }) => name));
-      record('grocery.dinner.shop', day, { via: 'wall', days: 1, added: count });
-      return count;
-    }).immediate();
+  if (tail === '/cook') setCook(ctx.db, day, body, hand);
+  else if (tail === '/shop') {
+    const added = shopDay(ctx.db, day, body.have, hand);
     return json({ ...dinnerState(ctx.db, today), added });
   }
-
-  const name = needText(body.name);
-  const key = dishKey(dinner.dish);
-  ctx.db.transaction(() => {
-    if (tail === '/needs') {
-      const held = ctx.db.query<{ n: number; last: number | null }, [string]>(
-        'SELECT COUNT(*) AS n, MAX(position) AS last FROM grocery_dish_needs WHERE dish_key = ?',
-      ).get(key)!;
-      const fresh = !ctx.db.query('SELECT 1 FROM grocery_dish_needs WHERE dish_key = ? AND norm_name = ?').get(key, norm(name));
-      if (fresh && held.n >= NEEDS_MAX) throw badRequest(`a dinner remembers ${NEEDS_MAX} things at most`);
-      ctx.db.query(
-        `INSERT INTO grocery_dish_needs (dish_key, norm_name, name, position, created_at) VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT(dish_key, norm_name) DO NOTHING`,
-      ).run(key, norm(name), name, (held.last ?? -1) + 1, now());
-      record('grocery.dinner.need.add', day, { via: 'wall' });
-    } else {
-      const forgot = ctx.db.query('DELETE FROM grocery_dish_needs WHERE dish_key = ? AND norm_name = ?').run(key, norm(name)).changes;
-      record('grocery.dinner.need.remove', day, { via: 'wall', forgot: forgot > 0 });
-    }
-  }).immediate();
+  else changeNeed(ctx.db, day, body.name, tail === '/needs', hand);
   return json(dinnerState(ctx.db, today));
 }

@@ -112,6 +112,12 @@ describe('grocery module skeleton', () => {
       { method: 'GET', path: '/dinner', scope: 'grocery:read', admin: undefined },
       { method: 'PUT', path: '/dinner/:day', scope: 'grocery:write', admin: true },
       { method: 'DELETE', path: '/dinner/:day', scope: 'grocery:write', admin: true },
+      // The dinner board on a parent's phone (mockup dinner-phone v1): the wall's board writes, a parent's only.
+      { method: 'POST', path: '/dinner/shop', scope: 'grocery:write', admin: true },
+      { method: 'PUT', path: '/dinner/:day/cook', scope: 'grocery:write', admin: true },
+      { method: 'POST', path: '/dinner/:day/needs', scope: 'grocery:write', admin: true },
+      { method: 'POST', path: '/dinner/:day/needs/remove', scope: 'grocery:write', admin: true },
+      { method: 'POST', path: '/dinner/:day/shop', scope: 'grocery:write', admin: true },
       { method: 'POST', path: '/dinner/voice', scope: 'grocery:write', admin: undefined },
     ]);
     expect(typeof grocery.panelApi).toBe('function');
