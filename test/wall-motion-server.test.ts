@@ -25,6 +25,7 @@ import { startPensieve, stopPensieve, syncPensieve } from '../server/modules/pen
 import { liveSlidesView, slidesView } from '../server/modules/pensieve/view.ts';
 import { seedUsers } from '../server/seed.ts';
 import { at, fakeImmich, library, localToday, uid, ZONE, type FakeAsset } from './fixtures/pensieve-immich.ts';
+import { isolatedKey } from './fixtures/isolated-env.ts';
 
 const KEY = 'pensieve-SENTINEL-key-motion-7e2a';
 const HOUSE = '192.0.2.150';
@@ -40,11 +41,11 @@ afterEach(async () => {
 });
 
 function isolateEnv(vars: Record<string, string>): void {
-  const saved = Object.entries(process.env).filter(([key]) => key.startsWith('BURROW_'));
+  const saved = Object.entries(process.env).filter(([key]) => isolatedKey(key));
   for (const [key] of saved) delete process.env[key];
   Object.assign(process.env, { BURROW_TZ: ZONE, ...vars });
   cleanups.push(() => {
-    for (const key of Object.keys(process.env)) if (key.startsWith('BURROW_')) delete process.env[key];
+    for (const key of Object.keys(process.env)) if (isolatedKey(key)) delete process.env[key];
     for (const [key, value] of saved) process.env[key] = value;
   });
 }

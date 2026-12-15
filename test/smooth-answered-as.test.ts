@@ -14,10 +14,11 @@ import { ADMIN_ROUTES, CORE_ROUTES, moduleRoutes, type RouteProbe } from '../too
 import {
   ANSWERED_AS_HEADER, ANSWERED_AS_NOBODY, ANSWERED_AS_STAMP, ANSWERED_AS_UNRESOLVED,
 } from '../shared/answered-as.ts';
+import { isolatedKey } from './fixtures/isolated-env.ts';
 
 const HOST = 'burrow.local';
 const realFetch = globalThis.fetch;
-const savedEnv = Object.entries(process.env).filter(([key]) => key.startsWith('BURROW_'));
+const savedEnv = Object.entries(process.env).filter(([key]) => isolatedKey(key));
 const dirs: string[] = [];
 
 beforeAll(() => {
@@ -27,7 +28,7 @@ beforeAll(() => {
 });
 afterAll(() => {
   globalThis.fetch = realFetch;
-  for (const key of Object.keys(process.env)) if (key.startsWith('BURROW_')) delete process.env[key];
+  for (const key of Object.keys(process.env)) if (isolatedKey(key)) delete process.env[key];
   for (const [key, value] of savedEnv) process.env[key] = value;
 });
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });

@@ -51,6 +51,7 @@ import {
 } from '../server/modules/pensieve/view.ts';
 import { seedUsers, userId } from '../server/seed.ts';
 import { fakeImmich, library, localToday, PEOPLE, ZONE } from './fixtures/pensieve-immich.ts';
+import { isolatedKey } from './fixtures/isolated-env.ts';
 
 const KEY = 'pensieve-contract-SENTINEL-6d1e';
 const cleanups: Array<() => void> = [];
@@ -79,7 +80,7 @@ function _typesAgree(db: Parameters<typeof todayView>[0]) {
 void _typesAgree;
 
 async function house() {
-  const saved = Object.entries(process.env).filter(([key]) => key.startsWith('BURROW_'));
+  const saved = Object.entries(process.env).filter(([key]) => isolatedKey(key));
   const today = localToday();
   const lib = library(today);
   const fake = fakeImmich({
@@ -93,7 +94,7 @@ async function house() {
   for (const [key] of saved) delete process.env[key];
   Object.assign(process.env, { BURROW_TZ: ZONE, BURROW_PENSIEVE_CACHE: cache, BURROW_IMMICH_URL: fake.url, BURROW_IMMICH_KEY: KEY });
   cleanups.push(() => {
-    for (const key of Object.keys(process.env)) if (key.startsWith('BURROW_')) delete process.env[key];
+    for (const key of Object.keys(process.env)) if (isolatedKey(key)) delete process.env[key];
     for (const [key, value] of saved) process.env[key] = value;
   });
   const app = createApp(':memory:');

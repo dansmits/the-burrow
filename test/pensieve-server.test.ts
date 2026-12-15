@@ -25,6 +25,7 @@ import { photosAndVideos, pensieveHomeRow } from '../client/src/pensieve.ts';
 import { countOf, NOT_IN_THE_EXPORT } from '../server/restore-drill.ts';
 import { seedUsers, userId } from '../server/seed.ts';
 import { crowdedDay, fakeImmich, JPEG, library, libraryRest, localToday, PEOPLE, uid, VIDEO, WEBP, YEARS, ZONE, at as atLocal, type FakeAsset } from './fixtures/pensieve-immich.ts';
+import { isolatedKey } from './fixtures/isolated-env.ts';
 
 const KEY = 'SENTINEL';
 const cleanups: Array<() => void> = [];
@@ -34,11 +35,11 @@ afterEach(() => {
 
 /** In-process tests never inherit a real integration login. */
 function isolateEnv(vars: Record<string, string>): void {
-  const saved = Object.entries(process.env).filter(([key]) => key.startsWith('BURROW_'));
+  const saved = Object.entries(process.env).filter(([key]) => isolatedKey(key));
   for (const [key] of saved) delete process.env[key];
   Object.assign(process.env, { BURROW_TZ: ZONE, ...vars });
   cleanups.push(() => {
-    for (const key of Object.keys(process.env)) if (key.startsWith('BURROW_')) delete process.env[key];
+    for (const key of Object.keys(process.env)) if (isolatedKey(key)) delete process.env[key];
     for (const [key, value] of saved) process.env[key] = value;
   });
 }

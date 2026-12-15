@@ -24,6 +24,7 @@ import { calendar } from '../server/modules/calendar/index.ts';
 import { RESERVED_MIGRATIONS } from '../server/modules/reserved-migrations.ts';
 import { upsertDeck, upsertNote } from '../server/modules/scriptorium/index.ts';
 import { contentDifferences } from '../server/restore-drill.ts';
+import { isolatedKey } from './fixtures/isolated-env.ts';
 
 const ZONE = 'America/Chicago';
 const M = '/api/m/calendar';
@@ -37,11 +38,11 @@ afterEach(() => {
 });
 
 function isolateEnv(vars: Record<string, string> = {}): void {
-  const saved = Object.entries(process.env).filter(([key]) => key.startsWith('BURROW_'));
+  const saved = Object.entries(process.env).filter(([key]) => isolatedKey(key));
   for (const [key] of saved) delete process.env[key];
   Object.assign(process.env, { BURROW_TZ: ZONE, ...vars });
   cleanups.push(() => {
-    for (const key of Object.keys(process.env)) if (key.startsWith('BURROW_')) delete process.env[key];
+    for (const key of Object.keys(process.env)) if (isolatedKey(key)) delete process.env[key];
     for (const [key, value] of saved) process.env[key] = value;
   });
 }

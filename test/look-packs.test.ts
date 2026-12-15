@@ -18,6 +18,7 @@ import { allMigrations } from '../server/modules/index.ts';
 import { installPack, parsePackSpec, readPackZip, restorePacks, wearPack, wornPackView } from '../server/modules/map/look-pack.ts';
 import { contentDifferences, restore as drillRestore } from '../server/restore-drill.ts';
 import { seedContent, seedUsers } from '../server/seed.ts';
+import { isolatedKey } from './fixtures/isolated-env.ts';
 
 const cleanups: Array<() => void> = [];
 afterEach(() => {
@@ -105,11 +106,11 @@ describe('what a pack may say', () => {
 });
 
 function house() {
-  const saved = Object.entries(process.env).filter(([key]) => key.startsWith('BURROW_'));
+  const saved = Object.entries(process.env).filter(([key]) => isolatedKey(key));
   for (const [key] of saved) delete process.env[key];
   process.env.BURROW_TZ = 'America/Chicago';
   cleanups.push(() => {
-    for (const key of Object.keys(process.env)) if (key.startsWith('BURROW_')) delete process.env[key];
+    for (const key of Object.keys(process.env)) if (isolatedKey(key)) delete process.env[key];
     for (const [key, value] of saved) process.env[key] = value;
   });
   const app = createApp(':memory:');

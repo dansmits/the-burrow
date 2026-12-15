@@ -21,6 +21,7 @@ import { contentDifferences, restore as drillRestore } from '../server/restore-d
 import { seedContent, seedUsers } from '../server/seed.ts';
 import { THEME_NAMES, seasonOfTheme } from '../shared/christmas.ts';
 import { HOUSE_THEME_CHOICES, HOUSE_THEME_OPTIONS, houseSeasonOn, seasonOfDay } from '../shared/themes.ts';
+import { isolatedKey } from './fixtures/isolated-env.ts';
 
 const cleanups: Array<() => void> = [];
 afterEach(() => {
@@ -28,11 +29,11 @@ afterEach(() => {
 });
 
 function isolateEnv(): void {
-  const saved = Object.entries(process.env).filter(([key]) => key.startsWith('BURROW_'));
+  const saved = Object.entries(process.env).filter(([key]) => isolatedKey(key));
   for (const [key] of saved) delete process.env[key];
   process.env.BURROW_TZ = 'America/Chicago';
   cleanups.push(() => {
-    for (const key of Object.keys(process.env)) if (key.startsWith('BURROW_')) delete process.env[key];
+    for (const key of Object.keys(process.env)) if (isolatedKey(key)) delete process.env[key];
     for (const [key, value] of saved) process.env[key] = value;
   });
 }

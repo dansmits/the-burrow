@@ -12,6 +12,7 @@ import { ensureStates } from '../server/modules/scriptorium/index.ts';
 import { insertCard as insertStudyCard, insertDeck as insertStudyDeck, insertNote as insertStudyNote } from '../server/modules/scriptorium/study/store.ts';
 import { seedUsers, userId } from '../server/seed.ts';
 import { ADMIN_ROUTES, CORE_ROUTES, moduleRoutes, panelRoutes, type RouteProbe } from '../tools/agent-reach.ts';
+import { isolatedKey } from './fixtures/isolated-env.ts';
 
 const exemptions: Record<string, string> = {
   '/api/admin/stats/overview': 'Keeper-only route: account and activity management',
@@ -32,7 +33,7 @@ function anonymous(text: string, guest: { id: string; name: string; glyph: strin
 }
 
 test('ISC-377: registry GET route walk hides an active guest from family people and a bound member agent', async () => {
-  const savedEnv = Object.entries(process.env).filter(([key]) => key.startsWith('BURROW_'));
+  const savedEnv = Object.entries(process.env).filter(([key]) => isolatedKey(key));
   for (const [key] of savedEnv) delete process.env[key];
   process.env.BURROW_TZ = 'America/Chicago';
   const realFetch = globalThis.fetch;
@@ -255,6 +256,7 @@ test('ISC-377: registry GET route walk hides an active guest from family people 
         day: ['1'],
         entityId: ['fixture-missing'],
         year: ['2012', '1998'],
+        slot: ['background.wall'],
       };
       let filled = [route.path];
       for (const parameter of route.path.matchAll(/:([a-zA-Z]+)/g)) filled = filled.flatMap((path) => values[parameter[1]!]!.map((value) => path.replace(parameter[0], encodeURIComponent(value))));
