@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { api, type MapState } from '../client/src/api.ts';
-import { MapView } from '../client/src/screens/Map.tsx';
-import { createDinnerCallControl, type DinnerCallState } from '../client/src/screens/map-dinner.ts';
-import { DinnerCallView } from '../client/src/screens/MapDinner.tsx';
+import { api } from '../client/src/api.ts';
+import { GroceryView } from '../client/src/screens/Grocery.tsx';
+import { createDinnerCallControl, type DinnerCallState } from '../client/src/screens/dinner-call.ts';
+import { DinnerCall, DinnerCallView } from '../client/src/screens/DinnerCall.tsx';
 
 function controlFixture(send: () => ReturnType<typeof api.callDinner> = async () => ({ ok: true, result: 'called', message: 'Dinner called.' })) {
   let time = 0, next = 1, calls = 0;
@@ -26,22 +26,37 @@ function controlFixture(send: () => ReturnType<typeof api.callDinner> = async ()
   };
 }
 
-const BASE: MapState = { floors: [], devices: [], roomArt: {}, spells: [], spellZones: [],
-  dogs: { room: 'living', at: null, mode: 'den' } };
-const html = (state: MapState) => renderToStaticMarkup(createElement(MapView, { state, problem: '' }));
+const LIST = { items: [], history_names: [] } as unknown as Parameters<typeof GroceryView>[0]['state'];
+const html = (dinner: { ready: boolean } | null) => renderToStaticMarkup(createElement(GroceryView, {
+  state: LIST, pending: null, notice: null, onAddItem: () => {}, onDoneItem: () => {},
+  dinnerCall: dinner ? createElement(DinnerCall, { ready: dinner.ready }) : null,
+}));
 
-test('B1016-ISC-11 the parent Map renders a dinner button; member and guest Maps contain no dinner control', () => {
-  const parent = html({ ...BASE, dinner: { ready: true } });
+test("B1016-ISC-11 a parent's Groceries renders a dinner button; member and guest Groceries contain no dinner control", () => {
+  const parent = html({ ready: true });
   expect(parent).toContain('aria-label="Dinner call"');
   expect(parent).toContain('Call dinner</button>');
   expect(parent).not.toContain('Tap again to call dinner');
-  for (const _role of ['member', 'guest']) expect(html(BASE)).not.toMatch(/Dinner call|Call dinner|map-dinner/);
+  for (const _role of ['member', 'guest']) expect(html(null)).not.toMatch(/Dinner call|Call dinner|dinner-call/);
 });
 
-test('B1016-ISC-7 the parent Map keeps a dormant dinner button disabled with honest words', () => {
-  const markup = html({ ...BASE, dinner: { ready: false } });
+test("B1016-ISC-7 a parent's Groceries keeps a dormant dinner button disabled with honest words", () => {
+  const markup = html({ ready: false });
   expect(markup).toMatch(/<button[^>]*disabled=""[^>]*>Call dinner<\/button>/);
   expect(markup).toContain('Not set up');
+});
+
+test('B1016-ISC-11 Groceries asks the dedicated route whether this viewer may call dinner', async () => {
+  const original = globalThis.fetch;
+  const seen: { url: string; method: string | undefined }[] = [];
+  globalThis.fetch = (async (input, init) => {
+    seen.push({ url: String(input), method: init?.method });
+    return Response.json({ dinner: { ready: true } });
+  }) as typeof fetch;
+  try {
+    expect(await api.dinnerCall()).toEqual({ dinner: { ready: true } });
+    expect(seen).toEqual([{ url: '/api/m/map/dinner', method: undefined }]);
+  } finally { globalThis.fetch = original; }
 });
 
 test('B1016-ISC-11 the dinner API wrapper sends one POST to the dedicated route', async () => {

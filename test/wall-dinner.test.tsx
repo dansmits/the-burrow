@@ -76,7 +76,7 @@ const panelOf = (today: Date, dinner: { day: string; dish: string }[] | undefine
   blocks: { grocery: dinner ? { needs: 2, dinner } : { needs: 2 } },
 } as unknown as WallPanel);
 const board = (panel: WallPanel | null) => html(createElement(HomeBoard, {
-  panel, now: AT, lost: null, music: { busy: false, problem: '', onMedia: () => {} },
+  panel, now: AT, lost: null,
   onDoor: () => {}, onRing: () => {}, pat: null, places: ['dinner'],
 }));
 
@@ -188,7 +188,7 @@ describe('ISC-93 no carry over: a day with no dinner says nothing; yesterday\'s 
                 const panel = { today: AT.toISOString(), blocks: { calendar: { ...wallCalendar, ...(countdowns ? { countdowns } : {}) }, grocery, ...(map ? { map } : {}), ...(owlery ? { owlery } : {}), ...(tasks ? { tasks } : {}) } } as unknown as WallPanel;
                 // The board as built: every joined lane on, dinner's among them, and no dinner tonight.
                 const built = html(createElement(HomeBoard, {
-                  panel, now: AT, lost: null, music: { busy: false, problem: '', onMedia: () => {} }, onDoor: () => {}, onRing: () => {}, pat: null,
+                  panel, now: AT, lost: null, onDoor: () => {}, onRing: () => {}, pat: null,
                 }));
                 const earning = Boolean(tasks?.lists.some((list) => list.koin));
                 const label = `${count} events${withAllDay ? ' and an all-day one' : ''}, ${JSON.stringify(grocery)}${map ? ', with the weather' : ''}${countdowns ? ', with a countdown' : ''}${owlery?.note ? ', with a note' : owlery ? ', with no note' : ''}${wall ? ', with the wall adding' : ''}${tasks ? (earning ? ', with the girls earning Koin' : ', with nobody earning Koin') : ''}`;

@@ -3,6 +3,7 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type ReactNode,
 } from 'react';
 import {
   api,
@@ -16,6 +17,7 @@ import { kept } from '../kept.ts';
 import { TickGuard, tapPoint, type TapPoint } from '../tick.ts';
 import { placeNotice } from '../notice.ts';
 import { Masthead } from '../ui.tsx';
+import { DinnerCallFor } from './DinnerCall.tsx';
 
 type MaybeResult = boolean | void | Promise<boolean | void>;
 /** A read of the list: its place in the screen's order (`n`) and the save count when it was sent (`at`). */
@@ -31,6 +33,8 @@ type GroceryViewProps = {
   ticked?: ReadonlySet<string>;
   /** True while that item's check-off is saving: its box alone wears the in-flight cue (ISC-59). */
   saving?: (id: string) => boolean;
+  /** The parents' dinner call (DinnerCall.tsx); absent for everyone else. */
+  dinnerCall?: ReactNode;
 };
 const NONE: ReadonlySet<string> = new Set();
 const NOT_SAVING = () => false;
@@ -212,6 +216,7 @@ export function GroceryView({
   onDoneItem,
   ticked = NONE,
   saving = NOT_SAVING,
+  dinnerCall = null,
 }: GroceryViewProps) {
   return (
     <main className="grocery-page">
@@ -242,6 +247,7 @@ export function GroceryView({
             </section>
           )}
         </section>
+        {dinnerCall}
       </div>
     </main>
   );
@@ -398,6 +404,7 @@ export function Grocery({ me: _me }: { me: Person }) {
       saving={(id) => guard.saving(`grocery:done:${id}`)}
       onAddItem={(name, qtyNote) => run('add-item', () => api.addGroceryItem(name, qtyNote))}
       onDoneItem={(id, at) => checkOff(id, at)}
+      dinnerCall={<DinnerCallFor />}
     />
   );
 }

@@ -59,10 +59,10 @@ describe('ISC-357 pinned mobile navigation (five slots since the 2026-09-26 rede
     expect(pinned).toContain('family-mobile-more-trigger" type="button"');
     expect(pinned).toContain('data-active="false"');
 
-    const sheetOnly = renderMobileNav('/map', true);
+    const sheetOnly = renderMobileNav('/music', true);
     expect(sheetOnly).toContain('family-mobile-more-trigger on" type="button"');
     expect(sheetOnly).toContain('data-active="true"');
-    expect(sheetOnly).toContain('href="/map" class="on" aria-current="page"');
+    expect(sheetOnly).toContain('href="/music" class="on" aria-current="page"');
   });
 
   test('a synthetic future module enters the sheet without changing the bar', () => {

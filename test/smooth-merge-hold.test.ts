@@ -187,10 +187,18 @@ describe('a page shown from memory cannot be operated until its answers are on s
     expect(r.atCommit).toEqual({ warm: false, held: true, inert: true });
     expect(r.unheldAt - r.commitAt).toBeGreaterThanOrEqual(295);
     expect(r.unheldAt - r.commitAt).toBeLessThan(450);
-    const lastRender = Math.max(...(r.renderedAt as number[]));
-    const operable = lastAt(r.log as Entry[], 'operable')!;
-    expect(operable).toBeGreaterThanOrEqual(lastRender);
-    for (const s of r.samples as Sample[]) if (s.at < lastRender) expect(s.inert, `at ${s.at}`).toBe(true);
+    // The region's contract is the first `.main` commit after the reads settle, not the last render: when both answers
+    // land before either renders, this fixture renders each in a task of its own and the page is operable between them.
+    // So the bar is the first render after the last read settled, taken in log order (0.1 ms stamps can tie).
+    const log = r.log as Entry[];
+    const settledIx = log.findIndex((e) => e.what === 'outstanding at delivery 0');
+    expect(settledIx).toBeGreaterThanOrEqual(0);
+    const renderIx = log.findIndex((e, i) => i > settledIx && e.what === 'rendered');
+    expect(renderIx).toBeGreaterThan(settledIx);
+    const operableIx = log.findLastIndex((e) => e.what === 'operable');
+    expect(operableIx).toBeGreaterThan(renderIx);
+    const answeredRender = log[renderIx]!.at;
+    for (const s of r.samples as Sample[]) if (s.at < answeredRender) expect(s.inert, `at ${s.at}`).toBe(true);
   });
 
   test('a warm Back held for its spot: when the hold lifts on the settlement, it stays inert until the answer renders', () => {

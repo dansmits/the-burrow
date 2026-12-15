@@ -612,178 +612,7 @@ export type CopyworkWidget = {
     'id' | 'reference' | 'text' | 'reps_done' | 'reps_assigned'
   >[];
 };
-export type MapWidget = { candles: number; quiet: boolean };
-export type MapRoom = {
-  id: string;
-  label: string;
-  cx: number;
-  cy: number;
-  temp?: number;
-  motionRecent?: boolean;
-  someone?: boolean;
-};
-export type MapRoomCrop = { x: number; y: number; w: number; h: number };
-export type MapRoomArt = {
-  crop: MapRoomCrop;
-  art: string;
-};
-export type MapMediaAction = 'play' | 'pause' | 'next' | 'volume_up' | 'volume_down';
-export type MapRemoteCommand =
-  | 'up'
-  | 'down'
-  | 'left'
-  | 'right'
-  | 'select'
-  | 'menu'
-  | 'home'
-  | 'play_pause';
-export type MapRemoteDriveBy = 'adults' | 'all';
-export type MapRemote = {
-  entity_id: string;
-  drive_by: MapRemoteDriveBy;
-  may_drive: boolean;
-  now_playing: {
-    title: string;
-    artist: string;
-    state: string;
-  } | null;
-};
-export type MapDevice = {
-  entity_id: string;
-  kind: 'light' | 'switch' | 'media' | 'camera' | 'door' | 'motion' | 'temp';
-  room: string | null;
-  floor: 1 | 2 | null;
-  x: number | null;
-  y: number | null;
-  hero: 0 | 1;
-  room_x: number | null;
-  room_y: number | null;
-  display_name: string;
-  state: string;
-  extra?: {
-    title?: string;
-    artist?: string;
-    open?: boolean;
-    remote?: MapRemote;
-    artwork?: string | null;
-    group_members?: string[];
-    speaker?: boolean;
-    tv_audio?: boolean;
-    unit?: string;
-  };
-};
-export type MapCommandResult =
-  | { ok: true; entity?: MapDevice }
-  | {
-      ok: false;
-      reason: string;
-      message: string;
-      retryAfterMs?: number;
-    };
-export type MapMappingDevice = Omit<MapDevice, 'state' | 'extra'> & {
-  hidden: boolean;
-  drive_by?: MapRemoteDriveBy;
-  placed_by: string | null;
-  named_by: string | null;
-  updated_at: string;
-};
-export type MapRefreshReport = {
-  inserted: number;
-  existing: number;
-  renamed: number;
-  missing: string[];
-};
-export type MapSpellCastBy = 'adults' | 'all';
-export type MapSpellVerb =
-  | 'scene.turn_on'
-  | 'script.turn_on'
-  | 'automation.trigger';
-export type MapSpell = {
-  id: number;
-  entity_id: string;
-  display_name: string;
-  glyph: string;
-  sort: number;
-  cast_by: MapSpellCastBy;
-  zone: string | null;
-};
-export type MapSpellZone = {
-  id: string;
-  label: string;
-  kind: 'area' | 'room';
-};
-export type MapSpellCandidate = {
-  entity_id: string;
-  display_name: string;
-  domain: 'scene' | 'script' | 'automation';
-};
-export type MapSpellPatch = {
-  display_name?: string;
-  glyph?: string;
-  cast_by?: MapSpellCastBy;
-  sort?: number;
-  zone?: string | null;
-};
-export type MapMapping = {
-  floors: {
-    floor: 1 | 2;
-    rooms: MapRoom[];
-  }[];
-  devices: MapMappingDevice[];
-  roomArt: Record<string, MapRoomArt>;
-  spells: MapSpell[];
-  spellZones: MapSpellZone[];
-  spellEntities: MapSpellCandidate[];
-};
-export type MapMappingPatch = {
-  entity_id: string;
-  room?: string | null;
-  floor?: 1 | 2 | null;
-  x?: number | null;
-  y?: number | null;
-  hero?: 0 | 1;
-  room_x?: number | null;
-  room_y?: number | null;
-  hidden?: boolean;
-  display_name?: string;
-  drive_by?: MapRemoteDriveBy;
-};
-export type MapLiveState = {
-  floors: {
-    floor: 1 | 2;
-    rooms: MapRoom[];
-  }[];
-  devices: MapDevice[];
-  dogs: {
-    room: string;
-    at: string | null;
-    mode: 'awake' | 'resting' | 'den';
-  };
-  roomArt: Record<string, MapRoomArt>;
-  spells: MapSpell[];
-  spellZones: MapSpellZone[];
-};
-export type MapState = MapLiveState & { dinner?: { ready: boolean } };
-export type MapControls = {
-  version: 1;
-  server_time: string;
-  sync: { mode: 'push' | 'poll' | 'offline'; fresh: boolean; last_success: string | null };
-  devices: MapDevice[];
-  spells: MapSpell[];
-  environment: {
-    timezone: string;
-    sun: { state: string; elevation: number | null; azimuth: number | null; next_rising: string | null; next_setting: string | null } | null;
-    weather: { state: string; temperature: number | null; unit: string | null; humidity: number | null; wind_speed: number | null; wind_unit: string | null; observed_at: string | null; source: string; stale: boolean } | null;
-  };
-  music: { available: boolean; message: string | null; speakers: string[]; topology: string };
-};
-export type MapMusicItem = { selection: string; title: string; artist: string; type: 'track' | 'playlist' };
-export type MapMusicPage = { ok: true; items: MapMusicItem[]; next_offset: number | null };
-export type MapMusicResult = { ok: true; outcome: 'confirmed' | 'unknown' | 'partial'; affected: string[]; message?: string }
-  | { ok: false; message: string; reason: string; retryAfterMs?: number };
-export function isMapSpeakerCandidate(id: string): boolean {
-  return ['unnamed_room_2', 'tv_speaker', 'master_bedroom', 'kitchen', 'study', 'unnamed_room', 'unnamed_room_3'].some(name => id === `media_player.${name}`);
-}
+export type MapWidget = { quiet: boolean };
 /** One day ahead on the wall (run ISA wall-kit F3, ISC-31): the sky in a word, the high and the low. */
 export type MapWeatherDay = { day: string; condition: string; high: number | null; low: number | null };
 /** The wall's weather (F3, ISC-30 to ISC-33): now, with its age, and the days ahead. Lane D3 fills it. */
@@ -793,7 +622,8 @@ export type MapWeather = {
   /** When the house gave the forecast, or null with none; the wall withholds a forecast held over two hours (ISC-32). */
   forecast_at: string | null;
 };
-export type MapPanelBlock = MapLiveState & { weather?: MapWeather };
+/** The House module's wall block: the header weather (lane D3). */
+export type MapPanelBlock = { weather?: MapWeather };
 export type TrainingMeal = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 export type TrainingTrackerSet = {
   id: string;
@@ -3194,52 +3024,9 @@ export const api = {
   preenOwl: () =>
     call<{ care: OwlCare }>('/api/m/owlery/owl/preen', { method: 'POST' }),
   owls: () => call<{ owls: Owl[] }>('/api/m/owlery/owls'),
-  mapState: () => call<MapState>('/api/m/map/state'),
   callDinner: () => call<DinnerResult>('/api/m/map/dinner', { method: 'POST' }),
-  mapControls: (signal?: AbortSignal) => call<MapControls>('/api/m/map/controls', { signal }),
-  mapPower: (entity_id: string, state: 'on' | 'off', signal?: AbortSignal) =>
-    call<MapCommandResult & { outcome?: 'confirmed' | 'unknown' }>('/api/m/map/power', { method: 'POST', body: JSON.stringify({ entity_id, state }), signal }),
-  mapMusicLibrary: (offset = 0, signal?: AbortSignal) => call<MapMusicPage>(`/api/m/map/music/library?offset=${offset}`, { signal }),
-  mapMusicSearch: (query: string, offset = 0, signal?: AbortSignal) => call<MapMusicPage>(`/api/m/map/music/search?q=${encodeURIComponent(query)}&offset=${offset}`, { signal }),
-  mapMusicPlay: (body: { entity_id: string; selection: string; target: 'room' | 'all'; topology: string; include_tv?: boolean }, signal?: AbortSignal) =>
-    call<MapMusicResult>('/api/m/map/music/play', { method: 'POST', body: JSON.stringify(body), signal }),
-  mapMusicControl: (body: { entity_id: string; action: 'play' | 'pause'; topology: string }, signal?: AbortSignal) =>
-    call<MapMusicResult>('/api/m/map/music/control', { method: 'POST', body: JSON.stringify(body), signal }),
-  mapMapping: () => call<MapMapping>('/api/m/map/mapping'),
-  updateMapMapping: (patch: MapMappingPatch) =>
-    call<MapMappingDevice>('/api/m/map/mapping', {
-      method: 'POST',
-      body: JSON.stringify(patch),
-    }),
-  refreshMapMapping: () =>
-    call<MapRefreshReport>('/api/m/map/mapping/refresh', { method: 'POST' }),
-  addMapSpell: (input: {
-    entity_id: string;
-    display_name?: string;
-    glyph?: string;
-    cast_by?: MapSpellCastBy;
-  }) =>
-    call<MapSpell>('/api/m/map/spells', {
-      method: 'POST',
-      body: JSON.stringify(input),
-    }),
-  updateMapSpell: (id: number, patch: MapSpellPatch) =>
-    call<MapSpell>(`/api/m/map/spells/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(patch),
-    }),
-  removeMapSpell: (id: number) =>
-    call<{ ok: true }>(`/api/m/map/spells/${id}`, { method: 'DELETE' }),
-  castMapSpell: (entity_id: string, verb: MapSpellVerb) =>
-    call<Record<string, unknown>>('/api/m/map/spells/cast', {
-      method: 'POST',
-      body: JSON.stringify({ entity_id, verb }),
-    }),
-  mapDeviceToggle: (entity_id: string) =>
-    call<MapCommandResult>('/api/m/map/toggle', {
-      method: 'POST',
-      body: JSON.stringify({ entity_id }),
-    }),
+  /** Whether this viewer may call dinner (a parent) and whether the house is set up for it; null for anyone else. */
+  dinnerCall: () => call<{ dinner: { ready: boolean } | null }>('/api/m/map/dinner'),
   trainingState: () => call<TrainingState>('/api/m/training/state'),
   marginsBooks: () => call<{ books: MarginBook[] }>('/api/m/margins/books'),
   marginsChapter: (book: string, chapter: number) =>
@@ -3630,31 +3417,6 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ user_id: userId, feature, enabled }),
     }),
-  controlMapMedia: (entity_id: string, action: 'play' | 'pause') =>
-    call<MapCommandResult>('/api/m/map/media', {
-      method: 'POST',
-      body: JSON.stringify({ entity_id, action }),
-    }),
-  controlMapRemote: (entity_id: string, command: MapRemoteCommand) =>
-    call<MapCommandResult>('/api/m/map/remote', {
-      method: 'POST',
-      body: JSON.stringify({ entity_id, command }),
-    }),
-  async mapDeviceSnapshot(entityId: string): Promise<Blob> {
-    const sent = sending(`/api/m/map/snapshot/${encodeURIComponent(entityId)}`, 'GET');
-    if (!sent) return never<Blob>();
-    const res = await fetch(
-      `/api/m/map/snapshot/${encodeURIComponent(entityId)}`,
-      { credentials: 'same-origin' },
-    );
-    if (!admitted(sent, res)) return never<Blob>();
-    if (!res.ok) {
-      const body = await res.json().catch(() => null);
-      throw new ApiError(res.status, body?.message ?? 'that eye could not see');
-    }
-    return res.blob();
-  },
-  panelMapState: () => call<MapPanelBlock>('/api/panel/m/map/state'),
   /** The wall's memories viewer: every photo of today's stored set. Answers only the wall's own networks; anywhere else it is a 404. */
   panelPensieveMemories: () => call<PensieveWallDay>('/api/panel/m/pensieve/memories'),
   /** One year's whole day for the wall's memories viewer. The wall's own networks only, as the read above. */
@@ -3674,32 +3436,6 @@ export const api = {
         qty_note === undefined ? { name } : { name, qty_note },
       ),
     }),
-  panelCastMapSpell: (entity_id: string, verb: MapSpellVerb) =>
-    call<Record<string, unknown>>('/api/panel/m/map/spells/cast', {
-      method: 'POST',
-      body: JSON.stringify({ entity_id, verb }),
-    }),
-  panelMapToggle: (entity_id: string) =>
-    call<MapCommandResult>('/api/panel/m/map/toggle', {
-      method: 'POST',
-      body: JSON.stringify({ entity_id }),
-    }),
-  panelMapPower: (entity_id: string, state: 'on' | 'off') =>
-    call<MapCommandResult>('/api/panel/m/map/toggle', {
-      method: 'POST',
-      body: JSON.stringify({ entity_id, state }),
-    }),
-  panelMapMedia: (entity_id: string, action: 'play' | 'pause') =>
-    call<MapCommandResult>('/api/panel/m/map/media', {
-      method: 'POST',
-      body: JSON.stringify({ entity_id, action }),
-    }),
-  /** The kitchen wall's TV remote (run ISA burrow-wall-map ISC-23): the phone's remote at kid level. */
-  panelMapRemote: (entity_id: string, command: MapRemoteCommand) =>
-    call<MapCommandResult>('/api/panel/m/map/remote', {
-      method: 'POST',
-      body: JSON.stringify({ entity_id, command }),
-    }),
   /** The kitchen wall's music (run ISA burrow-wall-command-center F5): every room and everyone's hearted lists. */
   panelMusicState: () => call<WallMusicState>('/api/panel/m/music/state'),
   panelMusicControl: (room: string, action: WallMusicAction, value?: number) =>
@@ -3713,20 +3449,6 @@ export const api = {
   panelMusicSearch: (query: string, signal?: AbortSignal) => call<{ sections: MusicSections; message: string | null }>(`/api/panel/m/music/search?q=${encodeURIComponent(query)}`, { signal }),
   panelMusicGroup: (room: string, rooms: string[], confirmation?: string) =>
     call<WallMusicResult>('/api/panel/m/music/group', { method: 'POST', body: JSON.stringify({ room, rooms, confirmation }) }),
-  async panelMapSnapshot(entityId: string): Promise<Blob> {
-    const sent = sending(`/api/panel/m/map/snapshot/${encodeURIComponent(entityId)}`, 'GET');
-    if (!sent) return never<Blob>();
-    const res = await fetch(
-      `/api/panel/m/map/snapshot/${encodeURIComponent(entityId)}`,
-      { credentials: 'same-origin' },
-    );
-    if (!admitted(sent, res)) return never<Blob>();
-    if (!res.ok) {
-      const body = await res.json().catch(() => null);
-      throw new ApiError(res.status, body?.message ?? 'that eye could not see');
-    }
-    return res.blob();
-  },
   panel: () =>
     call<{
       today: string;
@@ -4112,73 +3834,4 @@ export { ApiError };
 
 export function schoolNarrationAudioUrl(id: string): string {
   return `/api/m/school/narrations/${encodeURIComponent(id)}/audio`;
-}
-
-export function mapCameraStreamUrl(entityId: string): string {
-  return `/api/m/map/stream/${encodeURIComponent(entityId)}`;
-}
-
-export function mapCameraSnapshotUrl(
-  entityId: string,
-  revision: number,
-): string {
-  return `/api/m/map/snapshot/${encodeURIComponent(entityId)}?refresh=${revision}`;
-}
-
-function mapCameraJpegMarker(
-  bytes: Uint8Array,
-  first: number,
-  second: number,
-  from: number,
-): number {
-  for (let index = from; index < bytes.length - 1; index += 1) {
-    if (bytes[index] === first && bytes[index + 1] === second) return index;
-  }
-  return -1;
-}
-
-export async function readMapCameraStream(
-  entityId: string,
-  onFrame: (frame: Blob) => void,
-  signal?: AbortSignal,
-  fetcher: typeof fetch = fetch,
-): Promise<void> {
-  const response = await fetcher(mapCameraStreamUrl(entityId), {
-    credentials: 'same-origin',
-    signal,
-  });
-  if (!response.ok || !response.body) {
-    throw new ApiError(response.status, 'That eye could not open a live view.');
-  }
-
-  const reader = response.body.getReader();
-  let pending = new Uint8Array();
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) return;
-
-      const combined = new Uint8Array(pending.length + value.length);
-      combined.set(pending);
-      combined.set(value, pending.length);
-      pending = combined;
-
-      while (true) {
-        const start = mapCameraJpegMarker(pending, 0xff, 0xd8, 0);
-        if (start < 0) {
-          pending = pending.slice(Math.max(0, pending.length - 1));
-          break;
-        }
-        const end = mapCameraJpegMarker(pending, 0xff, 0xd9, start + 2);
-        if (end < 0) {
-          pending = pending.slice(start);
-          break;
-        }
-        onFrame(new Blob([pending.slice(start, end + 2)], { type: 'image/jpeg' }));
-        pending = pending.slice(end + 2);
-      }
-    }
-  } finally {
-    reader.releaseLock();
-  }
 }

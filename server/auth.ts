@@ -58,7 +58,7 @@ export const KEEPER_SCOPES: readonly string[] = [
   'grocery:keeper', // Groceries — no grown-up routes today; parity.
   'calendar:keeper', // The Calendar — pause, resume, sync a feed.
   'tasks:keeper', // Tasks — the family lists and their parent controls; never Burrow Koin's gifts, takes, prices or approvals, what a task pays, who earns, the shape of a paying task or a PIN: those are a parent's on a phone.
-  'map:keeper', // The Marauder's Map — the mapping and the spells.
+  'map:keeper', // The House — the wall's House dashboard and the house's look.
   'music:keeper', // Music — each person's home speaker, set by a parent.
   'pensieve:keeper', // Pensieve — who is who in the photos, set by a parent.
 ];

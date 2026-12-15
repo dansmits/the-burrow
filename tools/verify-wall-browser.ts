@@ -403,12 +403,12 @@ async function main() {
       if (!mapHasSvg) throw new Error('THE HOUSE view rendered zero SVGs');
       cdp.assertClean('the-house-map');
       if (writeScreenshots) {
-        await cdp.screenshot(join(ROOT, 'docs/screenshots/wall-map.png'));
+        await cdp.screenshot(join(ROOT, 'docs/screenshots/wall-house.png'));
       }
       if (evidenceDir) {
-        await cdp.screenshot(join(evidenceDir, 'wall-map-1920x1080.png'));
+        await cdp.screenshot(join(evidenceDir, 'wall-house-1920x1080.png'));
       }
-      console.log('✓ THE HOUSE (2-floor Marauder’s Map) verified at 1920×1080');
+      console.log('✓ THE HOUSE (Home Assistant dashboard) verified at 1920×1080');
 
       // 5. Return Home -> Note drawing pad + Timer start sheet -> running timer pill/card
       await cdp.navigate(`${baseUrl}/panel`, 900);
