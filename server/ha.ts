@@ -152,7 +152,18 @@ const ALLOWED_SERVICES = new Map<string, ReadonlySet<string>>([
   ['script', new Set(['turn_on'])],
   ['automation', new Set(['trigger'])],
   ['remote', new Set(['send_command'])],
+  // The wall's House dashboard (server/modules/map/house.ts): thermostats, the garage door, locks, helpers, buttons and sirens.
+  ['climate', new Set(['set_temperature', 'set_hvac_mode'])],
+  ['cover', new Set(['open_cover', 'close_cover'])],
+  ['lock', new Set(['lock', 'unlock'])],
+  ['input_boolean', new Set(['turn_on', 'turn_off', 'toggle'])],
+  ['fan', new Set(['turn_on', 'turn_off', 'toggle'])],
+  ['button', new Set(['press'])],
+  ['siren', new Set(['turn_on', 'turn_off'])],
 ]);
+
+/** The heating and cooling modes the House dashboard may set. */
+export const HA_HVAC_MODES = ['off', 'heat', 'cool', 'heat_cool', 'auto', 'dry', 'fan_only'] as const;
 
 function validServiceData(
   domain: string,
@@ -188,6 +199,13 @@ function validServiceData(
   }
   if (domain === 'media_player' && service === 'volume_mute') {
     return keys.join() === 'is_volume_muted' && typeof data.is_volume_muted === 'boolean';
+  }
+  if (domain === 'climate' && service === 'set_temperature') {
+    return keys.join() === 'temperature' && typeof data.temperature === 'number'
+      && Number.isFinite(data.temperature) && data.temperature >= 0 && data.temperature <= 120;
+  }
+  if (domain === 'climate' && service === 'set_hvac_mode') {
+    return keys.join() === 'hvac_mode' && (HA_HVAC_MODES as readonly unknown[]).includes(data.hvac_mode);
   }
   if (domain === 'remote' && service === 'send_command') {
     return keys.join() === 'command' && typeof data.command === 'string'
@@ -466,6 +484,27 @@ export class HomeAssistantClient {
       }
       return lastSeen ? { ok: true, state: lastSeen } : { ok: true };
     } catch { return { ok: true }; }
+  }
+
+  /**
+   * Run or stop one OpenSprinkler station for the House dashboard: only `opensprinkler.run` with a bounded
+   * `run_seconds`, or `opensprinkler.stop`, on a `switch.<slug>` station entity. A separate, narrow door, as
+   * `runScript` is: the generic validator never reaches another integration's services.
+   */
+  async sprinkler(actor: string, entityId: string, seconds: number | null): Promise<HACommandResult> {
+    if (!/^switch\.[a-z0-9_]+$/.test(entityId)
+      || (seconds !== null && (!Number.isInteger(seconds) || seconds < 60 || seconds > 3_600))) {
+      return { ok: false, reason: 'not_allowed', message: 'That command is not available.' };
+    }
+    const refused = this.reserveCommands(actor, [entityId], true);
+    if (refused) return refused;
+    const service = seconds === null ? 'stop' : 'run';
+    const body = seconds === null ? { entity_id: entityId } : { entity_id: entityId, run_seconds: seconds };
+    const response = await this.request(`/api/services/opensprinkler/${service}`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(8_000),
+    });
+    if (!response.ok) throw new Error(`Home Assistant service call failed (${response.status})`);
+    return { ok: true, state: this.cache.get(entityId) };
   }
 
   /** Shared ledger: one deliberate multi-step music operation consumes one actor slot. */

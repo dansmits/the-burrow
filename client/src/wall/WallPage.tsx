@@ -5,10 +5,9 @@ import { wallSlides } from '../screens/PensieveWall.tsx';
 import { WallMemories } from './memories/Memories.tsx';
 import { BASE_SEASON, type SeasonPayload } from '../../../shared/christmas.ts';
 import { seasonFromDocument, usePaintedSeason } from '../season-paint.ts';
-import { createAnswerOrder } from '../answer-order.ts';
 
 
-import { WALL_H, WALL_W, type WallDoor, type WallPanel, type WallView, type WallViewHostProps } from './contract.ts';
+import { WALL_H, WALL_W, type WallDoor, type WallPanel, type WallView } from './contract.ts';
 import { HomeBoard } from './home/HomeBoard.tsx';
 import { CLOCK_TICK_MS, houseDay, houseLostLine } from './home/header.ts';
 import { createPanelReader, todaysPanel } from './home/reader.ts';
@@ -175,10 +174,6 @@ function WallStage() {
   const [heardAt, setHeardAt] = useState<number | null>(null);
   const [musicBusy, setMusicBusy] = useState(false);
   const [musicProblem, setMusicProblem] = useState('');
-  // The last Music command's answer for THE HOUSE (ISC-196), numbered from the
-  // page's one answer-order count the moment it arrives.
-  const [houseAnswer, setHouseAnswer] = useState<WallViewHostProps['houseAnswer']>(null);
-  const [moments] = useState(createAnswerOrder);
   const [scale, setScale] = useState(1);
   const lastTouch = useRef(Date.now());
   // What the stage shows as last set, written by setView and by the viewer's
@@ -299,11 +294,8 @@ function WallStage() {
   const onMedia = useCallback((entityId: string, action: 'play' | 'pause') => runWallMedia({
     command: () => api.panelMapMedia(entityId, action),
     accepted: reader.mark,
-    // The patched panel keeps its read's `asked`: only the one speaker in it
-    // is newer than that read. THE HOUSE, whose own reads that number may
-    // trail, is handed the speaker itself, numbered as it arrived.
+    // The patched panel keeps its read's `asked`: only the one speaker in it is newer than that read.
     showEntity: (entity) => {
-      setHouseAnswer({ device: entity, at: moments.ask() });
       setBoard((current) => {
         const map = current?.panel.blocks.map;
         if (!current || !map) return current;
@@ -314,7 +306,7 @@ function WallStage() {
     setBusy: setMusicBusy,
     setProblem: setMusicProblem,
     reload,
-  }), [reader, reload, moments]);
+  }), [reader, reload]);
 
   const lost = houseLostLine(heardAt, openedAt, now.getTime());
   // The home board's places whose lanes are on, less the dinner on a day with none and the weather
@@ -359,7 +351,6 @@ function WallStage() {
               focusPerson={focusPerson}
               onMemories={openMemories}
               under={memories !== null}
-              houseAnswer={houseAnswer}
             />
           )}
         {/* The Daily Burrow (lane F): a layer over the home board, only on home with the viewer closed, under Pat and the timers. */}

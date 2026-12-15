@@ -1,655 +1,552 @@
 /**
- * THE HOUSE (ISC-29): the family's Map of the Burrow at the wall's own
- * size (F6; WallMap.tsx draws it), with every lamp, speaker, camera eye and
- * spell working exactly as the old wall's opened map did. This file is its
- * controller, carried over from the old page: the map's own login-free reads,
- * a light that asks for the on or off its control names (ISC-190), shows it at
- * once and is put right by the next read, play and pause, and the camera
- * snapshot card. It draws THE HOUSE's bar too, so Home wipes the ink before the
- * board comes back (ISC-2).
+ * THE HOUSE: the wall's Home Assistant dashboard (approved mockup
+ * var/mockup-house.html, 2026-12-14), in place of the Map's floor plan.
  *
- * Four kinds of answer write the one map state: the periodic poll, the read
- * after a command, a light's own change shown at the tap, and a newer
- * /api/panel answer. They share one answer order (answer-order.ts): whatever order they
- * land in, an answer asked for before a newer state was shown never replaces it.
+ * The cameras fill the left; the right holds one page at a time (Climate,
+ * Lights, Doors, Car, Yard, Scenes), each only while a parent has put
+ * something in it (Wall settings → The House). The strip across the top says
+ * what the house wants known at a glance: a door left open, the alarms, who is
+ * home, and Away mode.
  *
- * Two problem lines, never one: the house not answering reads ("The map lost
- * the house.", cleared by the next good read) and the house's reason for a
- * refused command, held six seconds on its own clock (ISC-10), so a poll that
- * lands a moment later cannot wipe it before anyone reads it.
+ * Every state is Home Assistant's, read every few seconds while the door is
+ * open; a control shows the house's answer to it and nothing the house has not
+ * said. The garage door and a siren need a hold, so a brushing hand moves
+ * nothing.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
-import { api, type MapDevice, type MapMediaAction, type MapPanelBlock, type MapRemoteCommand, type MapRoom, type MapSpell, type MapSpellVerb } from '../../api.ts';
-import { createAnswerOrder, type AnswerOrder } from '../../answer-order.ts';
-import type { MapSnapshotCard } from '../../screens/Map.tsx';
-import {
-  houseTook,
-  panelMapStateFromBlock,
-  runPanelMapToggle,
-  startPanelMapPolling,
-} from '../../screens/PanelMap.tsx';
-import type { WallPanel, WallViewHostProps } from '../contract.ts';
-import { WallMap, WALL_MAP_CAST_MS, WALL_MAP_REFUSAL_MS, useWallMapInk, type WallMapAnchor, type WallMapCardPlace, type WallMapCast } from '../map/WallMap.tsx';
-import { WallMapRemoteCard } from '../map/WallMapRemote.tsx';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import type { WallPanel } from '../contract.ts';
 import { WallViewBar } from './WallViewBar.tsx';
+import {
+  cameraKin,
+  HOUSE_PAGES,
+  houseApi,
+  houseChips,
+  houseLive,
+  housePages,
+  houseStill,
+  stateWords,
+  type HouseAction,
+  type HouseChip,
+  type HouseItem,
+  type HousePage,
+  type HouseView,
+} from '../house/house-api.ts';
+import '../house/wall-house.css';
 
-/** The line a failed read leaves; any other problem text is the house refusing a command. */
-export const WALL_HOUSE_LOST = 'The map lost the house.';
+/** The line a failed read leaves. */
+export const WALL_HOUSE_LOST = 'The wall lost the house. Trying again…';
+/** How often the dashboard reads the house, and a camera tile's still. */
+export const HOUSE_READ_MS = 4_000;
+export const HOUSE_STILL_MS = 10_000;
+/** How long the garage door and a siren are held before they act. */
+export const HOUSE_HOLD_MS = 1_200;
+/** How long a refused command's words stay. */
+export const HOUSE_PROBLEM_MS = 6_000;
+/** A thermostat's taps are sent once they stop. */
+export const HOUSE_STEP_SETTLE_MS = 900;
 
-export type WallHouseMapDeps = {
-  read: () => Promise<MapPanelBlock>;
-  setState: Dispatch<SetStateAction<MapPanelBlock | null>>;
-  setProblem: Dispatch<SetStateAction<string>>;
-  setBusy: (entityId: string, busy: boolean) => void;
-  /** False once THE HOUSE has closed: a late answer writes nothing. */
-  live: () => boolean;
+type Act = (item: HouseItem, action: HouseAction, value?: number | string) => void;
+
+// ---------------------------------------------------------------- icons
+
+const ICONS: Record<string, ReactNode> = {
+  camera: <><rect x="3" y="6" width="13" height="12" rx="2" /><path d="M16 10l5-3v10l-5-3" /></>,
+  climate: <path d="M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0z" />,
+  lights: <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z" />,
+  doors: <><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></>,
+  car: <path d="M4 16v-3l2-5h12l2 5v3zM4 16v2h3v-2M17 16v2h3v-2" />,
+  yard: <path d="M12 21v-8M12 13c-4 0-6-3-6-7 4 0 6 3 6 7zM12 13c4 0 6-3 6-7-4 0-6 3-6 7z" />,
+  scenes: <path d="M12 3l2 5 5 .5-4 3.5 1.2 5L12 14.5 7.8 17 9 12 5 8.5 10 8z" />,
+  door: <path d="M4 21V4h11v17M12 12h0M4 21h16" />,
+  house: <><path d="M5 11l7-6 7 6v9H5z" /><path d="M10 20v-5h4v5" /></>,
+  drop: <path d="M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z" />,
+  people: <><circle cx="9" cy="8" r="3" /><circle cx="17" cy="9" r="2.5" /><path d="M3 20c0-4 3-6 6-6s6 2 6 6M15 15c3 0 6 1.5 6 5" /></>,
+  flood: <path d="M4 10h7v4H4zM11 12h2M15 7l5-2M15 12h6M15 17l5 2" />,
+  siren: <path d="M12 3v3M5 8l2 2M19 8l-2 2M6 20h12M8 20v-5a4 4 0 0 1 8 0v5" />,
+  garage: <path d="M3 21V9l9-5 9 5v12M7 21v-9h10v9M7 15h10M7 18h10" />,
+  back: <path d="M15 6l-6 6 6 6" />,
 };
 
-export type WallHouseMap = {
-  /** The order the periodic poll shares (startPanelMapPolling). */
-  order: AnswerOrder;
-  /** A read of the whole house the order let through goes on screen (the poll's `apply`). */
-  applyRead: (next: MapPanelBlock) => void;
-  /** A /api/panel answer asked at `asked` (the page's answer-order count) carries the map too. */
-  fromPanel: (block: MapPanelBlock | undefined, asked: number) => void;
-  /** Read the map now; `clearProblem` false keeps a command's problem line. */
-  refresh: (clearProblem?: boolean) => Promise<void>;
-  /** `command` sends the state the control names, on or off (ISC-190). */
-  toggle: (run: { device: MapDevice; command: (state: 'on' | 'off') => Promise<unknown> }) => Promise<void>;
-  /** Play or pause, or a TV remote key; `fallback` is the words when the house sends none. */
-  media: (run: { device: MapDevice; command: () => Promise<unknown>; fallback?: string }) => Promise<void>;
-  /**
-   * A command sent from elsewhere on the wall (the home board's Music card)
-   * came back with this device as the house now holds it, numbered `at` on the
-   * page's count as it arrived: the one device is shown unless the map already
-   * shows a read asked after it, and no read asked before it is shown after it
-   * (ISC-196).
-   */
-  answered: (device: MapDevice, at: number) => void;
-};
+function Icon({ name }: { name: string }) {
+  return <svg className="hs-i" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{ICONS[name] ?? ICONS.scenes}</svg>;
+}
 
-/**
- * THE HOUSE's map state and every answer that writes it, in order. The map
- * starts from the /api/panel read asked at `panelAsked`. A toggle's change on
- * screen, its undo, and a command the house accepted each mark the order, so
- * no read already out (a poll, an earlier refresh, a /api/panel read) can put
- * the state from before them back.
- */
-export function createWallHouseMap(deps: WallHouseMapDeps, panelAsked: number): WallHouseMap {
-  // Not a private counter: every order numbers its requests from the page's one
-  // shared count (answer-order.ts), the same count the panel reader numbers its
-  // reads from, so `panelAsked` and a panel answer's `asked` compare directly
-  // with this map's own reads, however often the map polls.
-  const order = createAnswerOrder();
-  order.show(panelAsked);
-  // Each light command still out, and whether the house has spoken for that light since its tap.
-  // Only two things speak for it: a read of the whole house shown after the tap (a poll, a refresh,
-  // a /api/panel answer), or an answer for that same light. Another light's tap or answer marks the
-  // map's one order too, but it says nothing about this light, so it never counts.
-  const out = new Set<{ entityId: string; heard: boolean }>();
-  // Every answer shown passed order.show, which only an answer asked after everything on screen
-  // passes, and each tap marked the order when its change went on screen: so a read shown while a
-  // command is out was asked after that command's tap.
-  const heardRead = () => { for (const command of out) command.heard = true; };
-  // Every read of the whole house that goes on screen (the poll, a refresh, the read after a refused
-  // or accepted command or cast, a /api/panel answer) says the house answers: the lost-house line
-  // comes down, so who is about is drawn again. A command's reason is not that line and stays.
-  const applyRead = (next: MapPanelBlock) => {
-    deps.setState(next);
-    heardRead();
-    deps.setProblem((current) => (current === WALL_HOUSE_LOST ? '' : current));
-  };
-  const refresh = async (clearProblem = true) => {
-    const asked = order.ask();
+// ---------------------------------------------------------------- the reads
+
+/** The dashboard's state: the house's last answer, a lost-house line, and the words of a refused command. */
+function useHouse() {
+  const [view, setView] = useState<HouseView | null>(null);
+  const [lost, setLost] = useState(false);
+  const [problem, setProblem] = useState('');
+  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
+  const asked = useRef(0);
+  const live = useRef(true);
+  const problemTimer = useRef<number | undefined>(undefined);
+
+  const read = useCallback(async () => {
+    const turn = ++asked.current;
     try {
-      const next = await deps.read();
-      if (!deps.live() || !order.show(asked)) return;
-      applyRead(next);
-      if (clearProblem) deps.setProblem('');
+      const next = await houseApi.read();
+      if (!live.current || turn !== asked.current) return;
+      setView(next);
+      setLost(false);
     } catch {
-      // A failure takes its place in the order like an answer: an older read landing after it is not shown.
-      if (deps.live() && order.show(asked)) deps.setProblem((current) => current || WALL_HOUSE_LOST);
+      if (live.current && turn === asked.current) setLost(true);
     }
-  };
-  return {
-    order,
-    applyRead,
-    fromPanel(block, asked) {
-      const next = panelMapStateFromBlock(block);
-      if (next && order.show(asked)) applyRead(next);
-    },
-    refresh,
-    async toggle({ device, command }) {
-      const mine = { entityId: device.entity_id, heard: false };
-      let succeeded = false;
-      try {
-        succeeded = await runPanelMapToggle({
-          device,
-          // The optimistic change and its undo are both newer than any read already out.
-          setState: (update) => {
-            order.mark();
-            deps.setState(update);
-          },
-          // Starting a command clears nothing: only a good read takes the lost-house line down.
-          setProblem: (action) => { if (action !== '') deps.setProblem(action); },
-          setBusy: deps.setBusy,
-          command: (state) => {
-            out.add(mine);
-            return houseTook(() => command(state));
-          },
-          // A read of the house, or this light's own answer, shown since the tap says what it holds now.
-          newerShown: () => mine.heard,
-        });
-      } finally {
-        out.delete(mine);
-      }
-      if (succeeded) order.mark();
-      await refresh(succeeded);
-    },
-    async media({ device, command, fallback }) {
-      deps.setBusy(device.entity_id, true);
-      let succeeded = false;
-      try {
-        await houseTook(command);
-        succeeded = true;
-        order.mark();
-      } catch (error) {
-        if (deps.live()) deps.setProblem(error instanceof Error ? error.message : fallback ?? 'The music would not answer.');
-      } finally {
-        await refresh(succeeded);
-        if (deps.live()) deps.setBusy(device.entity_id, false);
-      }
-    },
-    answered(device, at) {
-      if (!order.show(at)) return;
-      for (const command of out) if (command.entityId === device.entity_id) command.heard = true;
-      deps.setState((current) => current && {
-        ...current,
-        devices: current.devices.map((shown) => (shown.entity_id === device.entity_id ? device : shown)),
-      });
-    },
-  };
-}
-
-/**
- * An open card is modal (review, 2026-11-23): everything of THE HOUSE beside it, from the card up to
- * `top` (THE HOUSE's own view root, which holds its bar), is made `inert`, so no control behind the
- * card can be pressed or focused. Each sibling on the way up is held, never the card's own ancestors.
- * An element that already carries `inert` (React's, or the page's) is left as it was. Returns the
- * release, which takes off exactly what it put on.
- */
-export function holdBehind(card: Element, top: Element): () => void {
-  const held: Element[] = [];
-  if (card === top || !top.contains(card)) return () => {};
-  for (let node: Element = card; node !== top && node.parentElement; node = node.parentElement) {
-    for (const sibling of Array.from(node.parentElement.children)) {
-      if (sibling === node || sibling.hasAttribute('inert')) continue;
-      sibling.setAttribute('inert', '');
-      held.push(sibling);
-    }
-    if (node.parentElement === top) break;
-  }
-  return () => { for (const el of held) el.removeAttribute('inert'); };
-}
-
-/** The state the floors draw: while the house is lost, nobody is shown about (footprints never outlive the house). */
-export function withoutSomeone(state: MapPanelBlock): MapPanelBlock {
-  return {
-    ...state,
-    floors: state.floors.map((floor) => ({
-      ...floor,
-      rooms: floor.rooms.map((room) => {
-        const { someone: _gone, ...rest } = room as MapRoom & { someone?: boolean };
-        return rest;
-      }),
-    })),
-  };
-}
-
-/** The speaker card's first sentence: what the house says, in the same words as the floor's mediaWord. */
-function speakerSays(state: string): string {
-  if (state === 'playing') return 'Music is playing.';
-  if (state === 'paused') return 'The music is paused.';
-  if (state === 'standby' || state === 'off') return 'The speaker is off.';
-  if (state === 'unavailable') return 'The speaker is out of reach.';
-  return `The speaker is ${state}.`;
-}
-
-const SPEAKER_DOWN = (
-  <svg className="wall-map-ctrl-icon" viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M3 9v6h4l5 4V5L7 9H3z" />
-    <path d="M15 12h6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
-  </svg>
-);
-const SPEAKER_UP = (
-  <svg className="wall-map-ctrl-icon" viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M3 9v6h4l5 4V5L7 9H3z" />
-    <path d="M15 12h6M18 9v6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
-  </svg>
-);
-const NEXT_TRACK = (
-  <svg className="wall-map-ctrl-icon" viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M15.5 5H18v14h-2.5zM4 5l10.5 7L4 19z" />
-  </svg>
-);
-
-export function WallHouse({ panel, panelAsked, answer, onHome }: { panel: WallPanel; panelAsked: number; answer?: WallViewHostProps['houseAnswer']; onHome: () => void }) {
-  const [state, setState] = useState<MapPanelBlock | null>(() => panelMapStateFromBlock(panel.blocks.map) ?? null);
-  const [busy, setBusy] = useState<Set<string>>(new Set());
-  const [lost, setLost] = useState('');
-  const [refusal, setRefusal] = useState('');
-  // The card that was open when the refusal came: it says the reason too, since the Map's line is inert behind it.
-  const [refusalCard, setRefusalCard] = useState<string | null>(null);
-  const [activeMediaId, setActiveMediaId] = useState<string | null>(null);
-  const [snapshot, setSnapshot] = useState<MapSnapshotCard | null>(null);
-  const [cardPlace, setCardPlace] = useState<WallMapCardPlace | null>(null);
-  const [spellBusy, setSpellBusy] = useState<string | null>(null);
-  const mounted = useRef(true);
-  const snapshotUrl = useRef<string | null>(null);
-  const snapshotRequest = useRef(0);
-  // What is on screen at the moment of a press: every handler looks its device up here by id (ISC-190).
-  const shown = useRef(state);
-  shown.current = state;
-  const busyNow = useRef(new Set<string>());
-  const lostNow = useRef('');
-  const refusalTimer = useRef<number | null>(null);
-  const casting = useRef(false);
-  // Set the moment Home or Escape starts the wipe: from then no command is sent and no card opens (review, 2026-11-23).
-  const leavingNow = useRef(false);
-  const [castShown, setCastShown] = useState<WallMapCast | null>(null);
-  const castTimer = useRef<number | null>(null);
-  const { ink, round, replay, leave } = useWallMapInk(onHome);
-  const [map] = useState(() => createWallHouseMap({
-    read: api.panelMapState,
-    setState,
-    setProblem,
-    setBusy: markBusy,
-    live: () => mounted.current,
-  }, panelAsked));
-
-  // A /api/panel answer carries the map too; it is shown only when it was
-  // asked after the map on screen.
-  useEffect(() => {
-    map.fromPanel(panel.blocks.map, panelAsked);
-  }, [map, panel.blocks.map, panelAsked]);
-
-  // A command the home board sent came back (ISC-196). One that came back
-  // before THE HOUSE opened is already in the panel it opened from, so taking
-  // it again changes nothing; a read asked after it still wins.
-  useEffect(() => {
-    if (answer) map.answered(answer.device, answer.at);
-  }, [map, answer]);
-
-  useEffect(() => startPanelMapPolling({
-    visibility: () => document.visibilityState,
-    schedule: (run, delay) => window.setTimeout(run, delay),
-    cancel: (timer) => window.clearTimeout(timer),
-    subscribe: (listener) => {
-      document.addEventListener('visibilitychange', listener);
-      return () => document.removeEventListener('visibilitychange', listener);
-    },
-    order: map.order,
-    load: api.panelMapState,
-    apply: map.applyRead,
-    onSuccess: () => setProblem(''),
-    onFailure: () => setProblem('The map lost the house.'),
-  }), [map]);
-
-  // The map's own first read as THE HOUSE opens, so what it shows (who is about) is the house now,
-  // not the home board's copy; the poll's first read is 4 s away.
-  useEffect(() => {
-    void map.refresh();
-  }, [map]);
+  }, []);
 
   useEffect(() => {
-    mounted.current = true;
+    live.current = true;
+    void read();
+    const timer = window.setInterval(() => void read(), HOUSE_READ_MS);
     return () => {
-      mounted.current = false;
-      snapshotRequest.current += 1;
-      if (snapshotUrl.current) URL.revokeObjectURL(snapshotUrl.current);
-      snapshotUrl.current = null;
-      if (refusalTimer.current !== null) window.clearTimeout(refusalTimer.current);
-      refusalTimer.current = null;
-      if (castTimer.current !== null) window.clearTimeout(castTimer.current);
-      castTimer.current = null;
+      live.current = false;
+      window.clearInterval(timer);
+      window.clearTimeout(problemTimer.current);
     };
+  }, [read]);
+
+  const say = useCallback((words: string) => {
+    setProblem(words);
+    window.clearTimeout(problemTimer.current);
+    problemTimer.current = window.setTimeout(() => setProblem(''), HOUSE_PROBLEM_MS);
   }, []);
 
-  // An open card is modal: the focus goes into it, THE HOUSE behind it is inert while it is open,
-  // and on Close, Escape or Home the focus goes back to the mark that opened it. Run after every
-  // commit, so whatever THE HOUSE draws while a card is open (a line, a cast) is held too.
-  const cardRef = useRef<HTMLElement | null>(null);
-  const houseRef = useRef<HTMLDivElement | null>(null);
-  const heldFor = useRef<string | null>(null);
-  const openFor = activeMediaId && current(activeMediaId)
-    ? activeMediaId
-    : snapshot && current(snapshot.entityId)
-      ? snapshot.entityId
-      : null;
-  const openNow = useRef(openFor);
-  openNow.current = openFor;
-
-  // When a speaker or camera disappears from the wall (e.g. hidden in the Keeper), clear the open
-  // card state so un-hiding it later never reopens the card unasked.
-  useEffect(() => {
-    if (!state) return;
-    const has = (entityId: string) => state.devices.some((device) => device.entity_id === entityId);
-    if (activeMediaId && !has(activeMediaId)) setActiveMediaId(null);
-    if (snapshot && !has(snapshot.entityId)) {
-      snapshotRequest.current += 1;
-      if (snapshotUrl.current) URL.revokeObjectURL(snapshotUrl.current);
-      snapshotUrl.current = null;
-      setSnapshot(null);
-    }
-  }, [state, activeMediaId, snapshot]);
-  useLayoutEffect(() => {
-    const card = openFor ? cardRef.current : null;
-    const top = houseRef.current?.parentElement ?? null;
-    const release = card && top ? holdBehind(card, top) : () => {};
-    if (card && heldFor.current !== openFor) card.focus({ preventScroll: true });
-    else if (!card && heldFor.current && top) {
-      const opener = Array.from(top.querySelectorAll<HTMLElement>('button[data-wmf-devices]'))
-        .find((mark) => mark.getAttribute('data-wmf-devices') === heldFor.current);
-      opener?.focus({ preventScroll: true });
-    }
-    heldFor.current = card ? openFor : null;
-    return release;
-  });
-
-  // Escape closes an open card, else leaves the way Home does (with the wipe).
-  const escape = useRef(() => {});
-  escape.current = () => {
-    if (snapshot || activeMediaId) closeCard();
-    else leaveHome();
-  };
-  useEffect(() => {
-    const key = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.key !== 'Escape') return;
-      event.preventDefault();
-      escape.current();
-    };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, []);
-
-  function markBusy(entityId: string, on: boolean) {
-    if (on) busyNow.current.add(entityId);
-    else busyNow.current.delete(entityId);
-    setBusy((current) => {
-      const next = new Set(current);
-      if (on) next.add(entityId);
-      else next.delete(entityId);
-      return next;
-    });
-  }
-
-  /** The house's reason for a refusal: on screen WALL_MAP_REFUSAL_MS, replaced only by a newer one. */
-  function showRefusal(text: string) {
-    if (!mounted.current) return;
-    if (refusalTimer.current !== null) window.clearTimeout(refusalTimer.current);
-    setRefusal(text);
-    setRefusalCard(openNow.current);
-    refusalTimer.current = window.setTimeout(() => {
-      refusalTimer.current = null;
-      if (mounted.current) setRefusal('');
-    }, WALL_MAP_REFUSAL_MS);
-  }
-
-  /** A cast the house accepted: shown WALL_MAP_CAST_MS, and a newer cast starts it over. */
-  function showCast(name: string) {
-    if (!mounted.current) return;
-    if (castTimer.current !== null) window.clearTimeout(castTimer.current);
-    setCastShown((current) => ({ name, n: (current?.n ?? 0) + 1 }));
-    castTimer.current = window.setTimeout(() => {
-      castTimer.current = null;
-      if (mounted.current) setCastShown(null);
-    }, WALL_MAP_CAST_MS);
-  }
-
-  /**
-   * The one problem setter the controller and the poll are given, split in two:
-   * '' and the lost-house line go to the lost-house line (a good read clears it);
-   * any other words are the house refusing a command, and hold on their own clock.
-   * The function form (a failed read keeps a line already up) reads the lost-house line.
-   */
-  function setProblem(action: SetStateAction<string>) {
-    const next = typeof action === 'function' ? action(lostNow.current) : action;
-    if (next === '' || next === WALL_HOUSE_LOST) {
-      lostNow.current = next;
-      setLost(next);
-      return;
-    }
-    showRefusal(next);
-  }
-
-  /** The device as it is on screen now, by id: a mark or an opened card may hold an older copy. */
-  function current(entityId: string): MapDevice | null {
-    return shown.current?.devices.find((device) => device.entity_id === entityId) ?? null;
-  }
-
-  /** A lamp or a switch: sends the state its control names, from the device as it is now. */
-  function power(pressed: MapDevice) {
-    const device = current(pressed.entity_id);
-    if (leavingNow.current || !device || busyNow.current.has(device.entity_id)) return;
-    void map.toggle({ device, command: (state) => api.panelMapPower(device.entity_id, state) });
-  }
-
-  async function cast(spell: MapSpell, verb: MapSpellVerb) {
-    if (leavingNow.current || casting.current) return;
-    casting.current = true;
-    setSpellBusy(spell.entity_id);
-    try {
-      await houseTook(() => api.panelCastMapSpell(spell.entity_id, verb));
-      // The house took it: the cast's moment, its name in words, for WALL_MAP_CAST_MS.
-      showCast(spell.display_name);
-    } catch (error) {
-      showRefusal(error instanceof Error ? error.message : 'That spell would not answer.');
-    } finally {
-      // The house shows what the spell did (and clears any stale lost-house line if the link
-      // recovered) without clobbering the refusal line.
-      void map.refresh(false);
-      casting.current = false;
-      if (mounted.current) setSpellBusy(null);
-    }
-  }
-
-  function closeSnapshot() {
-    snapshotRequest.current += 1;
-    if (snapshotUrl.current) URL.revokeObjectURL(snapshotUrl.current);
-    snapshotUrl.current = null;
-    setSnapshot(null);
-  }
-
-  function closeCard() {
-    closeSnapshot();
-    setActiveMediaId(null);
-  }
-
-  async function openSnapshot(device: MapDevice) {
-    if (leavingNow.current) return;
-    const request = snapshotRequest.current + 1;
-    snapshotRequest.current = request;
-    if (snapshotUrl.current) URL.revokeObjectURL(snapshotUrl.current);
-    snapshotUrl.current = null;
-    setActiveMediaId(null);
-    setSnapshot({ entityId: device.entity_id, name: device.display_name, src: null, loading: true, problem: '' });
-    markBusy(device.entity_id, true);
-    try {
-      const blob = await api.panelMapSnapshot(device.entity_id);
-      if (!mounted.current || snapshotRequest.current !== request) return;
-      const src = URL.createObjectURL(blob);
-      snapshotUrl.current = src;
-      setSnapshot({ entityId: device.entity_id, name: device.display_name, src, loading: false, problem: '' });
-    } catch (error) {
-      if (!mounted.current || snapshotRequest.current !== request) return;
-      setSnapshot({
-        entityId: device.entity_id,
-        name: device.display_name,
-        src: null,
-        loading: false,
-        problem: error instanceof Error ? error.message : 'That eye could not see.',
+  const act: Act = useCallback((item, action, value) => {
+    const id = item.id;
+    setBusy((prev) => new Set(prev).add(id));
+    // A read already on its way was asked before this command: it may not replace the answer.
+    asked.current++;
+    houseApi.act(id, action, value)
+      .then((answer) => {
+        if (!live.current) return;
+        if (!answer.ok) say(answer.message ?? 'The house said no.');
+        const after = answer.item;
+        if (after) setView((prev) => (prev ? { ...prev, items: prev.items.map((one) => (one.id === after.id ? after : one)) } : prev));
+      })
+      .catch((error: unknown) => {
+        if (live.current) say(error instanceof Error && error.message ? error.message : 'The house did not answer.');
+      })
+      .finally(() => {
+        if (!live.current) return;
+        setBusy((prev) => {
+          const next = new Set(prev);
+          next.delete(id);
+          return next;
+        });
       });
-    } finally {
-      if (mounted.current) markBusy(device.entity_id, false);
-    }
-  }
+  }, [say]);
 
-  // Leaving closes any open card first, so nothing stands over the ink while it wipes, and refuses every press after it.
-  function leaveHome() {
-    leavingNow.current = true;
-    closeCard();
-    leave();
-  }
+  return { view, lost, problem, busy, act };
+}
 
-  const bar = <WallViewBar door="house" onHome={leaveHome} />;
-  if (!state) {
-    // With no map to show, a read that failed is the news: the house could not be reached, not that the Map is absent.
+// ---------------------------------------------------------------- a hold
+
+/** A button that acts only once it has been held: the garage door, a siren. */
+function HoldButton({ className, disabled, label, holding, onHeld, children }: {
+  className: string;
+  disabled?: boolean;
+  label: string;
+  holding: string;
+  onHeld: () => void;
+  children: ReactNode;
+}) {
+  const [held, setHeld] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  const stop = () => {
+    window.clearTimeout(timer.current);
+    setHeld(false);
+  };
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  return (
+    <button
+      type="button"
+      className={className}
+      disabled={disabled}
+      aria-label={label}
+      data-holding={held ? 'true' : undefined}
+      onPointerDown={() => {
+        window.clearTimeout(timer.current);
+        setHeld(true);
+        timer.current = window.setTimeout(() => {
+          setHeld(false);
+          onHeld();
+        }, HOUSE_HOLD_MS);
+      }}
+      onPointerUp={stop}
+      onPointerLeave={stop}
+      onPointerCancel={stop}
+      onContextMenu={(event) => event.preventDefault()}
+    >
+      {children}
+      {held ? <span className="hs-holding">{holding}</span> : null}
+    </button>
+  );
+}
+
+// ---------------------------------------------------------------- cameras
+
+/** One camera's still, swapped for a newer one only once it has loaded, so the tile never blinks empty. */
+function useStill(id: string, everyMs: number): { src: string | null; failed: boolean } {
+  const [src, setSrc] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    let turn = Date.now();
+    const load = () => {
+      const next = houseStill(id, turn++);
+      const picture = new Image();
+      picture.onload = () => {
+        if (!live) return;
+        setSrc(next);
+        setFailed(false);
+      };
+      picture.onerror = () => {
+        if (live) setFailed(true);
+      };
+      picture.src = next;
+    };
+    load();
+    const timer = window.setInterval(load, everyMs);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+    };
+  }, [id, everyMs]);
+  return { src, failed };
+}
+
+function CameraTile({ item, onOpen }: { item: HouseItem; onOpen: (item: HouseItem) => void }) {
+  const { src, failed } = useStill(item.id, HOUSE_STILL_MS);
+  return (
+    <button type="button" className="hs-cam" data-house-camera={item.id} onClick={() => onOpen(item)} aria-label={`${item.label}: watch it live`}>
+      {src ? <img src={src} alt="" draggable={false} /> : (
+        <span className="hs-cam-none">
+          <b>{failed ? 'No picture right now' : 'Asking the camera…'}</b>
+          {failed ? <span>Tap to try it live</span> : null}
+        </span>
+      )}
+      <span className="hs-cam-label">{item.label}</span>
+    </button>
+  );
+}
+
+/** One camera opened: its live picture, falling back to a fresh still each second if the stream will not play. */
+function CameraFull({ item, items, busy, act, onBack }: { item: HouseItem; items: readonly HouseItem[]; busy: ReadonlySet<string>; act: Act; onBack: () => void }) {
+  const [streaming, setStreaming] = useState(true);
+  const still = useStill(item.id, 1_000);
+  const lights = cameraKin(item.id, items, 'toggle');
+  const sirens = cameraKin(item.id, items, 'siren');
+  const src = streaming ? houseLive(item.id) : still.src;
+  return (
+    <div className="hs-full" data-house-full={item.id}>
+      {src ? <img src={src} alt={`${item.label}, live`} onError={() => setStreaming(false)} draggable={false} /> : null}
+      {!src && still.failed ? <p className="hs-full-none">The camera is not answering.</p> : null}
+      <div className="hs-full-bar">
+        {streaming ? <span className="hs-live">LIVE</span> : null}
+        <b>{item.label}</b>
+        <button type="button" className="hs-back" onClick={onBack}><Icon name="back" />Back</button>
+      </div>
+      {lights.length || sirens.length ? (
+        <div className="hs-full-acts">
+          {lights.map((light) => (
+            <button key={light.id} type="button" aria-pressed={light.on === true} disabled={busy.has(light.id)} onClick={() => act(light, light.on ? 'off' : 'on')}>
+              <Icon name="flood" />{light.label} · {light.on ? 'On' : 'Off'}
+            </button>
+          ))}
+          {sirens.map((siren) => siren.on ? (
+            <button key={siren.id} type="button" className="hs-danger" disabled={busy.has(siren.id)} onClick={() => act(siren, 'off')}>
+              <Icon name="siren" />Stop the siren
+            </button>
+          ) : (
+            <HoldButton key={siren.id} className="hs-danger" disabled={busy.has(siren.id)} label={`Hold to sound ${siren.label}`} holding="Keep holding…" onHeld={() => act(siren, 'on')}>
+              <Icon name="siren" />Hold for siren
+            </HoldButton>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- the pages
+
+function Tile({ item, busy, act, icon }: { item: HouseItem; busy: boolean; act: Act; icon: string }) {
+  const off = item.state === 'unavailable';
+  return (
+    <button type="button" className="hs-tile" aria-pressed={item.on === true} disabled={busy || off} data-house-item={item.id} onClick={() => act(item, item.on ? 'off' : 'on')}>
+      <Icon name={icon} />
+      <span><b>{item.label}</b><span>{stateWords(item)}</span></span>
+    </button>
+  );
+}
+
+function RunTile({ item, busy, act }: { item: HouseItem; busy: boolean; act: Act }) {
+  return (
+    <button type="button" className="hs-tile" disabled={busy} data-house-item={item.id} onClick={() => act(item, item.role === 'press' ? 'press' : 'run')}>
+      <Icon name="scenes" />
+      <span><b>{item.label}</b><span>{busy ? 'Running…' : 'Tap to run'}</span></span>
+    </button>
+  );
+}
+
+function Thermostat({ item, busy, act }: { item: HouseItem; busy: boolean; act: Act }) {
+  const t = item.thermostat;
+  const [wanted, setWanted] = useState<number | null>(null);
+  const settle = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(settle.current), []);
+  // The house's own target wins as soon as it says the one asked for.
+  useEffect(() => {
+    if (wanted !== null && t?.target === wanted) setWanted(null);
+  }, [t?.target, wanted]);
+  if (!t) return <div className="hs-therm"><h3>{item.label}</h3><p className="hs-quiet">Not answering</p></div>;
+  const target = wanted ?? t.target;
+  const step = (way: 1 | -1) => {
+    const from = wanted ?? t.target ?? t.current ?? t.min;
+    const next = Math.min(t.max, Math.max(t.min, Math.round((from + way * t.step) * 10) / 10));
+    setWanted(next);
+    window.clearTimeout(settle.current);
+    settle.current = window.setTimeout(() => act(item, 'temperature', next), HOUSE_STEP_SETTLE_MS);
+  };
+  const share = t.current === null ? 0 : Math.round(((t.current - t.min) / Math.max(1, t.max - t.min)) * 100);
+  const modes = t.modes.filter((mode) => ['off', 'heat', 'cool', 'heat_cool', 'auto'].includes(mode));
+  const modeWord = (mode: string) => ({ off: 'Off', heat: 'Heat', cool: 'Cool', heat_cool: 'Auto', auto: 'Auto' }[mode] ?? mode);
+  const doing = t.action && t.action !== 'off' ? t.action : t.mode === 'off' ? 'off' : 'idle';
+  const canSet = t.mode !== 'off' && target !== null;
+  return (
+    <div className="hs-therm" data-house-item={item.id}>
+      <h3>{item.label}</h3>
+      <div className="hs-dial" style={{ ['--p' as string]: share }}>
+        <b>{t.current === null ? '–' : `${Math.round(t.current)}°`}</b>
+        <span>now · {doing}</span>
+      </div>
+      <div className="hs-step">
+        <button type="button" aria-label={`${item.label}: cooler`} disabled={!canSet} onClick={() => step(-1)}>−</button>
+        <em>{canSet ? <>{modeWord(t.mode)} to <b>{target}°</b></> : 'Off'}</em>
+        <button type="button" aria-label={`${item.label}: warmer`} disabled={!canSet} onClick={() => step(1)}>+</button>
+      </div>
+      <div className="hs-modes">
+        {modes.map((mode) => (
+          <button key={mode} type="button" aria-pressed={t.mode === mode} disabled={busy} onClick={() => act(item, 'mode', mode)}>{modeWord(mode)}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Row({ item, icon, children, warn = false, ok = false }: { item: HouseItem; icon?: string; children?: ReactNode; warn?: boolean; ok?: boolean }) {
+  return (
+    <div className="hs-row" data-warn={warn ? 'true' : undefined} data-house-item={item.id}>
+      {icon ? <Icon name={icon} /> : null}
+      <span className="hs-row-name">{item.label}</span>
+      <span className={`hs-st${warn ? ' warn' : ok ? ' ok' : ''}`}>{stateWords(item)}</span>
+      {children}
+    </div>
+  );
+}
+
+function LockRow({ item, busy, act }: { item: HouseItem; busy: boolean; act: Act }) {
+  return (
+    <Row item={item} icon="doors" ok={item.on === true}>
+      <button type="button" className="hs-btn" disabled={busy || item.state === 'unavailable'} onClick={() => act(item, item.on ? 'unlock' : 'lock')}>{item.on ? 'Unlock' : 'Lock'}</button>
+    </Row>
+  );
+}
+
+/** Three tiles a row while they fit, then four, then five: a page never runs past the panel. */
+export function houseGrid(count: number): string {
+  return count > 16 ? 'hs-grid five' : count > 9 ? 'hs-grid four' : 'hs-grid';
+}
+
+function PageBody({ page, items, busy, act }: { page: HousePage; items: readonly HouseItem[]; busy: ReadonlySet<string>; act: Act }) {
+  const of = (...sections: string[]) => items.filter((item) => sections.includes(item.section) && item.role !== 'camera' && item.role !== 'siren');
+  if (page === 'climate') {
+    const here = of('climate');
+    return (
+      <div className="hs-therms">
+        {here.filter((item) => item.role === 'thermostat').map((item) => <Thermostat key={item.id} item={item} busy={busy.has(item.id)} act={act} />)}
+        {here.filter((item) => item.role === 'toggle').map((item) => <Tile key={item.id} item={item} busy={busy.has(item.id)} act={act} icon="climate" />)}
+        {here.filter((item) => item.role === 'reading').map((item) => <Row key={item.id} item={item} icon="climate" />)}
+      </div>
+    );
+  }
+  if (page === 'lights') {
+    const inside = of('lights');
+    const outside = of('outside');
+    const tiles = (list: HouseItem[], icon: string) => (
+      <div className={houseGrid(inside.length + outside.length)}>
+        {list.map((item) => (item.role === 'run' || item.role === 'press'
+          ? <RunTile key={item.id} item={item} busy={busy.has(item.id)} act={act} />
+          : item.role === 'toggle' ? <Tile key={item.id} item={item} busy={busy.has(item.id)} act={act} icon={icon} />
+          : <Row key={item.id} item={item} />))}
+      </div>
+    );
     return (
       <>
-        {bar}
-        <div className="wall-view-body wall-house">
-          {lost ? <p className="wall-pane-empty" role="status" data-wall-house-lost="">{lost}</p> : <p className="wall-pane-empty">The Map is not on the wall today.</p>}
+        {inside.length ? <><h3 className="hs-sub">Inside</h3>{tiles(inside, 'lights')}</> : null}
+        {outside.length ? <><h3 className="hs-sub">Outside</h3>{tiles(outside, 'flood')}</> : null}
+      </>
+    );
+  }
+  if (page === 'doors') {
+    const here = of('doors');
+    const alarms = of('safety');
+    const ringing = alarms.filter((item) => item.on === true);
+    const smoke = alarms.filter((item) => /smoke/i.test(item.id)).length;
+    const co = alarms.filter((item) => /carbon|_co_/i.test(item.id)).length;
+    const counted = [smoke ? `${smoke} smoke` : '', co ? `${co} CO` : ''].filter(Boolean).join(' · ');
+    return (
+      <>
+        {here.filter((item) => item.role === 'garage').map((item) => (
+          <HoldButton
+            key={item.id}
+            className="hs-big"
+            disabled={busy.has(item.id) || item.state === 'unavailable'}
+            label={`${item.label}: hold to ${item.on ? 'close' : 'open'}`}
+            holding="Keep holding…"
+            onHeld={() => act(item, item.on ? 'close' : 'open')}
+          >
+            <Icon name="garage" />{item.label} is {stateWords(item).toLowerCase()} · Hold to {item.on ? 'close' : 'open'}
+          </HoldButton>
+        ))}
+        <div className="hs-rows">
+          {here.filter((item) => item.role === 'contact').map((item) => <Row key={item.id} item={item} icon="door" warn={item.on === true} ok={item.on === false} />)}
+          {here.filter((item) => item.role === 'lock').map((item) => <LockRow key={item.id} item={item} busy={busy.has(item.id)} act={act} />)}
+          {here.filter((item) => item.role === 'reading').map((item) => <Row key={item.id} item={item} />)}
+          {ringing.map((item) => <Row key={item.id} item={item} icon="drop" warn />)}
+          {alarms.length && !ringing.length ? (
+            <div className="hs-row" data-house-alarms="">
+              <Icon name="drop" />
+              <span className="hs-row-name">{counted ? `${counted} alarms` : `${alarms.length} alarms`}</span>
+              <span className="hs-st ok">All clear</span>
+            </div>
+          ) : null}
         </div>
       </>
     );
   }
-
-  const place = (device: MapDevice | null, anchor?: WallMapAnchor): WallMapCardPlace => ({ floor: device?.floor === 2 ? 2 : 1, ...(anchor ? { anchor } : {}) });
-  const closeButton = <button type="button" className="wall-map-card-close" onClick={closeCard}>Close</button>;
-  // A lamp opens no card: its own candle presses its own state (ISC-16).
-  let card = null;
-  if (activeMediaId) {
-    const music = current(activeMediaId);
-    const tvRemote = music?.kind === 'media' ? music.extra?.remote : undefined;
-    if (music && tvRemote) {
-      // A screen with a remote opens the remote (Map run ISA ISC-23); a speaker keeps the music card (ISC-26).
-      card = (
-        <WallMapRemoteCard
-          device={music}
-          remote={tvRemote}
-          busy={busy.has(music.entity_id)}
-          refusal={refusal && refusalCard === music.entity_id ? refusal : ''}
-          cardRef={cardRef}
-          closeButton={closeButton}
-          onCommand={(command: MapRemoteCommand) => {
-            const device = current(music.entity_id);
-            if (leavingNow.current || !device || busyNow.current.has(device.entity_id)) return;
-            void map.media({ device, command: () => api.panelMapRemote(device.entity_id, command), fallback: 'The remote would not answer.' });
-          }}
-        />
-      );
-    } else if (music) {
-      const playing = music.state === 'playing';
-      const sendMedia = (action: MapMediaAction) => {
-        const device = current(music.entity_id);
-        if (leavingNow.current || !device || busyNow.current.has(device.entity_id)) return;
-        const runMedia = api.panelMapMedia as (entity_id: string, action: MapMediaAction) => ReturnType<typeof api.panelMapMedia>;
-        void map.media({ device, command: () => runMedia(device.entity_id, action) });
-      };
-      card = (
-        <section ref={cardRef} tabIndex={-1} className="wall-map-card" role="dialog" aria-modal="true" aria-label={music.display_name} data-wall-map-card="media">
-          <b>{music.display_name}</b>
-          <p className="wall-map-card-says">{speakerSays(music.state)}{music.extra?.title ? ` ${music.extra.title}${music.extra.artist ? `, by ${music.extra.artist}` : ''}.` : ''}</p>
-          <button
-            type="button"
-            className="wall-map-card-action"
-            disabled={busy.has(music.entity_id)}
-            data-wall-map-media={music.entity_id}
-            onClick={() => {
-              const device = current(music.entity_id);
-              if (leavingNow.current || !device || busyNow.current.has(device.entity_id)) return;
-              const action = device.state === 'playing' ? 'pause' : 'play';
-              void map.media({ device, command: () => api.panelMapMedia(device.entity_id, action) });
-            }}
-          >
-            {playing ? 'Pause the music' : 'Play the music'}
-          </button>
-          <div className="wall-map-card-controls" role="group" aria-label="Speaker controls">
-            <button
-              type="button"
-              className="wall-map-card-ctrl"
-              aria-label="Quieter"
-              disabled={busy.has(music.entity_id)}
-              data-wall-map-media-action="volume_down"
-              onClick={() => sendMedia('volume_down')}
-            >
-              {SPEAKER_DOWN}
-            </button>
-            <button
-              type="button"
-              className="wall-map-card-ctrl"
-              aria-label="Louder"
-              disabled={busy.has(music.entity_id)}
-              data-wall-map-media-action="volume_up"
-              onClick={() => sendMedia('volume_up')}
-            >
-              {SPEAKER_UP}
-            </button>
-            <button
-              type="button"
-              className="wall-map-card-ctrl wall-map-card-ctrl-next"
-              aria-label="Next song"
-              disabled={busy.has(music.entity_id)}
-              data-wall-map-media-action="next"
-              onClick={() => sendMedia('next')}
-            >
-              {NEXT_TRACK}
-              <span>Next</span>
-            </button>
+  if (page === 'car') {
+    const here = of('car');
+    const readings = here.filter((item) => item.role === 'reading');
+    return (
+      <>
+        {readings.length ? (
+          <div className="hs-stats">
+            {readings.map((item) => (
+              <div key={item.id} className="hs-stat" data-house-item={item.id}><b>{stateWords(item)}</b><span>{item.label}</span></div>
+            ))}
           </div>
-          {refusal && refusalCard === music.entity_id ? <p className="wall-map-card-refusal" role="alert" data-wall-map-card-refusal="">{refusal}</p> : null}
-          {closeButton}
-        </section>
-      );
-    }
-  } else if (snapshot && current(snapshot.entityId)) {
-    card = (
-      <section ref={cardRef} tabIndex={-1} className="wall-map-card" role="dialog" aria-modal="true" aria-label={snapshot.name} data-wall-map-card="camera">
-        <b>{snapshot.name}</b>
-        <div className="wall-map-card-shot">
-          {snapshot.src ? <img src={snapshot.src} alt={`A live look through ${snapshot.name}`} />
-            : snapshot.loading ? <p role="status">the eye is opening…</p>
-              : <p role="alert">{snapshot.problem || 'That eye could not see.'}</p>}
+        ) : null}
+        <div className="hs-rows">
+          {here.filter((item) => item.role === 'lock').map((item) => <LockRow key={item.id} item={item} busy={busy.has(item.id)} act={act} />)}
         </div>
-        {refusal && refusalCard === snapshot.entityId ? <p className="wall-map-card-refusal" role="alert" data-wall-map-card-refusal="">{refusal}</p> : null}
-        {closeButton}
-      </section>
+        <div className="hs-grid">
+          {here.filter((item) => item.role === 'toggle').map((item) => <Tile key={item.id} item={item} busy={busy.has(item.id)} act={act} icon={item.id.startsWith('climate.') ? 'climate' : 'car'} />)}
+        </div>
+      </>
     );
   }
+  if (page === 'yard') {
+    const here = of('yard');
+    return (
+      <div className="hs-rows">
+        {here.filter((item) => item.role === 'reading').map((item) => <Row key={item.id} item={item} icon="drop" />)}
+        {here.filter((item) => item.role === 'sprinkler').map((item) => (
+          <Row key={item.id} item={item} icon="yard" ok={item.on === true}>
+            <button type="button" className="hs-btn" disabled={busy.has(item.id)} onClick={() => act(item, item.on ? 'stop' : 'run')}>{item.on ? 'Stop' : 'Run 10 min'}</button>
+          </Row>
+        ))}
+        {here.filter((item) => item.role === 'toggle').map((item) => (
+          <Row key={item.id} item={item} icon="yard" ok={item.on === true}>
+            <button type="button" className="hs-btn" disabled={busy.has(item.id)} onClick={() => act(item, item.on ? 'off' : 'on')}>{item.on ? 'Turn off' : 'Turn on'}</button>
+          </Row>
+        ))}
+      </div>
+    );
+  }
+  const here = of('scenes');
+  return (
+    <div className={houseGrid(here.length)}>
+      {here.map((item) => (item.role === 'toggle'
+        ? <Tile key={item.id} item={item} busy={busy.has(item.id)} act={act} icon="scenes" />
+        : <RunTile key={item.id} item={item} busy={busy.has(item.id)} act={act} />))}
+    </div>
+  );
+}
+
+function Chip({ chip }: { chip: HouseChip }) {
+  return (
+    <div className="hs-chip" data-warn={chip.warn ? 'true' : undefined} data-house-chip={chip.id}>
+      <Icon name={chip.icon} />
+      <span>{chip.words} <b>{chip.strong}</b></span>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- the door
+
+export function WallHouse({ onHome }: { panel?: WallPanel; onHome: () => void }) {
+  const { view, lost, problem, busy, act } = useHouse();
+  const [page, setPage] = useState<HousePage | null>(null);
+  const [opened, setOpened] = useState<string | null>(null);
+  const items = view?.items ?? [];
+  const cameras = items.filter((item) => item.role === 'camera');
+  const pages = housePages(items);
+  const shown = page && pages.includes(page) ? page : pages[0] ?? null;
+  const away = items.find((item) => item.section === 'home' && item.role === 'toggle');
+  const chips = houseChips(items);
+  const full = opened ? cameras.find((item) => item.id === opened) : undefined;
 
   return (
-    <>
-      {bar}
-      <div className="wall-view-body wall-house" ref={houseRef}>
-        <WallMap
-          state={lost ? withoutSomeone(state) : state}
-          busy={busy}
-          ink={ink}
-          round={round}
-          onReplay={replay}
-          spellBusy={spellBusy}
-          onCast={(spell, verb) => void cast(spell, verb)}
-          onLamp={power}
-          onSwitch={power}
-          onMedia={(device, anchor) => {
-            if (leavingNow.current) return;
-            closeSnapshot();
-            setActiveMediaId(device.entity_id);
-            setCardPlace(place(device, anchor));
-          }}
-          onCamera={(device, anchor) => {
-            if (leavingNow.current) return;
-            setCardPlace(place(device, anchor));
-            void openSnapshot(device);
-          }}
-          card={card}
-          cardPlace={card ? cardPlace : null}
-          onCloseCard={closeCard}
-          lostLine={lost}
-          refusalLine={refusal}
-          cast={castShown}
-        />
+    <section className="wall-house hs" aria-label="The house">
+      <WallViewBar door="house" onHome={onHome} />
+      <div className="hs-strip">
+        {chips.map((chip) => <Chip key={chip.id} chip={chip} />)}
+        {problem || lost ? <p className="hs-problem" role="status">{problem || WALL_HOUSE_LOST}</p> : null}
+        {away ? (
+          <button type="button" className="hs-chip hs-away" aria-pressed={away.on === true} disabled={busy.has(away.id)} data-house-item={away.id} onClick={() => act(away, away.on ? 'off' : 'on')}>
+            <span>{away.label}</span><span className="hs-sw" aria-hidden="true" />
+          </button>
+        ) : null}
       </div>
-    </>
+
+      {!view ? (
+        <div className="hs-empty" data-house-waiting="">
+          <b>{lost ? WALL_HOUSE_LOST : 'Asking the house…'}</b>
+        </div>
+      ) : !items.length ? (
+        <div className="hs-empty">
+          <b>{view.connected ? 'Nothing from the house is on the wall yet.' : 'The house is not connected.'}</b>
+          <span>{view.connected ? 'A parent picks what shows here in Wall settings → The House.' : 'Home Assistant’s address and key go in the Burrow’s settings.'}</span>
+        </div>
+      ) : (
+        <div className={`hs-body${cameras.length ? '' : ' no-cams'}`}>
+          {cameras.length ? (
+            <section className="hs-panel" aria-label="Cameras">
+              <h2 className="hs-h"><Icon name="camera" />Cameras<em>Tap one to watch it live</em></h2>
+              <div className={`hs-cams${cameras.length > 6 ? ' many' : ''}`} style={{ ['--rows' as string]: Math.max(1, Math.ceil(cameras.length / (cameras.length > 6 ? 3 : 2))) }}>
+                {cameras.slice(0, 9).map((item) => <CameraTile key={item.id} item={item} onOpen={(one) => setOpened(one.id)} />)}
+              </div>
+            </section>
+          ) : null}
+          {pages.length ? (
+            <section className="hs-panel" aria-label="Controls">
+              {pages.length > 1 ? (
+                <div className="hs-tabs" role="tablist" style={{ ['--tabs' as string]: pages.length }}>
+                  {HOUSE_PAGES.filter((one) => pages.includes(one.id)).map((one) => (
+                    <button key={one.id} type="button" role="tab" className="hs-tab" aria-selected={one.id === shown} data-house-page={one.id} onClick={() => setPage(one.id)}>
+                      <Icon name={one.id} />{one.label}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              {shown ? <div className="hs-page" data-house-showing={shown}><PageBody page={shown} items={items} busy={busy} act={act} /></div> : null}
+            </section>
+          ) : null}
+        </div>
+      )}
+
+      {full ? <CameraFull item={full} items={items} busy={busy} act={act} onBack={() => setOpened(null)} /> : null}
+    </section>
   );
 }

@@ -273,7 +273,8 @@ describe('ISC-29 and ISC-30 each door opens a full-stage view with one Home cont
       // Nothing waits on the network: with no panel yet the door itself still opens (ISC-197).
       const empty = render(view, null);
       expect(empty).toContain(`data-wall-view-root="${view}"`);
-      expect(empty).toContain('wall-view-body');
+      // THE HOUSE draws its own dashboard (WallHouse.tsx); the other doors their shared body.
+      expect(empty).toContain(view === 'house' ? 'data-house-waiting' : 'wall-view-body');
     });
 
     test(`home: ${view} carries exactly one Home control, a button`, () => {
@@ -393,9 +394,9 @@ describe('ISC-13 each block behind a door is on that door', () => {
     expect(checked).toBeGreaterThan(4);
   });
 
-  test('reachable: THE HOUSE with no map says so in words instead of an empty stage', () => {
+  test('reachable: THE HOUSE before the house has answered says so in words instead of an empty stage', () => {
     const html = render('house');
-    expect(html).toContain('The Map is not on the wall today.');
+    expect(html).toContain('Asking the house…');
   });
 });
 
