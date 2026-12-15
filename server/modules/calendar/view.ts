@@ -44,10 +44,21 @@ type EventRecord = {
   end_at: number | null;
   start_date: string | null;
   end_date: string | null;
+  /** The extra calendar it came from (calendar_sources), absent for the feed's own. */
+  source?: string | null;
+  source_name?: string | null;
+  source_color?: string | null;
 };
 
 const EVENT_COLUMNS =
-  'id, feed_id, title, location, all_day, start_at, end_at, start_date, end_date';
+  'id, feed_id, title, location, all_day, start_at, end_at, start_date, end_date, source,'
+  + ' (SELECT s.name FROM calendar_sources s WHERE s.feed_id = calendar_events.feed_id AND s.calendar_id = calendar_events.source) AS source_name,'
+  + ' (SELECT s.color FROM calendar_sources s WHERE s.feed_id = calendar_events.feed_id AND s.calendar_id = calendar_events.source) AS source_color';
+
+/** The calendar an extra-calendar row came from, or nothing for the feed's own calendar. */
+function sourceOf(row: EventRecord): Pick<CalendarEvent, 'calendar'> {
+  return row.source ? { calendar: { id: row.source, name: row.source_name ?? row.source, color: row.source_color ?? null } } : {};
+}
 
 /** One stored row as the contract's event, with its local days worked out. */
 export function toEvent(row: EventRecord, zone = tz()): CalendarEvent {
@@ -67,6 +78,7 @@ export function toEvent(row: EventRecord, zone = tz()): CalendarEvent {
       days: allDayDays(startDate, endDate),
       start_label: null,
       end_label: null,
+      ...sourceOf(row),
     };
   }
   const startAt = row.start_at!;
@@ -84,6 +96,7 @@ export function toEvent(row: EventRecord, zone = tz()): CalendarEvent {
     days: timedDays(startAt, endAt, zone),
     start_label: clockLabel(startAt, zone),
     end_label: clockLabel(endAt, zone),
+    ...sourceOf(row),
   };
 }
 

@@ -1120,6 +1120,11 @@ export type CalendarEvent = {
    * on an event the wall did not add (run ISA wall-kit, ISC-62).
    */
   added_by?: { name: string } | null;
+  /**
+   * The extra calendar it came from (a calendar the Keeper ticked, e.g. a
+   * spouse's shared calendar); absent on the feed's own calendar.
+   */
+  calendar?: { id: string; name: string; color: string | null };
 };
 /** One countdown on the wall (run ISA wall-kit F4). */
 export type CalendarCountdown = {
@@ -1175,6 +1180,17 @@ export type CalendarDayView = {
   adds?: CalendarWallAdds;
   /** The wall panel only: Pat's newest add while it can be undone, or null. */
   voice_add?: CalendarVoiceAdd | null;
+};
+/** One calendar a feed's Google account can see, for the Keeper's check boxes. */
+export type CalendarSource = {
+  feed: CalendarFeedId;
+  calendar_id: string;
+  name: string;
+  color: string | null;
+  access: string | null;
+  visible: boolean;
+  listed: boolean;
+  last_error: string | null;
 };
 export type CalendarState = {
   feeds: CalendarFeed[];
@@ -3349,6 +3365,9 @@ export const api = {
   calendarToday: () => call<CalendarDayView>('/api/m/calendar/today'),
   /** Keeper only. */
   calendarKeeper: () => call<CalendarState>('/api/m/calendar/keeper'),
+  calendarSources: () => call<{ sources: CalendarSource[] }>('/api/m/calendar/sources'),
+  calendarSourceVisible: (feed: CalendarFeedId, calendarId: string, visible: boolean) =>
+    call<CalendarSource>(`/api/m/calendar/sources/${feed}/visible`, { method: 'POST', body: JSON.stringify({ calendar_id: calendarId, visible }) }),
   /** Keeper only: pause clears the feed's events and stops syncing; resume syncs at once. */
   calendarFeedAction: (id: CalendarFeedId, action: 'pause' | 'resume' | 'sync') =>
     call<CalendarFeed>(`/api/m/calendar/feeds/${id}/${action}`, { method: 'POST' }),

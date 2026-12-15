@@ -454,7 +454,8 @@ describe('two talkers: google.ts reads, write/writer.ts writes, and nothing else
   /** A recording of one tick's requests is only reads: the token POST, the account, the lists, and gets by id. */
   function readsOnly(calls: { method: string; url: string }[]): string[] {
     return calls.filter(({ method, url }) => !(method === 'POST' && url === TOKEN_URL)
-      && !(method === 'GET' && url.startsWith('https://www.googleapis.com/calendar/v3/calendars/'))).map(({ method, url }) => `${method} ${url}`);
+      && !(method === 'GET' && url.startsWith('https://www.googleapis.com/calendar/v3/calendars/'))
+      && !(method === 'GET' && url.startsWith('https://www.googleapis.com/calendar/v3/users/me/calendarList?'))).map(({ method, url }) => `${method} ${url}`);
   }
 
   test('one full tick of both feeds records only reads, and a recording with one PATCH fails the check', async () => {
@@ -477,7 +478,8 @@ describe('two talkers: google.ts reads, write/writer.ts writes, and nothing else
       const outcomes = await tick(db, Date.now());
       expect(outcomes.map(({ result }) => result)).toEqual(['synced', 'synced']);
       expect(calls.filter(({ method }) => method === 'POST').map(({ url }) => url)).toEqual([TOKEN_URL, TOKEN_URL]);
-      expect(calls.length).toBe(6);
+      // Per feed: the token, the account, the events, and the calendar list (feat/calendar-picker).
+      expect(calls.length).toBe(8);
       expect(readsOnly(calls)).toEqual([]);
       expect(readsOnly([...calls, { method: 'PATCH', url: 'https://www.googleapis.com/calendar/v3/calendars/x/events/y' }])).toHaveLength(1);
     } finally {

@@ -55,6 +55,11 @@ export type CalendarEvent = {
    * on an event the wall did not add (run ISA wall-kit, ISC-62).
    */
   added_by?: { name: string } | null;
+  /**
+   * The extra calendar it came from (a calendar the Keeper ticked, e.g. a
+   * spouse's shared calendar); absent on the feed's own calendar.
+   */
+  calendar?: { id: string; name: string; color: string | null };
 };
 
 /** One countdown on the wall (run ISA wall-kit F4). */
@@ -164,4 +169,21 @@ export type WallCalendarMonth = {
   synced_at: string | null;
   stale: boolean;
   feeds: CalendarFeed[];
+};
+
+/** One calendar a feed's Google account can see, for the Keeper's check boxes (feat/calendar-picker). */
+export type CalendarSource = {
+  feed: CalendarFeedId;
+  calendar_id: string;
+  /** Google's name for it, or the account's own name for it when renamed there. */
+  name: string;
+  /** Google's colour for it, #rrggbb, or null. */
+  color: string | null;
+  /** Google's accessRole: owner, writer, reader or freeBusyReader. */
+  access: string | null;
+  /** Ticked: the house shows its events beside the feed's own. */
+  visible: boolean;
+  /** Google listed it on the last sync; false once it is no longer shared with the account. */
+  listed: boolean;
+  last_error: string | null;
 };

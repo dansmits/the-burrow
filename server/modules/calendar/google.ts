@@ -25,6 +25,7 @@ export const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 export const CALENDAR_API = 'https://www.googleapis.com/calendar/v3';
 export const EVENTS_URL = `${CALENDAR_API}/calendars`;
 export const PRIMARY_URL = `${CALENDAR_API}/calendars/primary`;
+export const CALENDAR_LIST_URL = `${CALENDAR_API}/users/me/calendarList`;
 
 /** The one scope this module is allowed to hold. */
 export const READONLY_SCOPE = 'https://www.googleapis.com/auth/calendar.readonly';
@@ -383,5 +384,46 @@ export async function listEvents(
     pageToken = next;
   }
 
+  throw new GoogleError('other', 'Google kept paging past the page ceiling');
+}
+
+/** One calendar the account can see, as `calendarList.list` gives it (the fields the Keeper shows). */
+export type GoogleCalendarEntry = {
+  id?: string;
+  summary?: string;
+  summaryOverride?: string;
+  backgroundColor?: string;
+  accessRole?: string;
+  primary?: boolean;
+  deleted?: boolean;
+};
+
+/**
+ * Every calendar this account can see: its own, the ones it subscribes to, and
+ * the ones shared with it. A GET under the same read-only scope as the events.
+ */
+export async function listCalendars(token: string): Promise<GoogleCalendarEntry[]> {
+  const out: GoogleCalendarEntry[] = [];
+  let pageToken: string | null = null;
+  for (let page = 0; page < MAX_PAGES; page += 1) {
+    const params = new URLSearchParams({ maxResults: '250', minAccessRole: 'freeBusyReader' });
+    if (pageToken) params.set('pageToken', pageToken);
+    const { ok, status, body } = await request(`${CALENDAR_LIST_URL}?${params.toString()}`, {
+      method: 'GET',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    if (!ok) {
+      if (retryable(status)) throw new GoogleError('retry', `Google is busy (${status})`, status);
+      if (status === 401 || status === 403) {
+        throw new GoogleError('auth', `Google refused this token for the calendar list (${status})`, status);
+      }
+      throw new GoogleError('other', `Google answered ${status}`, status);
+    }
+    const items = Array.isArray(body.items) ? (body.items as GoogleCalendarEntry[]) : [];
+    out.push(...items);
+    const next = body.nextPageToken;
+    if (typeof next !== 'string' || next === '') return out;
+    pageToken = next;
+  }
   throw new GoogleError('other', 'Google kept paging past the page ceiling');
 }

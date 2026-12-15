@@ -4,6 +4,7 @@ import {
   isRefusal,
   type CalendarFeed,
   type CalendarFeedId,
+  type CalendarSource,
   type CalendarState,
   type Person,
 } from '../api.ts';
@@ -71,6 +72,66 @@ const ACTION_LABEL: Record<CalendarFeedAction, string> = {
   resume: 'Resume',
 };
 
+/** Ticked first, then by name: the order the Keeper reads them in. */
+export function sourcesFor(sources: readonly CalendarSource[], feed: CalendarFeedId): CalendarSource[] {
+  return sources.filter((source) => source.feed === feed);
+}
+
+/**
+ * The account's other calendars, each with a check box, like Google
+ * Calendar's own "My calendars" list: a spouse's shared calendar, a school's.
+ * The feed's own calendar is always shown and is not in the list.
+ */
+export function FeedSources({
+  sources,
+  pending,
+  onToggle,
+}: {
+  sources: readonly CalendarSource[];
+  pending: string | null;
+  onToggle: (source: CalendarSource, visible: boolean) => void;
+}) {
+  if (sources.length === 0) {
+    return (
+      <p className="cal-keeper-sources-none">
+        No other calendars on this account yet. Share a calendar with this account in Google Calendar
+        (Settings → Share with specific people), then press Sync now.
+      </p>
+    );
+  }
+  return (
+    <fieldset className="cal-keeper-sources">
+      <legend>Also show these calendars</legend>
+      <ul>
+        {sources.map((source) => {
+          const key = `${source.feed}:${source.calendar_id}`;
+          return (
+            <li key={key} data-cal-source={source.calendar_id}>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={source.visible}
+                  disabled={pending !== null || (!source.listed && !source.visible)}
+                  onChange={(event) => {
+                    const checked = event.currentTarget.checked;
+                    onToggle(source, checked);
+                  }}
+                />
+                <span className="cal-keeper-swatch" aria-hidden="true" style={source.color ? { background: source.color } : undefined} />
+                <span className="cal-keeper-source-name">{source.name}</span>
+                {pending === `source:${key}` ? <span className="cal-keeper-source-note">Working…</span> : null}
+                {!source.listed ? <span className="cal-keeper-source-note">no longer shared with this account</span> : null}
+                {source.access === 'freeBusyReader' ? <span className="cal-keeper-source-note">free/busy only: titles hidden by Google</span> : null}
+              </label>
+              {source.last_error ? <p className="cal-keeper-error" role="status">Could not read it: {source.last_error}</p> : null}
+            </li>
+          );
+        })}
+      </ul>
+    </fieldset>
+  );
+}
+
 export function FeedRow({
   id,
   feed,
@@ -78,6 +139,8 @@ export function FeedRow({
   tz,
   pending,
   onAction,
+  sources = [],
+  onToggleSource,
 }: {
   id: CalendarFeedId;
   feed: CalendarFeed | null;
@@ -85,6 +148,8 @@ export function FeedRow({
   tz: string | null;
   pending: string | null;
   onAction: (feed: CalendarFeed, action: CalendarFeedAction) => void;
+  sources?: readonly CalendarSource[];
+  onToggleSource?: (source: CalendarSource, visible: boolean) => void;
 }) {
   const fallback = id === 'family' ? 'Family' : 'Work';
   return (
@@ -128,6 +193,9 @@ export function FeedRow({
           ))}
         </div>
       ) : null}
+      {feed && feed.state !== 'not_connected' && onToggleSource ? (
+        <FeedSources sources={sources} pending={pending} onToggle={onToggleSource} />
+      ) : null}
     </li>
   );
 }
@@ -138,12 +206,16 @@ export function CalendarKeeperView({
   pending,
   notice,
   onAction,
+  sources = [],
+  onToggleSource,
 }: {
   state: CalendarState;
   now: Date;
   pending: string | null;
   notice: string | null;
   onAction: (feed: CalendarFeed, action: CalendarFeedAction) => void;
+  sources?: readonly CalendarSource[];
+  onToggleSource?: (source: CalendarSource, visible: boolean) => void;
 }) {
   const empty = nothingConfigured(state);
   return (
@@ -168,6 +240,8 @@ export function CalendarKeeperView({
               tz={state.tz}
               pending={pending}
               onAction={onAction}
+              sources={sourcesFor(sources, id)}
+              onToggleSource={onToggleSource}
               key={id}
             />
           ))}
@@ -219,8 +293,15 @@ export function CalendarKeeper() {
   const [pending, setPending] = useState<string | null>(null);
   const pendingRef = useRef<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [sources, setSources] = useState<CalendarSource[]>([]);
+
+  function loadSources(): void {
+    // An older server has no such route: the list simply stays empty.
+    api.calendarSources().then((next) => setSources(next.sources)).catch(() => undefined);
+  }
 
   function load(): void {
+    loadSources();
     api.calendarKeeper()
       .then((next) => {
         setState(next);
@@ -250,6 +331,26 @@ export function CalendarKeeper() {
       .then((updated) => {
         setState((current) => (current ? applyFeed(current, updated) : current));
         setNotice(`${updated.label} is ${feedStateWord(updated)}.`);
+        loadSources();
+      })
+      .catch((error: unknown) => setNotice(message(error)))
+      .finally(() => {
+        pendingRef.current = null;
+        setPending(null);
+      });
+  }
+
+  function toggle(source: CalendarSource, visible: boolean): void {
+    const key = `source:${source.feed}:${source.calendar_id}`;
+    if (pendingRef.current !== null) return;
+    pendingRef.current = key;
+    setPending(key);
+    setNotice(null);
+    api.calendarSourceVisible(source.feed, source.calendar_id, visible)
+      .then((updated) => {
+        setSources((current) => current.map((row) => (row.feed === updated.feed && row.calendar_id === updated.calendar_id ? updated : row)));
+        setNotice(visible ? `${updated.name} now shows on the wall and in the calendar.` : `${updated.name} is hidden.`);
+        api.calendarKeeper().then(setState).catch(() => undefined);
       })
       .catch((error: unknown) => setNotice(message(error)))
       .finally(() => {
@@ -275,6 +376,8 @@ export function CalendarKeeper() {
       pending={pending}
       notice={notice}
       onAction={run}
+      sources={sources}
+      onToggleSource={toggle}
     />
   );
 }
