@@ -27,7 +27,7 @@ import { seedContent, seedUsers, userId } from '../server/seed.ts';
 import { installTinyDom } from './fixtures/tiny-dom.ts';
 
 type App = ReturnType<typeof createApp>;
-type State = { today: string; days: { day: string; dish: string | null; via: 'phone' | 'voice' | null }[]; recent: string[] };
+type State = { today: string; days: { day: string; dish: string | null; via: 'phone' | 'voice' | null; cook?: unknown; needs?: unknown[] }[]; recent: string[] };
 
 /** 6 PM in the house on a made-up Sunday. */
 const NOW = new Date('2026-11-22T18:00:00-06:00');
@@ -96,12 +96,12 @@ describe('ISC-91 set: a parent on a phone, or Pat, sets dinner for today or any 
     const sam = sessionFor(app, userId('Sam'));
     const today = await send(app, `${M}/dinner/${TODAY}`, { method: 'PUT', cookie: sam, body: { dish: '  Chicken   tacos ' } });
     expect(today.status).toBe(200);
-    expect((today.body as State).days[0]).toEqual({ day: TODAY, dish: 'Chicken tacos', via: 'phone' });
+    expect((today.body as State).days[0]).toEqual({ day: TODAY, dish: 'Chicken tacos', via: 'phone', cook: null, needs: [] });
     expect((today.body as State).days).toHaveLength(8);
 
     const seventh = await send(app, `${M}/dinner/${addDays(TODAY, 7)}`, { method: 'PUT', cookie: sam, body: { dish: 'Leftovers' } });
     expect(seventh.status).toBe(200);
-    expect((seventh.body as State).days[7]).toEqual({ day: addDays(TODAY, 7), dish: 'Leftovers', via: 'phone' });
+    expect((seventh.body as State).days[7]).toEqual({ day: addDays(TODAY, 7), dish: 'Leftovers', via: 'phone', cook: null, needs: [] });
 
     const eighth = await send(app, `${M}/dinner/${addDays(TODAY, 8)}`, { method: 'PUT', cookie: sam, body: { dish: 'Too far' } });
     expect(eighth).toEqual({ status: 400, body: expect.objectContaining({ message: 'dinner can be set 7 days ahead at most' }) });
@@ -134,7 +134,7 @@ describe('ISC-91 set: a parent on a phone, or Pat, sets dinner for today or any 
     expect(rows(app.db).map(({ dish }) => dish)).toEqual(['Pancakes']);
     const cleared = await send(app, `${M}/dinner/${TODAY}`, { method: 'DELETE', cookie: alex });
     expect(cleared.status).toBe(200);
-    expect((cleared.body as State).days[0]).toEqual({ day: TODAY, dish: null, via: null });
+    expect((cleared.body as State).days[0]).toEqual({ day: TODAY, dish: null, via: null, cook: null, needs: [] });
     expect(rows(app.db)).toEqual([]);
     expect(audits(app.db).map(({ action }) => action)).toEqual(['grocery.dinner.set', 'grocery.dinner.set', 'grocery.dinner.clear']);
   });
@@ -164,7 +164,7 @@ describe('ISC-91 set: a parent on a phone, or Pat, sets dinner for today or any 
     ]);
     // The phone's view tells a line said to Pat from a typed one.
     const state = await send(app, `${M}/dinner`, { cookie: sessionFor(app, userId('Sam')) });
-    expect((state.body as State).days[0]).toEqual({ day: TODAY, dish: 'tacos', via: 'voice' });
+    expect((state.body as State).days[0]).toEqual({ day: TODAY, dish: 'tacos', via: 'voice', cook: null, needs: [] });
     expect(audits(app.db).every(({ meta }) => meta === JSON.stringify({ via: 'voice' }))).toBe(true);
   });
 

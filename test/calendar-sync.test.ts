@@ -938,6 +938,8 @@ describe('the tick, over its whole life, touches nothing else', () => {
         return Response.json({ access_token: 'at', scope: READONLY_SCOPE, expires_in: 3599 });
       }
       if (url.endsWith('/calendars/primary')) return Response.json({ id: 'x@example.com' });
+      // Only a feed's events read counts: the calendar list a sync also reads is not an event fetch.
+      if (!url.includes('/events')) return Response.json({ items: [] });
       eventCalls += 1;
       await held;
       return Response.json(page([soccer]));
