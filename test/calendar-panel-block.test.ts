@@ -178,10 +178,11 @@ describe('the wall panel and the home screen gain a block, and nothing else move
     const today = new Date(NOW);
 
     const widget = JSON.stringify(calendar.widget({ db: app.db, userId: userId('Alex'), today }));
-    // The wall's panel is the same day plus the fields only the wall reads (Phase 56 lane D4's countdowns).
+    // The wall's panel is the same day plus the fields only the wall reads (Phase 56 lane D4's countdowns,
+    // and the UPCOMING EVENTS card's next seven days).
     const wall = calendar.panel!({ db: app.db, userId: '', today }) as Record<string, unknown>;
-    const { countdowns: _countdowns, ...day } = wall;
-    expect(Object.keys(wall).filter((key) => !(key in JSON.parse(widget)))).toEqual(['countdowns']);
+    const { countdowns: _countdowns, upcoming: _upcoming, ...day } = wall;
+    expect(Object.keys(wall).filter((key) => !(key in JSON.parse(widget)))).toEqual(['upcoming', 'countdowns']);
     const panel = JSON.stringify(day);
     expect(widget).toBe(panel);
     expect(widget).toContain('"pill"');
