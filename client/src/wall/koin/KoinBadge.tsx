@@ -8,9 +8,11 @@
  * mockup, beats-1-home ?state=earn; the lead's calls of 2026-11-22 15:41 and 18:36).
  *
  * The board lists the girls in family order and this badge never reorders them.
- * The coin is the kit's painted `koin` (KitPicture), `koin-small` for the 22 px
- * coins that fall; a kit without it leaves each box empty, never a glyph.
+ * The mark is the look's coin graphic (LookGlyph, approved icons v3
+ * 2026-12-15); the coins that fall are the kit's painted `koin-small`, and a
+ * kit without it leaves each box empty, never a glyph.
  */
+import { LookGlyph } from '../look/LookGlyph.tsx';
 import { useEffect, useState } from 'react';
 import type { TasksKoinBoard } from '../../api.ts';
 import { KitPicture } from '../kit/KitPicture.tsx';
@@ -40,7 +42,7 @@ export function KoinBadgeView({ koin, name, arriving = null, kit = KIT }: KoinBa
     <span className="wall-koin" data-owes={owes ? 'true' : undefined} role="img" aria-label={`${koinSaid(name, koin.balance)}${arriving ? `, ${arriving.amount} just earned` : ''}`}>
       {owes
         ? <span className="wall-koin-owes"><small>owes</small><b>{-koin.balance}</b></span>
-        : <><span className="wall-koin-mark" data-picture="koin" aria-hidden="true"><KitPicture place="root" name="koin" on="card" size={MARK_PX} kit={kit} /></span><b>{koin.balance}</b></>}
+        : <><span className="wall-koin-mark" data-picture="koin" aria-hidden="true"><LookGlyph name="koin" on="card" size={MARK_PX} /></span><b>{koin.balance}</b></>}
       {arriving ? (
         <span className="wall-koin-arrive" key={arriving.seq} aria-hidden="true">
           {drop}{drop}{drop}

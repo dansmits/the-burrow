@@ -18,7 +18,6 @@ import { comingCountdowns, LINE_PX, MAX_DOTS, NAME_SIZES, NAME_TWO_LINES_PX, ofW
 import type { WallPanel } from '../client/src/wall/contract.ts';
 import { todaysPanel } from '../client/src/wall/home/reader.ts';
 import { WALL_PLACES, wallPlacesOn } from '../client/src/wall/home/places.ts';
-import { KIT } from '../client/src/wall/kit/kit.ts';
 
 const ROOT = join(import.meta.dir, '..');
 const source = (path: string) => readFileSync(join(ROOT, path), 'utf8');
@@ -45,12 +44,9 @@ describe('the lane is on, in the place the foundation cut', () => {
 describe('the words (ISC-37)', () => {
   test('the nearest countdown: its mark, its name, and the time left in words', () => {
     const html = line(LIST);
-    // The mark is the kit's painted mark/countdown for the cream card, at its box's 46 px (joined to the kit).
-    expect(html).toContain('<span class="wall-countdown-mark" aria-hidden="true"><img class="wall-kit-picture" src="/wall/kit/mark/countdown.svg" alt="Countdown: a calendar page with a star" width="46" height="46" draggable="false"/></span>');
-    expect(html.match(/<img\b/g)).toHaveLength(1);
-    // A kit without the countdown mark leaves its box empty: never a glyph.
-    const bare = { ...KIT, mark: KIT.mark.filter(({ key }) => key !== 'countdown') };
-    expect(renderToStaticMarkup(createElement(CountdownLine, { countdowns: LIST, now: AT, kit: bare }))).toContain('<span class="wall-countdown-mark" aria-hidden="true"></span>');
+    // The mark is the look's countdown graphic for the cream card, at its box's 46 px (icons v3, 2026-12-15).
+    expect(html).toContain('<span class="wall-countdown-mark" aria-hidden="true"><svg class="look-glyph" data-glyph="countdown" data-glyph-style="classic" data-on="card" viewBox="0 0 48 48" width="46" height="46"');
+    expect(html.match(/<svg\b/g)).toHaveLength(1);
     expect(html).toContain('<b class="wall-countdown-name" aria-hidden="true">Lake trip ·</b>');
     expect(html).toContain('<strong class="wall-countdown-left" aria-hidden="true">Today!</strong>');
     expect(html).toContain('aria-label="Lake trip: Today!, 1 of 3"');

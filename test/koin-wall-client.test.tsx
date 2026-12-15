@@ -41,13 +41,13 @@ describe('her balance by her ring on the home board (ISC-79, ISC-137)', () => {
     const html = render(createElement(TasksCard, { board: board((i) => ({ balance: AMOUNTS[i]!, waiting: 0, newest: null })), onRing: noop, places: ['koin'] }));
     const badges = [...html.matchAll(/<span class="wall-koin" role="img" aria-label="([^"]+)">/g)].map((m) => m[1]);
     expect(badges).toEqual(NAMES.map((name, i) => `${name} has ${AMOUNTS[i]} Burrow Koin`));
-    // Restated for the picture kit (joined 2026-11-22): each mark draws the kit's painted coin in its 38 px box.
-    const mark = `<span class="wall-koin-mark" data-picture="koin" aria-hidden="true">${PIC('root', 'koin', 38)}</span><b>`;
-    expect(html.split(mark).slice(1).map((s) => Number(/^(\d+)<\/b>/.exec(s)![1]))).toEqual(AMOUNTS);
+    // Restated for the look's graphics (icons v3, 2026-12-15): each mark draws the look's coin in its 38 px box.
+    const mark = /<span class="wall-koin-mark" data-picture="koin" aria-hidden="true"><svg class="look-glyph" data-glyph="koin"[^]*?<\/svg><\/span><b>(\d+)<\/b>/g;
+    expect([...html.matchAll(mark)].map((m) => Number(m[1]))).toEqual(AMOUNTS);
     expect(EMOJI.test(html.replace(/glyph/g, ''))).toBe(false);
-    // A kit without the coin leaves the mark's box empty: never a glyph.
+    // The mark is the look's own drawing, so a kit without the painted coin still shows it.
     expect(render(createElement(KoinBadgeView, { koin: { balance: 7, waiting: 0, newest: null }, name: 'Cora', kit: BARE })))
-      .toBe('<span class="wall-koin" role="img" aria-label="Cora has 7 Burrow Koin"><span class="wall-koin-mark" data-picture="koin" aria-hidden="true"></span><b>7</b></span>');
+      .toMatch(/^<span class="wall-koin" role="img" aria-label="Cora has 7 Burrow Koin"><span class="wall-koin-mark" data-picture="koin" aria-hidden="true"><svg class="look-glyph" data-glyph="koin"[^]*<\/svg><\/span><b>7<\/b><\/span>$/);
   });
 
   test('with nobody switched on to earn, the Tasks card keeps the live card: no Koin place and no Koin layout', () => {

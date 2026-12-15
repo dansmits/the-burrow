@@ -15,6 +15,8 @@
  * Every colour is the look's own token; a look may add a frame in CSS alone
  * (wall-ambient.css). Every word is 20 px or more.
  */
+import { LookGlyph } from '../look/LookGlyph.tsx';
+import type { GlyphName } from '../look/glyphs.ts';
 import { useEffect, useState, type CSSProperties } from 'react';
 import type { PensieveSlide } from '../../api.ts';
 import type { WallPanel } from '../contract.ts';
@@ -78,14 +80,14 @@ function Weather({ panel, now, lost, kit }: { panel: WallPanel | null; now: Date
 const KICK: Record<Glance['kind'], string> = {
   next: 'Up next', dinner: 'Tonight’s dinner', countdown: 'Counting down', note: 'The note', tasks: 'Today’s tasks', quiet: 'At home',
 };
-const MARK: Partial<Record<Glance['kind'], string>> = { dinner: 'dinner', countdown: 'countdown', note: 'note' };
+const MARK: Partial<Record<Glance['kind'], GlyphName>> = { dinner: 'dinner', countdown: 'countdown', note: 'note' };
 
-function GlanceBody({ glance, kit }: { glance: Glance; kit?: KitLists }) {
+function GlanceBody({ glance }: { glance: Glance }) {
   const mark = MARK[glance.kind];
   const kick = glance.kind === 'next' ? `${glance.now ? 'Now' : KICK.next}${glance.time ? ` · ${glance.time}` : ''}` : KICK[glance.kind];
   return (
     <div className="wall-amb-item" data-amb-glance={glance.kind}>
-      <div className="wall-amb-k">{mark ? <KitPicture place="mark" name={mark} on="card" size={34} kit={kit} /> : null}{kick}</div>
+      <div className="wall-amb-k">{mark ? <LookGlyph name={mark} on="card" size={34} /> : null}{kick}</div>
       {glance.kind === 'next' ? (
         <>
           <div className="wall-amb-t">{glance.title}</div>
@@ -115,11 +117,11 @@ function GlanceBody({ glance, kit }: { glance: Glance; kit?: KitLists }) {
   );
 }
 
-function TimerBody({ running, kit }: { running: readonly TimerFront[]; kit?: KitLists }) {
+function TimerBody({ running }: { running: readonly TimerFront[] }) {
   const timer = running[0]!;
   return (
     <div className="wall-amb-item" data-amb-glance="timer" data-front-timer={timer.id}>
-      <div className="wall-amb-k"><KitPicture place="mark" name="timer" on="card" size={34} kit={kit} />Timer · {timer.label}</div>
+      <div className="wall-amb-k"><LookGlyph name="timer" on="card" size={34} />Timer · {timer.label}</div>
       <div className="wall-amb-count">{timer.clock}<small>left</small></div>
       <div className="wall-amb-bar" aria-hidden="true"><i style={{ '--p': timer.share } as CSSProperties} /></div>
       {running.length > 1 ? <div className="wall-amb-s">{`+${running.length - 1} more running`}</div> : null}
@@ -128,7 +130,7 @@ function TimerBody({ running, kit }: { running: readonly TimerFront[]; kit?: Kit
 }
 
 /** The glance card: a running timer while there is one, otherwise the board's things in turn. */
-function GlanceCard({ list, running, kit }: { list: readonly Glance[]; running: readonly TimerFront[]; kit?: KitLists }) {
+function GlanceCard({ list, running }: { list: readonly Glance[]; running: readonly TimerFront[] }) {
   const [turn, setTurn] = useState(0);
   useEffect(() => {
     if (list.length < 2) return undefined;
@@ -136,12 +138,12 @@ function GlanceCard({ list, running, kit }: { list: readonly Glance[]; running: 
     return () => window.clearInterval(every);
   }, [list.length]);
   if (running.length) {
-    return <div className="wall-amb-glance" data-amb="glance" data-urgent="true"><TimerBody running={running} kit={kit} /></div>;
+    return <div className="wall-amb-glance" data-amb="glance" data-urgent="true"><TimerBody running={running} /></div>;
   }
   const { glance, index } = glanceAt(list, turn);
   return (
     <div className="wall-amb-glance" data-amb="glance">
-      <GlanceBody key={`${index}:${glance.kind}`} glance={glance} kit={kit} />
+      <GlanceBody key={`${index}:${glance.kind}`} glance={glance} />
       {list.length > 1 ? (
         <div className="wall-amb-dots" aria-hidden="true">{list.map((item, at) => <i key={`${at}:${item.kind}`} data-on={at === index ? 'true' : undefined} />)}</div>
       ) : null}
@@ -150,8 +152,8 @@ function GlanceCard({ list, running, kit }: { list: readonly Glance[]; running: 
 }
 
 /** The leaf that reads the timers live, so the rest of the screen is not drawn again every second a timer runs. */
-function LiveGlanceCard({ list, kit }: { list: readonly Glance[]; kit?: KitLists }) {
-  return <GlanceCard list={list} running={useFrontTimersRunning()} kit={kit} />;
+function LiveGlanceCard({ list }: { list: readonly Glance[] }) {
+  return <GlanceCard list={list} running={useFrontTimersRunning()} />;
 }
 
 export function AmbientView({ panel, now, lost, photo, timers, leaving = false, onOpen, onPhotoFailed, kit }: AmbientViewProps) {
@@ -209,7 +211,7 @@ export function AmbientView({ panel, now, lost, photo, timers, leaving = false, 
           )}
         </div>
 
-        {timers ? <GlanceCard list={list} running={timers} kit={kit} /> : <LiveGlanceCard list={list} kit={kit} />}
+        {timers ? <GlanceCard list={list} running={timers} /> : <LiveGlanceCard list={list} />}
       </div>
     </div>
   );

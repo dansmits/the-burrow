@@ -157,6 +157,32 @@
      parchment paints its own background); --map-ink also letters the room names. */
   --map-ink:      #3a2213;                 /* walls, doors, stairs, the ribbons and the names */
   --map-ink-fine: #6a4528;                 /* furniture and fine detail; decoration, never text */
+  /* The look's graphics beside a button's words (approved mockup icons v3, 2026-12-15): a solid
+     shape filled from a light stop to a dark one, never a badge behind it. Every look but the
+     three below draws in its own accent on a card and its own gold on the ground. */
+  --glyph-card-hi:   var(--accent);
+  --glyph-card-lo:   var(--ink);
+  --glyph-ground-hi: var(--on-accent);
+  --glyph-ground-lo: var(--gold);
+  /* Workshop: the Jarvis orb's hologram, a translucent cyan with a lit edge and a glow. */
+  --glyph-holo-1: rgba(191,244,255,.95);
+  --glyph-holo-2: rgba(63,207,255,.55);
+  --glyph-holo-3: rgba(26,127,176,.35);
+  --glyph-holo-edge: #7fe6ff;
+  --glyph-holo-glow: #3fcfff;
+  /* Backyard: sunshine yellow inside a navy outline, a cartoon's bold line. */
+  --glyph-yard-fill: #ffc53d;
+  --glyph-yard-edge: #1b2d4d;
+  /* Briar Rose: the gown's pinks, a gold edge, a pale gem, and gold sparkles. */
+  --glyph-gown-1: #ffd3e5;
+  --glyph-gown-2: #f38bb6;
+  --glyph-gown-3: #c94c84;
+  --glyph-trim-1: #fff4cf;
+  --glyph-trim-2: #e2b355;
+  --glyph-trim-3: #a87a1f;
+  --glyph-trim-4: #f6d98a;
+  --glyph-gem:    #fff0a8;
+  --glyph-gown-shadow: rgba(140,29,82,.55);
 }
 
 /* ---------------- BASE ---------------- */

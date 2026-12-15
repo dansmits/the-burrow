@@ -15,6 +15,7 @@
  * words beside a "!" mark. Touch surfaces are HTML buttons; the dials are
  * pictures inside them.
  */
+import { LookGlyph } from '../look/LookGlyph.tsx';
 import type { ReactNode } from 'react';
 import { KitPicture } from '../kit/KitPicture.tsx';
 import { NumberPad } from '../kit/NumberPad.tsx';
@@ -35,7 +36,7 @@ export function TimerButtonView({ beside, onOpen }: { beside: boolean; onOpen: (
       // The stage is found at the tap, from the button itself: the sheet is drawn over the whole board.
       onClick={(event) => onOpen(event.currentTarget.closest<HTMLElement>('[data-wall="stage"]'))}
     >
-      <KitPicture place="mark" name="timer" on="ground" size={beside ? 48 : 52} />
+      <LookGlyph name="timer" on="ground" size={beside ? 48 : 52} />
       {beside ? <i className="wall-ts-plus" aria-hidden="true">+</i> : <b>TIMER</b>}
     </button>
   );
@@ -108,7 +109,7 @@ export function TimerSheetView({ state, onTap, onTouch }: TimerSheetViewProps) {
       <section className="wall-ts-sheet" data-timer-start="sheet" role="dialog" aria-modal="true" aria-label="Start a timer" onPointerDown={onTouch}>
         <div className="wall-ts-head">
           <h1 className="wall-ts-title">
-            <KitPicture place="mark" name="timer" on="card" size={60} />
+            <LookGlyph name="timer" on="card" size={60} />
             <span>Start a timer</span>
             {state.problem
               ? <em className="wall-ts-problem" role="alert" data-timer-start="problem"><span className="wall-ts-problem-mark" aria-hidden="true">!</span>{problemWords(state.problem)}</em>

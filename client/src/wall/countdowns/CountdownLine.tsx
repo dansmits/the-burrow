@@ -13,23 +13,20 @@
  * colour alone. A birthday's name is the house's ("Leo's birthday"): the
  * house never sends an age or a year.
  *
- * The mark is the kit's painted `mark/countdown` for a cream card, drawn by
- * KitPicture in its 46 px box; when the kit holds no such picture the box
- * stays empty, never a glyph. The words say what the line is, so nothing
+ * The mark is the look's graphic (LookGlyph, approved icons v3 2026-12-15)
+ * for a cream card, in its 46 px box. The words say what the line is, so nothing
  * rests on the picture.
  */
+import { LookGlyph } from '../look/LookGlyph.tsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CalendarCountdown } from '../../api.ts';
 import { houseDay } from '../home/header.ts';
-import { KitPicture } from '../kit/KitPicture.tsx';
-import type { KitLists } from '../kit/kit.ts';
 import { comingCountdowns, LINE_PX, MAX_DOTS, NAME_SIZES, NAME_TWO_LINES_PX, ofWords, shownIndex, turn, TURN_EVERY_MS } from './countdowns.ts';
 import './wall-countdowns.css';
 
 export const READY: boolean = true;
 
-/** `kit` is the kit's lists, a test's own in a test. */
-export type CountdownLineProps = { countdowns: CalendarCountdown[] | undefined; now: Date; kit?: KitLists };
+export type CountdownLineProps = { countdowns: CalendarCountdown[] | undefined; now: Date };
 
 /**
  * Steps the name's type down until it fits its line, measured after layout and again once the fonts are in.
@@ -56,17 +53,16 @@ function useNameFit(name: React.RefObject<HTMLElement | null>, text: string) {
 }
 
 /** One countdown on the line, with where it is among several. Pure, so a test and the front page can draw it. */
-export function CountdownView({ countdown, index, count, nameRef, kit }: {
+export function CountdownView({ countdown, index, count, nameRef }: {
   countdown: CalendarCountdown;
   index: number;
   count: number;
   nameRef?: React.Ref<HTMLElement>;
-  kit?: KitLists;
 }) {
   const where = count > 1 ? `, ${ofWords(index, count)}` : '';
   return (
     <p className="wall-countdown" data-countdown={countdown.id} aria-label={`${countdown.label}: ${countdown.words}${where}`}>
-      <span className="wall-countdown-mark" aria-hidden="true"><KitPicture place="mark" name="countdown" on="card" size={LINE_PX.mark} kit={kit} /></span>
+      <span className="wall-countdown-mark" aria-hidden="true"><LookGlyph name="countdown" on="card" size={LINE_PX.mark} /></span>
       <b ref={nameRef} className="wall-countdown-name" aria-hidden="true">{countdown.label} ·</b>
       <strong className="wall-countdown-left" aria-hidden="true">{countdown.words}</strong>
       {count > MAX_DOTS ? (
@@ -80,7 +76,7 @@ export function CountdownView({ countdown, index, count, nameRef, kit }: {
   );
 }
 
-export function CountdownLine({ countdowns, now, kit }: CountdownLineProps) {
+export function CountdownLine({ countdowns, now }: CountdownLineProps) {
   const list = comingCountdowns(countdowns, houseDay(now));
   const ids = list.map((entry) => entry.id).join('|');
   const [shownId, setShownId] = useState<string | null>(null);
@@ -105,5 +101,5 @@ export function CountdownLine({ countdowns, now, kit }: CountdownLineProps) {
   }, [ids]);
 
   if (!shown) return null;
-  return <CountdownView countdown={shown} index={index} count={list.length} nameRef={ref} kit={kit} />;
+  return <CountdownView countdown={shown} index={index} count={list.length} nameRef={ref} />;
 }

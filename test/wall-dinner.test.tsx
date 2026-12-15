@@ -25,12 +25,10 @@ import { DinnerSectionView, READY as SECTION_READY, type DinnerSectionViewProps 
 import { DINNER_HUB, DISH_LETTERS, dayName, dayTile, typedDish, type DinnerPage } from '../client/src/screens/wall-settings/dinner-days.ts';
 import { WALL_SETTINGS_PATH, WALL_SETTINGS_SECTIONS, wallSettingsPage } from '../client/src/screens/wall-settings/sections.ts';
 import { DISH_MAX } from '../server/modules/grocery/dinner.ts';
-import { KIT } from '../client/src/wall/kit/kit.ts';
 
-/** The kit's dinner mark as KitPicture draws it, and a kit that holds no dinner mark. */
-const MARK = (src: string, size: number) =>
-  `<img class="wall-kit-picture" src="${src}" alt="Dinner: a plate between a fork and a knife" width="${size}" height="${size}" draggable="false"/>`;
-const NO_MARK = { ...KIT, mark: KIT.mark.filter(({ key }) => key !== 'dinner') };
+/** The look's dinner graphic as LookGlyph opens it, in Everyday. */
+const GLYPH = (on: 'card' | 'ground', size: number) =>
+  `<svg class="look-glyph" data-glyph="dinner" data-glyph-style="classic" data-on="${on}" viewBox="0 0 48 48" width="${size}" height="${size}"`;
 /** React's static render hoists a preload of a root-level image ahead of it; the line itself follows. */
 const unhoisted = (markup: string) => markup.replace(/^(?:<link rel="preload" as="image" href="[^"]*"\/>)+/, '');
 
@@ -93,11 +91,9 @@ describe('ISC-92 shows: today\'s dinner on the Today card, its Week day and the 
     const open = `<button type="button" class="wall-dinner" data-dinner="${DAY}" data-empty="false" aria-haspopup="dialog" aria-label="Dinner tonight: Chicken tacos. Open the week&#x27;s dinners">`;
     const rest = '<span class="wall-dinner-word" aria-hidden="true">Dinner</span><b class="wall-dinner-dish" aria-hidden="true">Chicken tacos</b>'
       + '<span class="wall-dinner-more" aria-hidden="true">The week ▸</span></button>';
-    expect(line).toBe(`${open}<span class="wall-dinner-mark" aria-hidden="true">${MARK('/wall/kit/mark/dinner.svg', 50)}</span>${rest}`);
-    // A kit without the dinner mark keeps the box and leaves it empty: never a glyph.
-    expect(html(createElement(DinnerLine, { dinner: DINNERS, day: DAY, kit: NO_MARK }))).toBe(
-      `${open}<span class="wall-dinner-mark" aria-hidden="true"></span>${rest}`,
-    );
+    // The mark is the look's dinner graphic for a cream card (icons v3, 2026-12-15).
+    expect(line.startsWith(`${open}<span class="wall-dinner-mark" aria-hidden="true">${GLYPH('card', 50)}`)).toBe(true);
+    expect(line.endsWith(`</svg></span>${rest}`)).toBe(true);
     const home = board(panelOf(AT, DINNERS));
     expect(home).toContain('<div class="wall-place" data-place="dinner"><button type="button" class="wall-dinner"');
     expect(home).toContain('Chicken tacos');
@@ -107,15 +103,12 @@ describe('ISC-92 shows: today\'s dinner on the Today card, its Week day and the 
 
   test('shows: any day draws its own line, on a card or on the ground, for the Week page and the front page', () => {
     const card = unhoisted(html(createElement(DayDinner, { dinner: DINNERS, day: TOMORROW, on: 'card' })));
-    expect(card).toBe(
-      `<span class="wall-day-dinner" data-on="card" data-dinner="${TOMORROW}"><span class="wall-day-dinner-mark" aria-hidden="true">${MARK('/wall/kit/mark/dinner.svg', 28)}</span>`
-      + '<span class="wall-day-dinner-word">Dinner</span><span class="wall-day-dinner-dish">Potato soup</span></span>',
-    );
+    expect(card.startsWith(`<span class="wall-day-dinner" data-on="card" data-dinner="${TOMORROW}"><span class="wall-day-dinner-mark" aria-hidden="true">${GLYPH('card', 28)}`)).toBe(true);
+    expect(card.endsWith('</svg></span><span class="wall-day-dinner-word">Dinner</span><span class="wall-day-dinner-dish">Potato soup</span></span>')).toBe(true);
     const ground = html(createElement(DayDinner, { dinner: DINNERS, day: DAY, on: 'ground' }));
     expect(ground).toContain('data-on="ground"');
-    // The jewel ground has its own file.
-    expect(ground).toContain(MARK('/wall/kit/mark/dinner.ground.svg', 28));
-    expect(html(createElement(DayDinner, { dinner: DINNERS, day: TOMORROW, on: 'card', kit: NO_MARK }))).toContain('<span class="wall-day-dinner-mark" aria-hidden="true"></span>');
+    // The jewel ground draws the look's ground paint.
+    expect(ground).toContain(GLYPH('ground', 28));
     // The front page lays the dish out as its own headline from the same rule.
     expect(dinnerOn(DINNERS, DAY)).toBe('Chicken tacos');
   });

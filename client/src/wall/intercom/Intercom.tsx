@@ -8,6 +8,7 @@
  * The sheet closes by itself after the wall's idle wait and holds the wall from
  * reloading while open. It paints its own card, so the --ink scale throughout.
  */
+import { LookGlyph } from '../look/LookGlyph.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api, type WallIntercom } from '../../api.ts';
@@ -40,10 +41,7 @@ export function IntercomButton({ intercom }: { intercom: WallIntercom }) {
         aria-label="Call the house: say something on the Echos"
         onClick={(event) => setStage(event.currentTarget.closest<HTMLElement>('[data-wall="stage"]'))}
       >
-        <svg viewBox="0 0 48 48" aria-hidden="true">
-          <path d="M8 19h8l11-9v28l-11-9H8z" />
-          <path d="M33 17a10 10 0 0 1 0 14M37.5 12.5a16.5 16.5 0 0 1 0 23" />
-        </svg>
+        <LookGlyph name="intercom" on="ground" />
         <b>CALL</b>
       </button>
       {stage ? createPortal(<IntercomSheet intercom={intercom} onClose={() => setStage(null)} />, stage) : null}

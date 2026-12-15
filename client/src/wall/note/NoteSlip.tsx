@@ -12,15 +12,13 @@
  * house, the panel's copy is the note. While a change is still owed to the
  * house the slip holds the wall, so a new build never reloads it away.
  *
- * With no note, the note's mark is the kit's painted `mark/note` for a cream
- * card, drawn by KitPicture in its 52 px box; when the kit holds no such
- * picture the box stays empty, never a glyph, and "No note yet" says it.
+ * With no note, the note's mark is the look's graphic (LookGlyph, approved icons v3 2026-12-15)
+ * for a cream card, in its 52 px box, and "No note yet" says it.
  */
+import { LookGlyph } from '../look/LookGlyph.tsx';
 import { useEffect, useSyncExternalStore } from 'react';
 import type { OwleryNote } from '../../api.ts';
 import { useWallHold } from '../hold.ts';
-import { KitPicture } from '../kit/KitPicture.tsx';
-import type { KitLists } from '../kit/kit.ts';
 import { wallNoteBoard, type NoteBoard } from './board.ts';
 import { readNote } from './ink.ts';
 import { NoteSheet } from './NoteSheet.tsx';
@@ -34,11 +32,9 @@ export type NoteSlipProps = {
   onOpen: () => void;
   /** The note store; the wall's own unless a test hands one in. */
   board?: NoteBoard;
-  /** The kit's lists: KIT on the wall, a test's own lists in a test. */
-  kit?: KitLists;
 };
 
-export function NoteSlip({ note, onOpen, board: given, kit }: NoteSlipProps) {
+export function NoteSlip({ note, onOpen, board: given }: NoteSlipProps) {
   const board = given ?? wallNoteBoard();
   const state = useSyncExternalStore(board.subscribe, board.state, board.state);
   useEffect(() => { board.adopt(note); }, [board, note]);
@@ -60,7 +56,7 @@ export function NoteSlip({ note, onOpen, board: given, kit }: NoteSlipProps) {
         <span className="wall-note-slip-sheet"><NoteSheet strokes={strokes} className="wall-note-slip-ink" /></span>
       ) : (
         <span className="wall-note-slip-none">
-          <span className="wall-note-slip-mark" aria-hidden="true"><KitPicture place="mark" name="note" on="card" size={52} kit={kit} /></span>
+          <span className="wall-note-slip-mark" aria-hidden="true"><LookGlyph name="note" on="card" size={52} /></span>
           <b>No note yet</b>
         </span>
       )}

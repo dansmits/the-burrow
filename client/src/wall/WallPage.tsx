@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { LookThemeContext } from './look/LookGlyph.tsx';
 import { api, call, type MapCommandResult, type MapDevice, type PensievePanelBlock, type PensieveSlide } from '../api.ts';
 import { pensieveSrc } from '../pensieve.ts';
 import { wallSlides } from '../screens/PensieveWall.tsx';
@@ -317,6 +318,7 @@ function WallStage() {
   const music = useMemo(() => ({ busy: musicBusy, problem: musicProblem, onMedia: (id: string, action: 'play' | 'pause') => { void onMedia(id, action); } }), [musicBusy, musicProblem, onMedia]);
 
   return (
+      <LookThemeContext.Provider value={season.theme}>
       <WallHoldContext.Provider value={hold}>
       <WallFacesProvider people={panel?.blocks.pensieve?.people}>
       <div
@@ -367,5 +369,6 @@ function WallStage() {
       </div>
       </WallFacesProvider>
       </WallHoldContext.Provider>
+      </LookThemeContext.Provider>
   );
 }
