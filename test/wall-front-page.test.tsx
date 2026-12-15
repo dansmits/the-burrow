@@ -1,9 +1,9 @@
 /**
- * The Daily Burrow on the wall (run ISA wall-kit F5, lane F,
- * release Fa; approved mockup beats-3-daily-burrow.html): when the front page
- * comes up and goes down (front.ts `frontStep`, on a fake clock), what it says
- * (FrontPageView drawn from made-up panels), and how the shell holds it (the
- * mount, the reload rule, the viewer). The test names match the run ISA's Test
+ * The ambient screen on the wall (it replaced The Daily Burrow on 2026-12-14,
+ * approved mockup var/mockup-ambient.html, and keeps its rules, run ISA wall-kit
+ * F5, lane F): when it comes up and goes down (front.ts `frontStep`, on a fake
+ * clock), what it says (AmbientView and ambient.ts on made-up panels), and how
+ * the shell holds it (the mount, the reload rule, the viewer). The test names match the run ISA's Test
  * Strategy probes. Every name, title, dish and photo address is made up.
  */
 import { describe, expect, setSystemTime, test } from 'bun:test';
@@ -17,22 +17,21 @@ import { todaysPanel } from '../client/src/wall/home/reader.ts';
 import { wallMayReload } from '../client/src/wall/reload-rule.ts';
 import { WallFacesProvider } from '../client/src/wall/people/faces.tsx';
 import { wallOpenableSlides } from '../client/src/wall/WallPage.tsx';
-import { FrontPageView, type FrontPageViewProps } from '../client/src/wall/front/FrontPageView.tsx';
+import { AmbientView, type AmbientViewProps } from '../client/src/wall/front/AmbientView.tsx';
 import { FrontPage, READY as FRONT_READY } from '../client/src/wall/front/FrontPage.tsx';
-import { LeadPhoto } from '../client/src/wall/front/LeadPhoto.tsx';
 import { frontTimerHolds } from '../client/src/wall/front/timers-read.ts';
 import { initialTimersState, type TimersState, type WallTimer } from '../client/src/wall/timers/model.ts';
 import { TimersShow } from '../client/src/wall/timers/Timers.tsx';
 import { installTinyDom, renderCounter, TinyElement } from './fixtures/tiny-dom.ts';
 import { timersFront, type TimerFront } from '../client/src/wall/timers/front.ts';
 import {
-  CLIP_LOAD_MS, CLIP_RETRY_AFTER_MS, CLIP_STALL_MS, clipClock, clipClockMs, clipDrawn, clipMayTry, clipPlays, clipShown, clipStart,
-  clipStep, clipWanted, hasPicture, playRefused, refusedClips, type ClipEvent, type ClipState,
-} from '../client/src/wall/front/clip.ts';
-import {
-  AHEAD_MOST, FRONT_IDLE_MS, LEAD_TURN_MS, NO_HOLDS, REST_DEFAULT, agoWords, captionPeople, countWords, dayAhead, frontDrawn, frontEdition,
-  frontIssue, frontStart, frontStep, inNightHours, leadCaption, leadHeadline, leadOrder, restHours, type FrontHolds, type FrontState,
+  FRONT_IDLE_MS, NO_HOLDS, REST_DEFAULT, agoWords, captionPeople, countWords, dayAhead, frontClock, frontDate, frontDrawn,
+  frontStart, frontStep, inNightHours, leadCaption, restHours, type FrontHolds, type FrontState,
 } from '../client/src/wall/front/front.ts';
+import {
+  AMBIENT_PHOTO_MS, DRIFT_SPOTS, GLANCE_MS, ambientPhoto, ambientSlides, glanceAt, glances, isEvening,
+} from '../client/src/wall/front/ambient.ts';
+import { withFailure } from '../client/src/wall/home/photo.ts';
 import { REST_DEFAULT as SERVER_REST, restHours as serverRest } from '../server/modules/pensieve/front.ts';
 import { wallPeople } from '../server/modules/pensieve/view.ts';
 import * as night from '../client/src/screens/wall-settings/NightHoursSection.tsx';
@@ -93,10 +92,10 @@ function panel(extra: { blocks?: Record<string, unknown>; today?: string } = {})
   } as unknown as WallPanel;
 }
 
-const LEAD = { shown: { slide: SLIDES[0]!, motion: null }, coming: null };
-function draw(props: Partial<FrontPageViewProps> = {}, people: WallPerson[] = PEOPLE): string {
-  const view: FrontPageViewProps = { panel: panel(), now: NOW, lost: null, lead: LEAD, timers: [], onOpen: () => {}, ...props };
-  return renderToStaticMarkup(createElement(WallFacesProvider, { people, children: createElement(FrontPageView, view) }));
+const PHOTO = { shown: SLIDES[0]!, previous: null };
+function draw(props: Partial<AmbientViewProps> = {}, people: WallPerson[] = PEOPLE): string {
+  const view: AmbientViewProps = { panel: panel(), now: NOW, lost: null, photo: PHOTO, timers: [], onOpen: () => {}, ...props };
+  return renderToStaticMarkup(createElement(WallFacesProvider, { people, children: createElement(AmbientView, view) }));
 }
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;|&#39;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ');
 
@@ -119,12 +118,12 @@ describe('when it is up', () => {
     const shell = source('client/src/wall/WallPage.tsx');
     expect(shell).toContain("{FRONT_PAGE_READY && view === 'home' && !memories");
     expect(shell).toContain('<FrontPage panel={panel} now={now} lost={lost} patActive={pat.active} openPhoto={openMemories} />');
-    // Up, it carries its masthead, the date and a lead photograph from this day in an earlier year.
+    // Up, it carries the clock, the date and a photograph from this day in an earlier year; no newspaper.
     const html = draw();
-    expect(html).toContain('alt="The Daily Burrow"');
-    expect(text(html)).toContain('Sunday, November 22, 2026');
+    expect(html).not.toContain('Daily Burrow');
+    expect(text(html)).toContain('Sunday, November 22');
     expect(html).toContain(`src="${SLIDES[0]!.src}"`);
-    expect(text(html)).toContain('Eight Years Ago Today');
+    expect(text(html)).toContain('On this day · 2018 · eight years ago');
   });
 
   test('holds off: while Pat is up, a sheet is in use, a timer rings or the night hours run, it never opens; each starts the five minutes over', () => {
@@ -197,7 +196,7 @@ describe('when it is up', () => {
     expect(run(up, T0 + 300_000, 1800).phase).toBe('front');
   });
 
-  test('one touch: a touch anywhere but the photograph begins taking it down at once and reaches nothing under it; a tap on the photograph opens the viewer', () => {
+  test('one touch: a touch anywhere but the caption begins taking it down at once and reaches nothing under it; a tap on the caption opens the viewer', () => {
     const up = run(frontStart(T0), T0, 300);
     const touched = frontStep(up, { kind: 'touch', at: T0 + 400_000, onLead: false });
     expect(touched.phase).toBe('leaving');
@@ -207,36 +206,24 @@ describe('when it is up', () => {
     expect(gone.phase).toBe('board');
     expect(frontDrawn(gone)).toBe(false);
     expect(run(gone, T0 + 400_100, 299).phase).toBe('board');
-    // A touch on the photograph leaves the page up (the viewer opens over it, and the shell then unmounts it).
+    // A touch on the caption leaves the page up (the viewer opens over it, and the shell then unmounts it).
     expect(frontStep(up, { kind: 'touch', at: T0 + 400_000, onLead: true }).phase).toBe('front');
     // The layer: it fades at once (an opacity animation of .15 s, well inside 300 ms; the wall's new CSS transitions nothing), catches the tap, and lets go on it.
-    const css = source(`${FRONT_DIR}/wall-front.css`);
-    expect(css).toContain('.wall-front[data-front-leaving="true"] { animation: wall-front-out .15s ease-out both; }');
-    expect(css).toContain('@keyframes wall-front-out { to { opacity: 0; } }');
+    const css = source(`${FRONT_DIR}/wall-ambient.css`);
+    expect(css).toContain('.wall-amb[data-front-leaving="true"] { animation: wall-amb-out .15s ease-out both; }');
+    expect(css).toContain('@keyframes wall-amb-out { to { opacity: 0; } }');
     expect(css).toMatch(/\.wall-front-catch \{ position: absolute; inset: 0; z-index: 40; \}/);
     expect(source(`${FRONT_DIR}/FrontPage.tsx`)).toContain('<div className="wall-front-catch" onClick={letGo} onPointerUp={lifted} onPointerCancel={lifted}>');
-    // The photograph is one control, wired to the viewer's opener with its own address.
-    let opened = '';
-    const html = draw({ onOpen: (src) => { opened = src; } });
-    expect((html.match(/<button/g) ?? []).length, 'the only control on the page is the photograph').toBe(1);
+    // The caption is the one control, wired to the viewer's opener with the shown photograph's own address.
+    const html = draw();
+    expect((html.match(/<button/g) ?? []).length, 'the only control on the screen is the caption').toBe(1);
     expect(html).toContain('data-front-lead=""');
-    const lead = source(`${FRONT_DIR}/LeadPhoto.tsx`);
-    expect(lead).toContain('onClick={() => onOpen(meant.slide.src)}');
-    void opened;
+    expect(source(`${FRONT_DIR}/AmbientView.tsx`)).toContain('onClick={() => onOpen(shown.src)}');
+    // With no photograph there is nothing to open, and no control at all.
+    expect(draw({ photo: { shown: null, previous: null } })).not.toContain('<button');
   });
 
-  test('a tap during the page turn opens the photograph the page is turning to, not the one leaving (#16)', () => {
-    const entry = (slide: PensieveSlide) => ({ slide, motion: null });
-    const tapped: string[] = [];
-    const onOpen = (src: string) => { tapped.push(src); };
-    const press = (el: ReturnType<typeof LeadPhoto>) => (el.props as { onClick: () => void }).onClick();
-    press(LeadPhoto({ shown: entry(SLIDES[0]!), coming: null, onOpen }));
-    press(LeadPhoto({ shown: entry(SLIDES[0]!), coming: entry(SLIDES[1]!), onOpen }));
-    expect(tapped).toEqual([SLIDES[0]!.src, SLIDES[1]!.src]);
-    expect(LeadPhoto({ shown: entry(SLIDES[0]!), coming: entry(SLIDES[2]!), onOpen }).props['aria-label']).toBe('Delia, 2024. Open this photograph in the photo viewer');
-  });
-
-  test('keyboard Enter or Space on the focused lead photograph keeps it up to activate onOpen; other keys dismiss the page', async () => {
+  test('keyboard Enter or Space on the focused caption keeps it up to activate onOpen; other keys dismiss the page', async () => {
     const intervals = new Map<number, { run: () => void; ms: number }>();
     const windowListeners: Array<{ type: string; fn: (event: unknown) => void }> = [];
     let next = 1;
@@ -264,20 +251,7 @@ describe('when it is up', () => {
       const root = createRoot(dom.container as never);
       let atNow = T0;
       setSystemTime(new Date(atNow));
-      const livePanel = panel({
-        blocks: {
-          pensieve: {
-            status: 'ok',
-            asOf: at(-60).toISOString(),
-            slides: SLIDES,
-            people: PEOPLE,
-            front: {
-              rest: { ...REST_DEFAULT },
-              live: [{ src: SLIDES[0]!.src, motion: '/api/panel/m/pensieve/motion/00000000-0000-4000-8000-000000000001' }],
-            },
-          },
-        },
-      });
+      const livePanel = panel();
       const drawPage = () => act(() => {
         root.render(createElement(WallFacesProvider, {
           people: PEOPLE,
@@ -421,7 +395,7 @@ describe('the page and a running timer', () => {
         },
         wait(ms) { at += ms; },
         up: () => dom.container.findAll('data-front', 'layer').length === 1,
-        left: () => dom.container.findAll('class', 'wall-front-left').map((node) => node.textContent),
+        left: () => dom.container.findAll('class', 'wall-amb-count').map((node) => node.textContent),
         text: () => dom.container.textContent,
         counts: counter.totals,
       });
@@ -435,31 +409,31 @@ describe('the page and a running timer', () => {
     }
   }
 
-  test('quiet seconds: only STOP PRESS draws again each second; the page draws when a hold changes, and comes down on the alarm', async () => {
+  test('quiet seconds: only the timer on the glance card draws again each second; the page draws when a hold changes, and comes down on the alarm', async () => {
     const commits = await stage([pasta, cookies], async (wall) => {
       expect(wall.counts()).toMatchObject({ FrontPage: 1, FrontTimerHoldsGate: 1, FrontPageLayer: 1 });
       expect(wall.up()).toBe(false);
       // Two timers already running when the house goes quiet: five quiet minutes later the page comes up, the
-      // soonest timer as STOP PRESS, its words and its clock straight from the view, and how many more.
+      // soonest timer on the glance card, its words and its clock straight from the view, and how many more.
       wall.wait(300_000);
       await wall.second();
       expect(wall.up()).toBe(true);
       expect(wall.left()).toEqual(['14:59left']);
-      expect(wall.text()).toContain('STOP PRESSpasta timer14:59left+1 more');
+      expect(wall.text()).toContain('Timer · pasta timer14:59left+1 more running');
       const risen = wall.counts();
-      expect(risen.FrontPageView).toBe(1);
-      expect(risen.StopOrHeadline).toBe(1);
+      expect(risen.AmbientView).toBe(1);
+      expect(risen.LiveGlanceCard).toBe(1);
 
-      // Ten seconds of running timers: the gate and STOP PRESS draw each second; the page, its layer and its view never.
+      // Ten seconds of running timers: the gate and the glance card draw each second; the page, its layer and its view never.
       const shown: string[] = [];
       for (let i = 0; i < 10; i++) {
         await wall.second();
         shown.push(wall.left()[0]!);
       }
       const ticked = wall.counts();
-      for (const quiet of ['FrontPage', 'FrontPageLayer', 'FrontPageView', 'LeadPhoto', 'Masthead']) expect(ticked[quiet], quiet).toBe(risen[quiet]);
+      for (const quiet of ['FrontPage', 'FrontPageLayer', 'AmbientView', 'Photo', 'Weather']) expect(ticked[quiet], quiet).toBe(risen[quiet]);
       expect(ticked.FrontTimerHoldsGate).toBe(risen.FrontTimerHoldsGate! + 10);
-      expect(ticked.StopOrHeadline).toBe(risen.StopOrHeadline! + 10);
+      expect(ticked.LiveGlanceCard).toBe(risen.LiveGlanceCard! + 10);
       expect(shown).toEqual(['14:58left', '14:57left', '14:56left', '14:55left', '14:54left', '14:53left', '14:52left', '14:51left', '14:50left', '14:49left']);
       expect(wall.up()).toBe(true);
 
@@ -491,7 +465,7 @@ describe('the page and a running timer', () => {
       expect(wall.up()).toBe(false);
       await wall.second({}, [cookies]);
       expect(wall.up()).toBe(true);
-      expect(wall.text()).toContain('STOP PRESScookies timer');
+      expect(wall.text()).toContain('Timer · cookies timer');
     });
     // The counter saw every second's commit: it counted something, not nothing.
     expect(commits).toBeGreaterThanOrEqual(320);
@@ -529,622 +503,155 @@ describe('the page and a running timer', () => {
 });
 
 describe('what it says', () => {
-  test('items: the next events with their faces, the weather, the nearest countdown, tonight\'s dinner, the note and the four kids\' rings, each in words', () => {
-    const html = draw();
-    const words = text(html);
-    // The day ahead: only events still to come, next first, at most three, the count in the headline.
-    expect(words).toContain('Four More Things Today');
-    expect(words).toContain("Cora's piano lesson");
-    expect(words).toContain('Delia and Mama swim');
-    expect(words).toContain('Board game evening');
-    expect(words).not.toContain('Lunch out');
-    expect(words).not.toContain('Evening walk');
-    expect(html.match(/data-front-event=/g)?.length).toBe(AHEAD_MOST);
-    expect(html).toContain('data-front-event="next"');
-    expect(words).toContain('next');
-    expect(html).toContain('data-event-faces="u-cora"');
-    expect(html).toContain('data-event-faces="u-delia u-mama"');
-    // The weather, the supper, the countdown, the note.
+  test('the clock, the date, the weather and the photograph\'s caption, each in words', () => {
+    const words = text(draw());
+    expect(frontClock(NOW)).toEqual({ time: '2:30', half: 'PM' });
+    expect(frontDate(NOW)).toBe('Sunday, November 22');
+    expect(words).toContain('2:30 PM');
+    expect(words).toContain('Sunday, November 22');
     expect(words).toContain('61°');
-    expect(words).toContain('Partly cloudy');
-    expect(words).toContain('High 64° · Low 45°');
-    expect(words).toContain('Potato soup');
-    expect(html).toContain('data-front-countdown="c1"');
-    expect(words).toMatch(/4 days until Lake trip/);
-    expect(html).toContain('data-front-item="note"');
-    // Six rings, each with a name and a count in words; a finished one says so and wears a tick.
-    expect(html.match(/class="wall-front-girl"/g)?.length).toBe(6);
-    expect(words).toContain('All done!');
-    expect(html).toContain('data-done="true"');
-    expect(html).toContain('wall-front-tick');
-    // Nothing missing is drawn as an empty item: no dinner, no countdown, no note says so once, in words.
-    const bare = text(draw({ panel: panel({ blocks: { grocery: { items: [] }, owlery: { flights: [], broadcasts: [], note: null }, calendar: calendar([]) } }) }));
-    expect(bare).toContain('No supper, countdown or note on the board yet');
-    expect(bare).toContain('Nothing More on the Calendar Today');
-  });
-
-  test('caption: the year and how long ago, who is in it when the library knows, and where', () => {
-    expect(leadCaption(SLIDES[0]!, NOW)).toEqual({ who: 'Mama, Cora and Wren', when: 'November 22, 2018 · eight years ago · Fernhill' });
-    expect(leadCaption(SLIDES[1]!, NOW)).toEqual({ who: null, when: 'November 22, 2020 · six years ago' });
-    expect(leadHeadline(2018, NOW)).toBe('Eight Years Ago Today');
-    expect(leadHeadline(2025, NOW)).toBe('One Year Ago Today');
-    expect(leadHeadline(2005, NOW)).toBe('Twenty-One Years Ago Today');
+    expect(words).toContain('Partly cloudy · high 64°, low 45°');
+    expect(words).toContain('Touch anywhere for the board');
+    // The caption: who is in it when the library knows, then the year, how long ago and where.
+    expect(words).toContain('Mama, Cora and Wren');
+    expect(words).toContain('On this day · 2018 · eight years ago · Fernhill');
+    expect(text(draw({ photo: { shown: SLIDES[1]!, previous: null } }))).toContain('On this day · 2020 · six years ago');
     expect(agoWords(2025, NOW)).toBe('a year ago');
     expect(countWords(42)).toBe('forty-two');
-    expect(frontIssue(NOW)).toBe('Vol. I · No. 326');
-    // Vol. I is 2026, the year the Burrow began; the volume turns on the house's January 1, never UTC's.
-    expect(frontIssue(new Date('2026-01-01T06:00:00Z'))).toBe('Vol. I · No. 1'); // midnight, January 1 2026, in the house
-    expect(frontIssue(new Date('2027-06-15T17:00:00Z'))).toBe('Vol. II · No. 166');
-    expect(frontIssue(new Date('2028-03-01T18:00:00Z'))).toBe('Vol. III · No. 61'); // a leap year counts February 29
-    // 11:59 PM on December 31 in the house is already January 1 in UTC: still Vol. I, day 365.
-    expect(frontIssue(new Date('2027-01-01T05:59:00Z'))).toBe('Vol. I · No. 365');
-    // A minute later the house has turned the year: Vol. II, No. 1.
-    expect(frontIssue(new Date('2027-01-01T06:00:00Z'))).toBe('Vol. II · No. 1');
-    // 7 PM on December 31 in the house: Vol. I, though a UTC reader would see January 1.
-    expect(frontIssue(new Date('2027-01-01T01:00:00Z'))).toBe('Vol. I · No. 365');
-    // The rendered dateline carries the same words.
-    expect(text(draw())).toContain('Vol. I · No. 326');
-    expect(frontEdition(NOW)).toBe('Afternoon');
-    expect(frontEdition(new Date('2026-11-22T15:00:00Z'))).toBe('Morning');
-    expect(frontEdition(new Date('2026-11-23T00:30:00Z'))).toBe('Evening');
-    // The family in it wear their faces; someone outside the family is named, never given a ring.
+    // The family in it are matched by the name the wall calls them; someone outside the family is named only.
     expect(captionPeople(SLIDES[0]!, PEOPLE).map((person) => person.id)).toEqual(['u-mama', 'u-cora']);
-    expect(captionPeople(SLIDES[2]!, PEOPLE).map((person) => person.id)).toEqual(['u-delia']);
-    const words = text(draw());
-    expect(words).toContain('Mama, Cora and Wren');
-    expect(words).toContain('November 22, 2018 · eight years ago · Fernhill');
+    expect(leadCaption(SLIDES[0]!, NOW)).toEqual({ who: 'Mama, Cora and Wren', when: 'November 22, 2018 · eight years ago · Fernhill' });
   });
 
   test('names: the caption is the Pensieve\'s own names, and the wall\'s one name rule gives an outsider her first name only', () => {
     const names = new Map([['p-mama', 'Mama']]);
     const item = { people: [{ id: 'p-mama', name: 'Mama Testfamily' }, { id: 'p-wren', name: 'Wren Q. Outsider' }] } as never;
     expect(wallPeople(item, names)).toEqual(['Mama', 'Wren']);
-    // The front page adds no name of its own: what it prints is the slide's list, and nothing reads another name source.
+    // The screen adds no name of its own: what it prints is the slide's list, and nothing reads another name source.
     const code = frontFiles().map(source).join('\n');
     expect(code).not.toMatch(/immichName|\/api\/m\/pensieve\/people|pensieve_people/);
-    expect(source(`${FRONT_DIR}/front.ts`)).toContain('const who = slide.people.length ? inWords(slide.people) : null;');
+    expect(source(`${FRONT_DIR}/AmbientView.tsx`)).toContain('shown.people.length ? inWords(shown.people) : null');
   });
 
-  test('stays current: the lead turns on its interval, through today\'s playable Live Photos only, and the items are the panel the board reads', () => {
-    expect(LEAD_TURN_MS).toBeLessThanOrEqual(60_000);
-    // Strict Live-Photo-only: empty front.live returns zero entries (never falls back to stills).
-    expect(leadOrder(SLIDES, { rest: { ...REST_DEFAULT }, live: [] })).toEqual([]);
-    // Partial front.live returns only those Live Photos and zero stills.
-    const live = leadOrder(SLIDES, { rest: { ...REST_DEFAULT }, live: [{ src: SLIDES[2]!.src, motion: '/api/panel/m/pensieve/motion/x' }] });
-    expect(live.map((entry) => entry.slide.src)).toEqual([SLIDES[2]!.src]);
-    // A Live Photo carrying its own slide outside `SLIDES` is included; non-panel URLs are rejected.
-    const extraSlide: PensieveSlide = {
-      year: 2017,
-      ago: '9 years ago',
-      people: ['Papa'],
-      place: 'Porch',
-      src: '/api/panel/m/pensieve/asset/00000000-0000-4000-8000-000000000099/preview',
-    };
-    const badSlide: PensieveSlide = {
-      year: 2016,
-      ago: '10 years ago',
-      people: [],
-      place: null,
-      src: 'https://evil.example/photo.jpg',
-    };
-    const withExtra = leadOrder(SLIDES, {
-      rest: { ...REST_DEFAULT },
-      live: [
-        { src: SLIDES[0]!.src, motion: '/api/panel/m/pensieve/motion/one' },
-        { src: extraSlide.src, motion: '/api/panel/m/pensieve/motion/extra', slide: extraSlide },
-        { src: badSlide.src, motion: '/api/panel/m/pensieve/motion/bad', slide: badSlide },
-      ],
-    });
-    expect(withExtra.map((entry) => entry.slide.src)).toEqual([SLIDES[0]!.src, extraSlide.src]);
-    // A clip in refusedClips cooldown is excluded; reducedMotion excludes all clips.
-    refusedClips.set('/api/panel/m/pensieve/motion/one', T0);
-    try {
-      const afterRefusal = leadOrder(SLIDES, {
-        rest: { ...REST_DEFAULT },
-        live: [
-          { src: SLIDES[0]!.src, motion: '/api/panel/m/pensieve/motion/one' },
-          { src: extraSlide.src, motion: '/api/panel/m/pensieve/motion/extra', slide: extraSlide },
-        ],
-      }, { now: T0 + 1_000 });
-      expect(afterRefusal.map((entry) => entry.slide.src)).toEqual([extraSlide.src]);
-    } finally {
-      refusedClips.delete('/api/panel/m/pensieve/motion/one');
-    }
-    // The page reads the shell's panel prop, which the board's reader refreshes every 45 s; LeadClip handles reduced-motion suppression.
-    const page = source(`${FRONT_DIR}/FrontPage.tsx`);
-    expect(page).toContain('leadOrder(wallSlides(panel?.blocks.pensieve), panel?.blocks.pensieve?.front)');
-    expect(source('client/src/wall/home/reader.ts')).toMatch(/PANEL_POLL_MS = 45_000/);
-    // Mid-turn, both prints are drawn and the old one is the control until it has turned.
-    const turning = draw({ lead: { shown: { slide: SLIDES[0]!, motion: null }, coming: { slide: SLIDES[1]!, motion: null } } });
-    expect(turning).toContain('data-turning="true"');
-    expect(turning).toContain(`src="${SLIDES[1]!.src}"`);
+  test('the glance card: what is next, tonight\'s dinner, the nearest countdown, the note and the kids\' rings, one at a time', () => {
+    const list = glances(panel(), NOW, null);
+    expect(list.map((glance) => glance.kind)).toEqual(['next', 'dinner', 'countdown', 'note', 'tasks']);
+    // What is next is the Today card's own rule: only events still to come, the next first, and the one after it.
+    expect(list[0]).toEqual({ kind: 'next', time: clock(at(60)), title: "Cora's piano lesson", now: false, then: `${clock(at(120))} · Delia and Mama swim` });
+    expect(list[1]).toEqual({ kind: 'dinner', dish: 'Potato soup' });
+    expect(list[2]).toMatchObject({ kind: 'countdown', countdown: { id: 'c1', label: 'Lake trip', words: '4 days' } });
+    expect(list[3]).toMatchObject({ kind: 'note' });
+    const rings = list[4]!.kind === 'tasks' ? list[4]!.rings : [];
+    expect(rings).toHaveLength(6);
+    expect(rings.find((ring) => ring.name === 'Cora')?.words).toBe('All done!');
+    // The card turns through them, round and round, one dot lit for the one shown.
+    expect(glanceAt(list, 0).glance.kind).toBe('next');
+    expect(glanceAt(list, 6)).toMatchObject({ index: 1, glance: { kind: 'dinner' } });
+    expect(GLANCE_MS).toBeGreaterThanOrEqual(8_000);
+    expect(GLANCE_MS).toBeLessThanOrEqual(10_000);
+    const html = draw();
+    const words = text(html);
+    expect(words).toContain(`Up next · ${clock(at(60))}`);
+    expect(words).toContain("Cora's piano lesson");
+    expect(words).toContain(`Then: ${clock(at(120))} · Delia and Mama swim`);
+    expect(words).not.toContain('Lunch out');
+    expect(html.match(/<i data-on="true"/g)?.length).toBe(1);
+    expect(html.match(/class="wall-amb-dots"[^>]*>(<i[^>]*><\/i>)+/)?.[0].match(/<i/g)?.length).toBe(5);
   });
 
-  test('still-only day: opens with the day\'s news and the empty Live Photo frame, never showing a still', async () => {
-    const intervals = new Map<number, { run: () => void; ms: number }>();
-    let next = 1;
-    const dom = installTinyDom({
-      setInterval: (run: () => void, ms: number) => { intervals.set(next, { run, ms }); return next++; },
-      clearInterval: (id: number) => { intervals.delete(id); },
-      setTimeout: () => next++,
-      clearTimeout: () => {},
-    });
-    try {
-      const { createRoot } = await import('react-dom/client');
-      const { act } = await import('react');
-      const root = createRoot(dom.container as never);
-      let atNow = T0;
-      setSystemTime(new Date(atNow));
-      await act(() => {
-        root.render(createElement(WallFacesProvider, {
-          people: PEOPLE,
-          children: createElement(TimersShow, { state: initialTimersState(atNow) },
-            createElement(FrontPage, { panel: panel(), now: NOW, lost: null, patActive: false, openPhoto: () => {} })),
-        }));
-      });
-      atNow += FRONT_IDLE_MS;
-      setSystemTime(new Date(atNow));
-      const tick = [...intervals.values()].find((entry) => entry.ms === 1_000)!;
-      await act(() => { tick.run(); });
-      expect(dom.container.findAll('data-front', 'layer')).toHaveLength(1);
-      const nophoto = dom.container.findAll('data-front-nophoto');
-      expect(nophoto).toHaveLength(1);
-      expect(nophoto[0]!.textContent).toContain('No Live Photos from this day in earlier years');
-      expect(dom.container.findAll('data-front-lead')).toHaveLength(0);
-      // Zero photo <img> elements (only the masthead / kit marks may exist, never a pensieve asset img).
-      const photoImgs = dom.container.findAll('src').filter((el) => el.tagName.toLowerCase() === 'img' && (el.getAttribute('src') ?? '').includes('/pensieve/asset/'));
-      expect(photoImgs).toHaveLength(0);
-      // The day's news is still printed.
-      expect(dom.container.textContent).toContain("Cora's piano lesson");
-      await act(() => { root.unmount(); });
-    } finally {
-      setSystemTime();
-      dom.restore();
-    }
+  test('a day with less on the board: only what is there turns, and a bare board says so once', () => {
+    const countdownOnly = panel({ blocks: { calendar: calendar([], { countdowns: [{ id: 'c1', label: 'Lake trip', date: '2026-11-26', days_left: 4, words: '4 days', auto: false }] }), grocery: { items: [] }, owlery: { flights: [], broadcasts: [], note: null }, tasks: undefined } });
+    expect(glances(countdownOnly, NOW, null).map((glance) => glance.kind)).toEqual(['countdown']);
+    const one = draw({ panel: countdownOnly });
+    expect(text(one)).toContain('Lake trip in 4 days');
+    expect(one, 'one thing needs no dots').not.toContain('wall-amb-dots');
+    const bare = panel({ blocks: { calendar: calendar([]), grocery: { items: [] }, owlery: { flights: [], broadcasts: [], note: null }, tasks: undefined } });
+    expect(glances(bare, NOW, null)).toEqual([{ kind: 'quiet' }]);
+    expect(text(draw({ panel: bare }))).toContain('Nothing else on the board today');
   });
 
-  test('failed Live Photo clips are dropped immediately until none remain, then shows the empty Live Photo frame', async () => {
-    const intervals = new Map<number, { run: () => void; ms: number }>();
-    let next = 1;
-    class TestVideo extends TinyElement {
-      muted = false;
-      defaultMuted = false;
-      volume = 1;
-      disableRemotePlayback = false;
-      disablePictureInPicture = false;
-      pause() {}
-      load() {}
-      play() { return Promise.resolve(); }
-      fire(type: string) {
-        for (const { type: kind, fn } of [...this.listeners]) {
-          if (kind === type) (fn as (event: unknown) => void)({ type, target: this, currentTarget: this, timeStamp: 0, bubbles: false, preventDefault() {}, stopPropagation() {} });
-        }
-      }
-    }
-    const videos: TestVideo[] = [];
-    const dom = installTinyDom({
-      setInterval: (run: () => void, ms: number) => { intervals.set(next, { run, ms }); return next++; },
-      clearInterval: (id: number) => { intervals.delete(id); },
-      setTimeout: () => next++,
-      clearTimeout: () => {},
-    });
-    const made = dom.document.createElement.bind(dom.document);
-    dom.document.createElement = (tag: string) => {
-      if (tag !== 'video') return made(tag);
-      const video = new TestVideo('video', dom.document);
-      videos.push(video);
-      return video;
-    };
-    const clipOne = '/api/panel/m/pensieve/motion/00000000-0000-4000-8000-000000000001';
-    const clipTwo = '/api/panel/m/pensieve/motion/00000000-0000-4000-8000-000000000002';
-    const twoLivePanel = panel({
-      blocks: {
-        pensieve: {
-          status: 'ok',
-          asOf: at(-60).toISOString(),
-          slides: SLIDES,
-          people: PEOPLE,
-          front: {
-            rest: { ...REST_DEFAULT },
-            live: [
-              { src: SLIDES[0]!.src, motion: clipOne },
-              { src: SLIDES[1]!.src, motion: clipTwo },
-            ],
-          },
-        },
-      },
-    });
-    try {
-      const { createRoot } = await import('react-dom/client');
-      const { act } = await import('react');
-      const root = createRoot(dom.container as never);
-      let atNow = T0;
-      setSystemTime(new Date(atNow));
-      await act(() => {
-        root.render(createElement(WallFacesProvider, {
-          people: PEOPLE,
-          children: createElement(TimersShow, { state: initialTimersState(atNow) },
-            createElement(FrontPage, { panel: twoLivePanel, now: NOW, lost: null, patActive: false, openPhoto: () => {} })),
-        }));
-      });
-      atNow += FRONT_IDLE_MS;
-      setSystemTime(new Date(atNow));
-      const tick = [...intervals.values()].find((entry) => entry.ms === 1_000)!;
-      await act(() => { tick.run(); });
-      expect(dom.container.findAll('data-front-lead')).toHaveLength(1);
-      expect(videos[videos.length - 1]!.getAttribute('src')).toBe(clipOne);
-
-      // First clip fails: FrontPage immediately drops it and shows the second Live Photo.
-      await act(() => { videos[videos.length - 1]!.fire('error'); });
-      expect(refusedClips.has(clipOne)).toBe(true);
-      expect(dom.container.findAll('data-front-lead')).toHaveLength(1);
-      expect(videos[videos.length - 1]!.getAttribute('src')).toBe(clipTwo);
-
-      // Second clip also fails: FrontPage drops it and renders the empty Live Photo frame, never a still.
-      await act(() => { videos[videos.length - 1]!.fire('error'); });
-      expect(refusedClips.has(clipTwo)).toBe(true);
-      expect(dom.container.findAll('data-front-lead')).toHaveLength(0);
-      const nophoto = dom.container.findAll('data-front-nophoto');
-      expect(nophoto).toHaveLength(1);
-      expect(nophoto[0]!.textContent).toContain('No Live Photos from this day in earlier years');
-
-      await act(() => { root.unmount(); });
-    } finally {
-      refusedClips.delete(clipOne);
-      refusedClips.delete(clipTwo);
-      setSystemTime();
-      dom.restore();
-    }
-  });
-
-  test('newly encoded Live Photo arriving earlier in front.live keeps the currently shown Live Photo steady without jumping', async () => {
-    const intervals = new Map<number, { run: () => void; ms: number }>();
-    let next = 1;
-    class TestVideo extends TinyElement {
-      muted = false;
-      defaultMuted = false;
-      volume = 1;
-      disableRemotePlayback = false;
-      disablePictureInPicture = false;
-      pause() {}
-      load() {}
-      play() { return Promise.resolve(); }
-    }
-    const dom = installTinyDom({
-      setInterval: (run: () => void, ms: number) => { intervals.set(next, { run, ms }); return next++; },
-      clearInterval: (id: number) => { intervals.delete(id); },
-      setTimeout: () => next++,
-      clearTimeout: () => {},
-    });
-    const made = dom.document.createElement.bind(dom.document);
-    dom.document.createElement = (tag: string) => (tag === 'video' ? new TestVideo('video', dom.document) : made(tag));
-    const clipOne = '/api/panel/m/pensieve/motion/00000000-0000-4000-8000-000000000001';
-    const clipTwo = '/api/panel/m/pensieve/motion/00000000-0000-4000-8000-000000000002';
-    const makePanel = (live: { src: string; motion: string }[]) => panel({
-      blocks: {
-        pensieve: {
-          status: 'ok',
-          asOf: at(-60).toISOString(),
-          slides: SLIDES,
-          people: PEOPLE,
-          front: { rest: { ...REST_DEFAULT }, live },
-        },
-      },
-    });
-    try {
-      const { createRoot } = await import('react-dom/client');
-      const { act } = await import('react');
-      const root = createRoot(dom.container as never);
-      let atNow = T0;
-      setSystemTime(new Date(atNow));
-      await act(() => {
-        root.render(createElement(WallFacesProvider, {
-          people: PEOPLE,
-          children: createElement(TimersShow, { state: initialTimersState(atNow) },
-            createElement(FrontPage, { panel: makePanel([{ src: SLIDES[1]!.src, motion: clipTwo }]), now: NOW, lost: null, patActive: false, openPhoto: () => {} })),
-        }));
-      });
-      atNow += FRONT_IDLE_MS;
-      setSystemTime(new Date(atNow));
-      const tick = [...intervals.values()].find((entry) => entry.ms === 1_000)!;
-      await act(() => { tick.run(); });
-      const shownImg = () => dom.container.findAll('src').find((el) => el.tagName.toLowerCase() === 'img' && (el.getAttribute('src') ?? '').includes('/pensieve/asset/'))?.getAttribute('src');
-      expect(shownImg()).toBe(SLIDES[1]!.src);
-
-      // Next panel poll brings an earlier-ranked clip at index 0; SLIDES[1] stays on screen until the next turn.
-      await act(() => {
-        root.render(createElement(WallFacesProvider, {
-          people: PEOPLE,
-          children: createElement(TimersShow, { state: initialTimersState(atNow) },
-            createElement(FrontPage, { panel: makePanel([{ src: SLIDES[0]!.src, motion: clipOne }, { src: SLIDES[1]!.src, motion: clipTwo }]), now: NOW, lost: null, patActive: false, openPhoto: () => {} })),
-        }));
-      });
-      expect(shownImg()).toBe(SLIDES[1]!.src);
-      await act(() => { root.unmount(); });
-    } finally {
-      setSystemTime();
-      dom.restore();
-    }
-  });
-
-  test('wallOpenableSlides includes extra front.live slides and rejects non-panel URLs', () => {
-    const extraSlide: PensieveSlide = {
-      year: 2017,
-      ago: '9 years ago',
-      people: ['Papa'],
-      place: 'Porch',
-      src: '/api/panel/m/pensieve/asset/00000000-0000-4000-8000-000000000099/preview',
-    };
-    const badSlide: PensieveSlide = {
-      year: 2016,
-      ago: '10 years ago',
-      people: [],
-      place: null,
-      src: 'https://evil.example/photo.jpg',
-    };
-    const openable = wallOpenableSlides({
-      status: 'ok',
-      asOf: at(-60).toISOString(),
-      slides: SLIDES,
-      front: {
-        rest: { ...REST_DEFAULT },
-        live: [
-          { src: SLIDES[0]!.src, motion: '/api/panel/m/pensieve/motion/one', slide: SLIDES[0]! },
-          { src: extraSlide.src, motion: '/api/panel/m/pensieve/motion/extra', slide: extraSlide },
-          { src: badSlide.src, motion: '/api/panel/m/pensieve/motion/bad', slide: badSlide },
-          { src: '/api/panel/m/pensieve/asset/mismatch/preview', motion: '/api/panel/m/pensieve/motion/m', slide: extraSlide },
-        ],
-      },
-    });
-    expect(openable.map((slide) => slide.src)).toEqual([...SLIDES.map((s) => s.src), extraSlide.src]);
-  });
-
-  // The lead photograph's moving half (ISC-41, ISC-42, ISC-50, ISC-114): every clip address is made up.
-  const MOTION = '/api/panel/m/pensieve/motion/made-up-clip-one';
-  const MOTION_TWO = '/api/panel/m/pensieve/motion/made-up-clip-two';
-  const liveLead = (extra: Partial<{ coming: { slide: PensieveSlide; motion: string | null } }> = {}) => ({ shown: { slide: SLIDES[0]!, motion: MOTION }, coming: null, ...extra });
-  /** A look at the element that reports a real picture, the size the server's clips are made at. */
-  const PICTURE: ClipEvent = { kind: 'frame', width: 1920, height: 1440 };
-  const steps = (state: ClipState, ...events: ClipEvent[]) => events.reduce(clipStep, state);
-  const PHASES: ClipState['phase'][] = ['loading', 'starting', 'playing', 'failed'];
-  const every = (held: boolean) => PHASES.map((phase) => ({ phase, held }));
-  /** The one `<video ...>` tag in the markup. */
-  const videoTag = (html: string) => {
-    const tags = html.match(/<video\b[^>]*>/g) ?? [];
-    expect(tags.length, 'exactly one clip element').toBe(1);
-    return tags[0]!;
-  };
-
-  test('moves: a Live Photo plays silently on and on with no rest, no fade and no end; a still drifts as before; neither is frozen', () => {
-    // Alex 2026-11-24: "a continuous loop, just like Harry Potter, where they're constantly moving".
-    // On made-up events: loading unseen, starting unseen, shown only on its first frame, then playing with no clock.
-    let state = clipStart(false);
-    expect(state.phase).toBe('loading');
-    state = clipStep(state, { kind: 'ready' });
-    expect([state.phase, clipPlays(state), clipShown(state)]).toEqual(['starting', true, false]);
-    state = clipStep(state, PICTURE);
-    expect([state.phase, clipPlays(state), clipShown(state), clipClock(state), clipClockMs(state)]).toEqual(['playing', true, true, null, null]);
-    // Every look after its first frame keeps it playing and shown: nothing in the rules ends it.
-    for (let look = 0; look < 300; look++) state = clipStep(state, PICTURE);
-    expect([state.phase, clipShown(state), clipClock(state)]).toEqual(['playing', true, null]);
-    // The element loops, no rest clock exists, and nothing listens for an end.
-    const lead = source(`${FRONT_DIR}/LeadPhoto.tsx`);
-    expect(lead).not.toMatch(/onEnded|currentTime = 0|rest-over/);
-    expect(source(`${FRONT_DIR}/clip.ts`)).not.toMatch(/CLIP_REST_MS|'resting'|fading/);
-    // Drawn: the clip sits in the same plate as the still, inside the same drift, so the whole photograph moves.
-    const html = draw({ lead: liveLead() });
-    expect(html).toContain('data-front-motion="live"');
-    expect(html).toMatch(/<span class="wall-front-drift" data-front-motion="live"><span class="wall-front-plate"><img src="[^"]+" alt="" draggable="false"\/><video\b/);
-    const tag = videoTag(html);
-    expect(tag).toContain(`src="${MOTION}"`);
-    expect(tag).toContain('class="wall-front-clip"');
-    expect(tag).toContain('data-front-clip=""');
-    expect(tag).toContain('data-front-clip-phase="loading"');
-    expect(tag).toMatch(/\bloop=""/);
-    // The drift runs under both, never paused: the still drifts, and so does the clip over it.
-    const css = source(`${FRONT_DIR}/wall-front.css`);
-    expect(css).toContain('.wall-front-drift { position: absolute; inset: -2%; animation: wall-front-drift 26s ease-in-out infinite alternate; }');
-    expect(css).toMatch(/@keyframes wall-front-drift \{ from \{ transform: [^}]+\} to \{ transform: [^}]+\} \}/);
-    expect(css).not.toMatch(/animation-play-state/);
-    // A still draws no clip and drifts as before.
-    const still = draw();
-    expect(still).toContain('data-front-motion="still"');
-    expect(still).not.toMatch(/<video|<audio/);
-  });
-
-  test('moves with no black frame: the still is always under the clip, the clip shows only on a presented frame, and an error, a stall or a 404 leaves the still drifting with no words and no retry', () => {
-    // Shown only while playing, held or not: loading, starting and failed all leave the still in view.
-    for (const state of [...every(false), ...every(true)]) expect(clipShown(state), `${state.phase} held=${state.held}`).toBe(state.phase === 'playing');
-    // The clip is drawn transparent and comes in only on its playing frame; the still under it is a plain picture.
-    const css = source(`${FRONT_DIR}/wall-front.css`);
-    expect(css).toMatch(/\.wall-front-clip \{[^}]*opacity: 0;[^}]*\}/);
-    expect(css).toContain('.wall-front-clip[data-front-clip-phase="playing"] { opacity: 1; animation: wall-front-clip-in .35s ease both; }');
-    // It never fades back to the still once shown: it loops on, so no fade-out rule is drawn.
-    expect(css).not.toMatch(/wall-front-clip-out|data-front-fading/);
-    expect(css).toMatch(/\.wall-front-clip \{[^}]*object-fit: cover; object-position: 50% 30%;[^}]*\}/);
-    expect(css).toContain('.wall-front-plate img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }');
-    // The look is taken on each frame the screen presents (requestVideoFrameCallback) and as it plays, and only a
-    // real picture counts: on the Pi a clip it cannot decode plays on at 0 by 0 with no error event, so it stays
-    // unseen in `starting` and its deadline gives it up, the still drifting on.
-    const lead = source(`${FRONT_DIR}/LeadPhoto.tsx`);
-    expect(lead).toContain('requestVideoFrameCallback');
-    expect(lead).toContain("step({ kind: 'frame', width: element.videoWidth, height: element.videoHeight })");
-    for (const blank of [[0, 0], [1920, 0], [0, 1440]] as const) {
-      const looked = steps(clipStart(false), { kind: 'ready' }, { kind: 'frame', width: blank[0], height: blank[1] });
-      expect([looked.phase, clipShown(looked)], `${blank}`).toEqual(['starting', false]);
-      expect(clipStep(looked, { kind: 'timeout' }).phase).toBe('failed');
-    }
-    expect(hasPicture(1920, 1440)).toBe(true);
-    expect(hasPicture(0, 0)).toBe(false);
-    // An error from anywhere fails it for good: the element goes, the still stays, and no event brings it back.
-    for (const phase of PHASES.filter((p) => p !== 'failed')) {
-      const failed = clipStep({ phase, held: false }, { kind: 'error' });
-      expect([failed.phase, clipDrawn(failed), clipPlays(failed), clipClock(failed)], phase).toEqual(['failed', false, false, null]);
-      for (const event of [{ kind: 'ready' }, PICTURE, { kind: 'rest-over' }, { kind: 'timeout' }, { kind: 'hold', held: true }, { kind: 'stall' }] as ClipEvent[]) {
-        expect(clipStep(failed, event), `${phase} then ${event.kind}`).toBe(failed);
-      }
-    }
-    // A stall: never loading through, or no frame after asking it to play, gives up on its deadline.
-    expect(clipClockMs(clipStart(false))).toBe(CLIP_LOAD_MS);
-    expect(clipStep(clipStart(false), { kind: 'timeout' }).phase).toBe('failed');
-    const asked = steps(clipStart(false), { kind: 'ready' });
-    expect(clipClockMs(asked)).toBe(CLIP_STALL_MS);
-    expect(clipStep(asked, { kind: 'timeout' }).phase).toBe('failed');
-    // A stall mid-play drops back to the still at once and waits for its next frame, on the same deadline.
-    const stalled = steps(asked, PICTURE, { kind: 'stall' });
-    expect([stalled.phase, clipShown(stalled), clipClockMs(stalled)]).toEqual(['starting', false, CLIP_STALL_MS]);
-    expect(clipStep(stalled, PICTURE).phase).toBe('playing');
-    // A late deadline never fails a clip that is playing.
-    expect(clipStep({ phase: 'playing', held: false }, { kind: 'timeout' }).phase).toBe('playing');
-    // Being paused before it began is no failure; a refusal for any other reason is.
-    expect(playRefused('AbortError')).toBe(false);
-    expect(playRefused('NotAllowedError')).toBe(true);
-    expect(playRefused('NotSupportedError')).toBe(true);
-    // No retry storm: an address that failed is not asked again on this load for ten minutes, then once more.
-    expect(clipMayTry(undefined, T0)).toBe(true);
-    expect(clipMayTry(T0, T0 + 60_000)).toBe(false);
-    expect(clipMayTry(T0, T0 + CLIP_RETRY_AFTER_MS - 1)).toBe(false);
-    expect(clipMayTry(T0, T0 + CLIP_RETRY_AFTER_MS)).toBe(true);
-    expect(CLIP_RETRY_AFTER_MS).toBeGreaterThanOrEqual(5 * 60_000);
-    expect(lead).toContain('if (state.phase === \'failed\') refusedClips.set(src, Date.now());');
-    refusedClips.set(MOTION, Date.now());
-    try {
-      const refused = draw({ lead: liveLead() });
-      expect(refused).not.toMatch(/<video/);
-      expect(refused).toContain('data-front-motion="live"');
-      expect(refused).toContain(`src="${SLIDES[0]!.src}"`);
-    } finally {
-      refusedClips.delete(MOTION);
-    }
-    // No words: a failed clip says nothing, the caption and headline are the still's.
-    expect(text(draw({ lead: liveLead() }))).toBe(text(draw()));
-    // A page turn: the coming print draws its still only (it starts its clip once it is on top), the leaving one
-    // holds its frame where it is, so nothing flashes; and the tap still opens the one coming in.
-    const turning = draw({ lead: liveLead({ coming: { slide: SLIDES[1]!, motion: MOTION_TWO } }) });
-    const tag = videoTag(turning);
-    expect(tag).toContain(`src="${MOTION}"`);
-    expect(tag).toContain('data-front-held="true"');
-    expect(turning.indexOf('wall-front-page-under')).toBeLessThan(turning.indexOf('wall-front-page-top'));
-    expect(turning.indexOf('<video')).toBeGreaterThan(turning.indexOf('wall-front-page-top'));
-    expect(turning).not.toContain(MOTION_TWO);
-    const tapped: string[] = [];
-    (LeadPhoto({ shown: { slide: SLIDES[0]!, motion: MOTION }, coming: { slide: SLIDES[1]!, motion: MOTION_TWO }, onOpen: (src) => { tapped.push(src); } }).props as { onClick: () => void }).onClick();
-    expect(tapped).toEqual([SLIDES[1]!.src]);
-  });
-
-  test('silent: every media element the front page draws is muted in markup and by property, with no controls, no picture-in-picture, no download or remote playback, no focus and no pointer', () => {
-    const html = draw({ lead: liveLead() });
-    const tag = videoTag(html);
-    expect(tag).toContain('muted=""');
-    expect(tag).not.toMatch(/\bcontrols(=|\s|>)/);
-    expect(tag).not.toMatch(/autoplay/i);
-    expect(tag).toMatch(/disablePictureInPicture=""/i);
-    expect(tag).toMatch(/disableRemotePlayback=""/i);
-    expect(tag).toContain('controlsList="nodownload nofullscreen noremoteplayback"');
-    expect(tag).toContain('tabindex="-1"');
-    expect(tag).toContain('aria-hidden="true"');
-    // The photograph is still the page's one control, and the clip takes no pointer: every tap reaches the button.
-    expect((html.match(/<button/g) ?? []).length).toBe(1);
-    expect(source(`${FRONT_DIR}/wall-front.css`)).toMatch(/\.wall-front-clip \{[^}]*pointer-events: none;[^}]*\}/);
-    // By property too, before it can load: React sets `muted` only as a property, so the element is silenced by hand.
-    const lead = source(`${FRONT_DIR}/LeadPhoto.tsx`);
-    for (const line of ['film.defaultMuted = true;', 'film.muted = true;', 'film.volume = 0;', 'film.disableRemotePlayback = true;', 'film.disablePictureInPicture = true;']) expect(lead).toContain(line);
-    // The sweep: no sound element, no `new Audio`, and every video in the front page's files muted and without controls.
-    const files = frontFiles();
-    expect(files.length, 'the front page corpus is not empty').toBeGreaterThan(4);
-    let videos = 0;
-    for (const file of files) {
-      const code = source(file);
-      expect(code, file).not.toMatch(/<audio\b|new Audio\(|autoPlay|\bcontrols[=\s>]|\.muted = false|\.volume = (?!0;)/);
-      for (const tag of code.match(/<video\b[\s\S]*?\/>/g) ?? []) {
-        videos++;
-        expect(tag, file).toMatch(/\smuted\s/);
-        expect(tag, file).toMatch(/\sdisablePictureInPicture\s/);
-        expect(tag, file).toMatch(/\sdisableRemotePlayback\s/);
-        expect(tag, file).toMatch(/\stabIndex=\{-1\}\s/);
-        expect(tag, file).toMatch(/\saria-hidden="true"\s/);
-        expect(tag, file).toMatch(/\sref=\{attach\}\s/);
-      }
-      if (/\.play\(\)/.test(code)) expect(file).toBe(`${FRONT_DIR}/LeadPhoto.tsx`);
-    }
-    expect(videos, 'the sweep found the clip').toBe(1);
-  });
-
-  test('holds still while Pat is up and goes on after; with reduced motion no clip plays at all', () => {
-    // Pat up mid-play: it pauses where it is and keeps its frame on screen; no clock runs, so it never times out.
-    const playing = steps(clipStart(false), { kind: 'ready' }, PICTURE);
-    const held = clipStep(playing, { kind: 'hold', held: true });
-    expect([held.phase, clipPlays(held), clipShown(held), clipClock(held)]).toEqual(['playing', false, true, null]);
-    expect(clipStep(held, { kind: 'timeout' })).toBe(held);
-    // She is gone: it plays on from that frame.
-    const after = clipStep(held, { kind: 'hold', held: false });
-    expect([after.phase, clipPlays(after), clipShown(after)]).toEqual(['playing', true, true]);
-    // Up before its first frame: it stays the still and is not given up on while held.
-    const startHeld = steps(clipStart(true), { kind: 'ready' });
-    expect([startHeld.phase, clipPlays(startHeld), clipShown(startHeld), clipClock(startHeld)]).toEqual(['starting', false, false, null]);
-    // Held while still loading: no load clock runs either, so Pat pausing during load never fails it.
-    const loadingHeld = clipStart(true);
-    expect([clipClock(loadingHeld), clipClockMs(loadingHeld)]).toEqual([null, null]);
-    expect(clipStep(loadingHeld, { kind: 'timeout' })).toBe(loadingHeld);
-    // The layer hands Pat down to the photograph; the drawn clip says it is held.
-    expect(source(`${FRONT_DIR}/FrontPage.tsx`)).toContain('motionHeld={patActive}');
-    expect(source(`${FRONT_DIR}/FrontPageView.tsx`)).toContain('<LeadPhoto shown={lead.shown} coming={lead.coming} held={motionHeld} onOpen={onOpen} onClipFailed={onClipFailed} />');
-    expect(videoTag(draw({ lead: liveLead(), motionHeld: true }))).toContain('data-front-held="true"');
-    expect(videoTag(draw({ lead: liveLead() }))).not.toContain('data-front-held');
-    // Reduced motion: no clip at all, read live from the system's setting.
-    expect(clipWanted(MOTION, true)).toBe(false);
-    expect(clipWanted(MOTION, false)).toBe(true);
-    expect(clipWanted(null, false)).toBe(false);
-    const lead = source(`${FRONT_DIR}/LeadPhoto.tsx`);
-    expect(lead).toContain("const REDUCED = '(prefers-reduced-motion: reduce)';");
-    expect(lead).toContain('if (!clipWanted(src, reduced) || !mayTry) return null;');
-  });
-
-  test('a still-only day draws exactly the markup it drew before motion, resting and mid-turn', () => {
-    const one = SLIDES[0]!.src;
-    const two = SLIDES[1]!.src;
-    const plate = (src: string) => `<span class="wall-front-drift" data-front-motion="still"><span class="wall-front-plate"><img src="${src}" alt="" draggable="false"/></span></span>`;
-    const resting = renderToStaticMarkup(createElement(LeadPhoto, { shown: { slide: SLIDES[0]!, motion: null }, coming: null, onOpen: () => {} }));
-    expect(resting).toBe(`<link rel="preload" as="image" href="${one}"/><button type="button" class="wall-front-lead" data-front-lead="" data-photo-open="" aria-label="Mama, Cora, Wren, 2018. Open this photograph in the photo viewer"><span class="wall-front-page wall-front-page-top"><span class="wall-front-face wall-front-face-front">${plate(one)}<i class="wall-front-screen"></i><i class="wall-front-vign"></i><i class="wall-front-shade"></i><i class="wall-front-curl"></i></span><span class="wall-front-face wall-front-face-back"></span></span></button>`);
-    const turning = renderToStaticMarkup(createElement(LeadPhoto, { shown: { slide: SLIDES[0]!, motion: null }, coming: { slide: SLIDES[1]!, motion: null }, held: true, onOpen: () => {} }));
-    expect(turning).toBe(`<link rel="preload" as="image" href="${two}"/><link rel="preload" as="image" href="${one}"/><button type="button" class="wall-front-lead" data-front-lead="" data-photo-open="" data-turning="true" aria-label="2020. Open this photograph in the photo viewer"><span class="wall-front-page wall-front-page-under"><span class="wall-front-face">${plate(two)}<i class="wall-front-screen"></i><i class="wall-front-vign"></i><i class="wall-front-shade"></i></span></span><span class="wall-front-page wall-front-page-top"><span class="wall-front-face wall-front-face-front">${plate(one)}<i class="wall-front-screen"></i><i class="wall-front-vign"></i><i class="wall-front-shade"></i><i class="wall-front-curl"></i></span><span class="wall-front-face wall-front-face-back"></span></span></button>`);
-  });
-
-  test('timer shows: a running timer takes the headline\'s place with its name and time left', () => {
+  test('timer shows: a running timer takes the glance card over with its name and time left', () => {
     const timer: TimerFront = { id: 't1', label: 'Cookies timer', short: 'Cookies', secondsLeft: 462, clock: '7:42', totalSeconds: 720, share: 36, soon: false };
-    const words = text(draw({ timers: [timer, { ...timer, id: 't2', label: 'Pasta timer', short: 'Pasta', clock: '15:00' }] }));
-    expect(words).toContain('STOP PRESS');
-    expect(words).toContain('Cookies timer');
+    const html = draw({ timers: [timer, { ...timer, id: 't2', label: 'Pasta timer', short: 'Pasta', clock: '15:00' }] });
+    const words = text(html);
+    expect(words).toContain('Timer · Cookies timer');
     expect(words).toContain('7:42 left');
-    expect(words).toContain('+1 more');
-    expect(words).not.toContain('Eight Years Ago Today');
+    expect(words).toContain('+1 more running');
+    expect(html).toContain('data-urgent="true"');
+    expect(words).not.toContain("Cora's piano lesson");
   });
 
-  test('lost the house: the front page says so in words, holds the calendar and the weather, and never prints yesterday\'s items as today\'s', () => {
-    const lost = text(draw({ lost: 'Lost the house · last heard 2:10 PM' }));
-    expect(lost).toContain('Not printed');
-    expect(lost).toContain('The house has not answered');
-    expect(lost).toContain('The Calendar Has Not Called In');
-    expect(lost).toContain('Two stories held · see within');
+  test('lost the house: it says so, shows no weather and no calendar, and never shows yesterday\'s board as today\'s', () => {
+    const lost = text(draw({ lost: 'Lost the house · last heard 2:10 PM', photo: { shown: null, previous: null } }));
+    expect(lost).toContain('Lost the house · last heard 2:10 PM');
+    expect(lost).not.toContain('61°');
     expect(lost).not.toContain("Cora's piano lesson");
-    // A calendar out of step says so too, with when it was last heard.
-    const stale = text(draw({ panel: panel({ blocks: { calendar: calendar([event('b', "Cora's piano lesson", 60)], { stale: true }) } }) }));
-    expect(stale).toContain('The Calendar Has Not Called In');
-    expect(stale).toContain('One story held · see within');
-    // Yesterday's panel, through the wall's one day rule: no event, no dinner, no rings, no weather forecast from it.
+    expect(glances(panel(), NOW, 'Lost the house').map((glance) => glance.kind)).not.toContain('next');
+    // A calendar out of step is left out rather than shown stale.
+    const stale = panel({ blocks: { calendar: calendar([event('b', "Cora's piano lesson", 60)], { stale: true }) } });
+    expect(glances(stale, NOW, null).map((glance) => glance.kind)).not.toContain('next');
+    // Yesterday's panel, through the wall's one day rule: no event, no dinner, no rings from it.
     const yesterday = todaysPanel(panel({ today: new Date(NOW.getTime() - 86_400_000).toISOString() }), NOW);
-    const held = text(draw({ panel: yesterday }));
-    expect(held).not.toContain("Cora's piano lesson");
-    expect(held).not.toContain('Potato soup');
-    expect(held).not.toContain('All done!');
-    expect(held).toContain('The Calendar Has Not Called In');
+    const kinds = glances(yesterday, NOW, null).map((glance) => glance.kind);
+    expect(kinds).not.toContain('next');
+    expect(kinds).not.toContain('dinner');
+    expect(kinds).not.toContain('tasks');
     expect(dayAhead(calendar([event('b', 'x', 60)], { date: '2026-11-21' }), NOW).rows).toEqual([]);
+  });
+
+  test('photographs: still photos only, each in turn, skipping one that would not load; no photos shows the look\'s own ground', () => {
+    expect(ambientPhoto(SLIDES, 0, new Map(), T0)).toBe(SLIDES[0]!);
+    expect(ambientPhoto(SLIDES, 4, new Map(), T0)).toBe(SLIDES[1]!);
+    const failed = withFailure(new Map(), SLIDES[1]!.src, T0);
+    expect(ambientPhoto(SLIDES, 1, failed, T0 + 1_000)).toBe(SLIDES[2]!);
+    let all = new Map<string, number>();
+    for (const slide of SLIDES) all = new Map(withFailure(all, slide.src, T0));
+    expect(ambientPhoto(SLIDES, 0, all, T0 + 1_000)).toBeNull();
+    expect(ambientPhoto([], 0, new Map(), T0)).toBeNull();
+    expect(AMBIENT_PHOTO_MS).toBeLessThanOrEqual(60_000);
+    // The whole photograph shows, over a blurred copy of itself; the last one stays under the next while it fades in.
+    const html = draw({ photo: { shown: SLIDES[1]!, previous: SLIDES[0]! } });
+    expect(html.match(/class="wall-amb-fit"/g)?.length).toBe(2);
+    expect(html).toContain('data-amb-photo="under"');
+    expect(html).toContain('data-amb-photo="coming"');
+    expect(html.indexOf(SLIDES[0]!.src)).toBeLessThan(html.indexOf(SLIDES[1]!.src));
+    // No video, no Live Photo: nothing moves but the still's slow drift.
+    expect(frontFiles().map(source).join('\n')).not.toMatch(/<video|motion\//);
+    const none = draw({ photo: { shown: null, previous: null } });
+    expect(none).toContain('data-amb="ground"');
+    expect(none).toContain('data-amb-photos="false"');
+    expect(text(none)).toContain('No family photos from this day yet');
+    expect(none).not.toContain('<img class="wall-amb-fit"');
+  });
+
+  test('kind to a kitchen wall: the words drift a few pixels, the evening dims the photo, and motion waits for no-preference', () => {
+    for (const [x, y] of DRIFT_SPOTS) { expect(Math.abs(x)).toBeLessThanOrEqual(12); expect(Math.abs(y)).toBeLessThanOrEqual(12); }
+    expect(isEvening(NOW)).toBe(false);
+    expect(isEvening(new Date('2026-11-23T02:00:00Z'))).toBe(true); // 8 PM in the house
+    expect(draw({ now: new Date('2026-11-23T02:00:00Z') })).toContain('data-evening="true"');
+    const css = source(`${FRONT_DIR}/wall-ambient.css`);
+    const guarded = [...css.matchAll(/@media \(prefers-reduced-motion: no-preference\) \{([\s\S]*?)\n\}/g)].map((m) => m[1]).join('\n')
+      + [...css.matchAll(/@media \(prefers-reduced-motion: no-preference\) \{([^\n]*)\}/g)].map((m) => m[1]).join('\n');
+    expect(guarded).toContain('animation: wall-amb-drift');
+    expect(guarded).toContain('transition: transform 3s ease');
+    expect(css.replace(/@media \(prefers-reduced-motion: no-preference\) \{[\s\S]*?\}\n\}|@media \(prefers-reduced-motion: no-preference\) \{[^\n]*\}/g, '')).not.toMatch(/wall-amb-drift \d|transition:/);
+  });
+
+  test('every look dresses it with its own tokens, and a look may add a frame in CSS alone', () => {
+    const css = source(`${FRONT_DIR}/wall-ambient.css`);
+    for (const look of [':root[data-theme="workshop"] .wall-amb-frame', ':root[data-theme^="christmas"] .wall-amb-frame', ':root[data-theme="halloween"] .wall-amb-frame']) {
+      expect(css, look).toContain(look);
+    }
+    // The card is painted on the look's surface, so its words take the card ink; the words on the photo take the ground's.
+    expect(css).toMatch(/\.wall-amb-glance \{[^}]*background: color-mix\(in srgb, var\(--surface\)[^}]*color: var\(--ink\);/);
+    expect(css).toMatch(/\.wall-amb \{[^}]*color: var\(--on-bg\);/);
+    expect(css).not.toMatch(/--news/);
   });
 });
 
 describe('the wall\'s rules on the page', () => {
   test('no text under 20 px, no colour literal, no colour transition, and the guards\' words kept out', () => {
-    const css = source(`${FRONT_DIR}/wall-front.css`) + source('client/src/screens/wall-settings/night-hours.css');
+    const css = source(`${FRONT_DIR}/wall-ambient.css`) + source('client/src/screens/wall-settings/night-hours.css');
     const sizes = [...css.matchAll(/font-size:\s*(\d+(?:\.\d+)?)px/g)].map((m) => Number(m[1]));
     expect(sizes.length, 'the corpus has sizes').toBeGreaterThan(20);
     expect(sizes.filter((size) => size < 20)).toEqual([]);
@@ -1156,10 +663,12 @@ describe('the wall\'s rules on the page', () => {
     }
   });
 
-  test('the photograph is the one memory the front page draws, and the masthead is no photograph', () => {
+  test('the photograph is the one memory the screen draws, from the panel\'s own Pensieve slides only', () => {
     const drawing = frontFiles().filter((file) => /<img\b/.test(source(file))).sort();
-    expect(drawing).toEqual([`${FRONT_DIR}/LeadPhoto.tsx`, `${FRONT_DIR}/Masthead.tsx`]);
-    expect(source(`${FRONT_DIR}/Masthead.tsx`)).not.toMatch(/pensieve\/asset|memories\/model|PensieveSlide/);
-    expect(source('test/wall-memories.test.tsx')).toContain("'wall/front/LeadPhoto.tsx'");
+    expect(drawing).toEqual([`${FRONT_DIR}/AmbientView.tsx`]);
+    expect(source('test/wall-memories.test.tsx')).toContain("'wall/front/AmbientView.tsx'");
+    // Every photograph it draws is a slide's own panel address: an address from anywhere else is never drawn.
+    const odd = panel({ blocks: { pensieve: { status: 'ok', asOf: null, slides: [...SLIDES, { ...SLIDES[0]!, src: 'https://elsewhere.example/x.jpg' }], people: PEOPLE } } });
+    expect(ambientSlides(odd).map((slide) => slide.src)).toEqual(SLIDES.map((slide) => slide.src));
   });
 });
