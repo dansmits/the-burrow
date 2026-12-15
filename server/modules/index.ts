@@ -55,7 +55,7 @@ export function navigation(
     : mods;
   return [
     { label: 'Home', glyph: '🏠', href: '/', order: 10 },
-    ...visibleModules.filter(m => !m.parentsOnly || viewer?.admin === true).map((m) => m.nav),
+    ...visibleModules.filter(m => !m.parentsOnly || viewer?.admin === true).flatMap((m) => (m.nav ? [m.nav] : [])),
     ...(viewer?.family === false
       ? []
       : [{ label: 'Family', glyph: '🃏', href: '/family', order: 90 }]),

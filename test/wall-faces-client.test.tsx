@@ -251,7 +251,7 @@ describe('the Today card on the home board: the faces take room only once a face
   const rowsOf = (html: string) => (today(html).match(/data-today-row=/g) ?? []).length;
   const board = (calendar: CalendarDayView, people?: WallPerson[]) => renderToStaticMarkup(createElement(HomeBoard, {
     panel: { today: AT.toISOString(), blocks: { calendar, grocery: { needs: 1 }, ...(people ? { pensieve: { status: 'not_connected', asOf: null, slides: [], people } } : {}) } } as unknown as WallPanel,
-    now: AT, lost: null, music: { busy: false, problem: '', onMedia: () => {} }, onDoor: () => {}, onRing: () => {}, pat: null,
+    now: AT, lost: null, onDoor: () => {}, onRing: () => {}, pat: null,
   }));
   const days = () => {
     const out: CalendarDayView[] = [];

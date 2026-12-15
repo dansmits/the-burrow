@@ -19,11 +19,6 @@
   display: flex;
   flex-direction: column;
   overflow: clip;
-  /* A containing block for the fixed layers inside (the PIN pad, a girl's
-     open list, the map's cards), so they cover this view and nothing else,
-     however the shell scales the stage. It is also this view's own stacking
-     context, so whatever z-index a hosted screen uses (100 today) paints
-     under Pat's layer (50) and a timer's done card (120), ISC-198. */
   contain: layout;
   color: var(--on-bg);
   font-family: var(--body);
@@ -230,52 +225,8 @@
 }
 .tasks-wall-hosted .zw-end > :not(.zw-roll) { grid-column: 1; }
 .tasks-wall-hosted .zw-end > .zw-roll { grid-area: 1 / 2 / -1 / 3; align-self: center; margin: 0; }
-
-/* THE HOUSE: the opened Marauder's Map, in the body rather than over the page. */
 .wall-house { display: flex; }
 .wall-house-map { flex: 1; padding: 20px 28px; }
-.wall-house .map-panel-full {
-  position: relative;
-  inset: auto;
-  z-index: auto;
-  min-height: 0;
-  padding: 0;
-  overflow: visible;
-  background-color: transparent;
-}
-/* The view's own Home replaces the map's "Back to wall". */
-.wall-house .map-panel-full > .map-panel-close { display: none; }
-/* A room's panel never scrolls (ISC-2): its plan is drawn at its own size, no
-   taller than leaves room for the room's name and the tallest card below it
-   inside the panel's 920 px, and the plan box is the picture's size so the
-   marks placed on it stay on the picture. The Map makes that box an
-   inline-size container, which sizes it as if it held nothing (2 px wide, the
-   picture clipped), so here it is none; its candles' 8cqi then reads the
-   viewport and they stay at the Map's 64 px. */
-.wall-house .map-room-flap { overflow: clip; }
-.wall-house .map-room-flap-plan { width: fit-content; margin-inline: auto; container-type: normal; }
-.wall-house .map-room-flap-plan > img { width: auto; max-width: 878px; max-height: 560px; }
-/* A refusal made inside an open room is read where the tap was made: the Map
-   draws its reason before the room's panel, under the panel's fixed backdrop,
-   so on the wall it is lifted above the backdrop onto its own card, in room
-   the backdrop leaves under the panel. Sizes are as drawn (--wall-pane-zoom). */
-.wall-house .map-live-problem:has(~ .map-room-flap-backdrop) {
-  position: fixed;
-  z-index: 41;
-  left: 50%;
-  bottom: calc(16px / var(--wall-pane-zoom, 1));
-  translate: -50% 0;
-  max-width: 52ch;
-  margin: 0;
-  padding: calc(12px / var(--wall-pane-zoom, 1)) calc(24px / var(--wall-pane-zoom, 1));
-  border: var(--border) solid var(--line);
-  border-radius: var(--radius);
-  background-color: var(--surface);
-  color: var(--ink);
-  font-size: calc(24px / var(--wall-pane-zoom, 1));
-  line-height: 1.25;
-}
-.wall-house .map-live-problem ~ .map-room-flap-backdrop { padding-bottom: calc(112px / var(--wall-pane-zoom, 1)); }
 
 /* A pane is a frame round one view. The view holds what the pane hosts and
    never scrolls under a finger; when even the readable floor does not fit,
@@ -380,17 +331,6 @@
 .tasks-wall-hosted .tasks-wall-keeper .tasks-page:has(.tasks-record) { max-width: none; width: fit-content; }
 /* The PIN pad's words: whose pad it is and what went wrong. */
 .tasks-wall-hosted .tasks-pin .tasks-meta { font-size: 22px; }
-
-/* ISC-4 behind THE HOUSE: the floor switch and the spells are controls a
-   finger uses, so they keep 64 px however small the pane draws the map
-   (WallFit publishes its zoom as --wall-pane-zoom). The marks drawn on the
-   plan itself (the candles and the like) wait for the redrawn Map (F6). */
-.wall-view .wall-house .map-floor-switch button,
-.wall-view .wall-house .map-spell-button {
-  min-width: calc(64px / var(--wall-pane-zoom, 1));
-  min-height: calc(64px / var(--wall-pane-zoom, 1));
-  font-size: calc(22px / var(--wall-pane-zoom, 1));
-}
 
 /* ISC-3 behind THE DAY: the small print of the hosted sections a person reads
    (each section's heading, when the calendar last synced, the photo's year and

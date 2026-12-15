@@ -5,10 +5,6 @@ import { configureHomeAssistant, HomeAssistantClient } from '../server/ha.ts';
 import { sha256 } from '../server/lib/ids.ts';
 import { format } from 'node:util';
 import { FAMILY, seedUsers, userId } from '../server/seed.ts';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { MapView } from '../client/src/screens/Map.tsx';
-import type { MapState } from '../client/src/api.ts';
 
 const AT = Date.parse('2026-10-17T18:00:00.000Z');
 const HA_URL = 'http://dinner-private-house.invalid';
@@ -294,80 +290,18 @@ test('B1016-ISC-7 reads and validates the configured script on every request, ig
   expect(fake.calls.map(call => call.body)).toEqual([{ entity_id: 'script.dinner_call' }, { entity_id: 'script.fixture_second' }]);
 });
 
-test.each(['add', 'edit'])('B1016-ISC-12b refuses %s of the dinner script in the general spell registry', async action => {
-  const fake = house();
-  await fake.client.start();
-  let path = '/spells';
-  if (action === 'edit') {
-    const row = app.db.query("INSERT INTO map_spells(entity_id,display_name,glyph,sort,cast_by) VALUES(?,?,?,0,'adults')")
-      .run('script.dinner_call', 'B1016 dinner fixture', '✦');
-    path += `/${row.lastInsertRowid}`;
-  }
-  const response = await request(path, cookie('Sam'), action === 'add' ? 'POST' : 'PATCH',
-    action === 'add' ? { entity_id: 'script.dinner_call', cast_by: 'all' } : { cast_by: 'all' });
-  expect(response.status).toBe(400);
-  expect(fake.calls.filter(call => call.path.startsWith('/api/services/'))).toEqual([]);
-  expect(app.db.query('SELECT cast_by FROM map_spells').all()).toEqual(action === 'add' ? [] : [{ cast_by: 'adults' }]);
-});
-
-test('B1016-ISC-12b a previously registered spell cannot become a dinner side door when configuration changes', async () => {
-  const fake = house();
-  await fake.client.start();
-  // A legacy export can contain a row written before dinner had its own guard.
-  app.db.query("INSERT INTO map_spells(entity_id,display_name,glyph,sort,cast_by) VALUES(?,?,?,0,'all')")
-    .run('script.dinner_call', 'B1016 legacy dinner fixture', '✦');
-  process.env.BURROW_DINNER_SCRIPT = 'script.dinner_call';
-  const kid = cookie('Nora');
-  for (const path of ['/state', '/controls', '/mapping']) {
-    const response = await request(path, path === '/mapping' ? cookie('Sam') : kid, 'GET');
-    expect(response.status).toBe(200);
-    const payload = await response.json();
-    expect(payload.spells.some((spell: { entity_id: string }) => spell.entity_id === 'script.dinner_call')).toBe(false);
-    if (path === '/mapping') expect(payload.spellEntities.some((spell: { entity_id: string }) => spell.entity_id === 'script.dinner_call')).toBe(false);
-  }
-  expect((await request('/spells/cast', kid, 'POST', { entity_id: 'script.dinner_call', verb: 'script.turn_on' })).status).toBe(403);
-  const panel = await app.fetch(new Request('http://burrow.local/api/panel/m/map/spells/cast', {
-    method: 'POST', headers: { host: 'burrow.local', origin: 'http://burrow.local', 'content-type': 'application/json' },
-    body: JSON.stringify({ entity_id: 'script.dinner_call', verb: 'script.turn_on' }),
-  }));
-  expect(panel.status).toBe(403);
-  expect(fake.calls.filter(call => call.path.startsWith('/api/services/'))).toEqual([]);
-});
-
-test.each([['canonical while dormant', 'script.dinner_call', undefined],
-  ['configured custom entity', 'script.fixture_other', 'script.fixture_other']] as const)(
-  'B1016-ISC-12b reserves the dinner entity: %s', async (_label, entity, configured) => {
-    const fake = house();
-    await fake.client.start();
-    if (configured === undefined) delete process.env.BURROW_DINNER_SCRIPT;
-    else process.env.BURROW_DINNER_SCRIPT = configured;
-    expect((await request('/spells', cookie('Sam'), 'POST', { entity_id: entity, cast_by: 'all' })).status).toBe(400);
-    expect(fake.calls.filter(call => call.path.startsWith('/api/services/'))).toEqual([]);
-  },
-);
-
 test.each(['ready', 'unset', 'invalid', 'no house'])(
-  'B1016-ISC-7/11 the Map gives only parents an honest dinner control (%s)', async config => {
+  'B1016-ISC-7/11 only parents are told they may call dinner, honestly (%s)', async config => {
     if (config !== 'no house') house();
     if (config === 'unset') delete process.env.BURROW_DINNER_SCRIPT;
     if (config === 'invalid') process.env.BURROW_DINNER_SCRIPT = 'light.starter_kitchen';
-    // The full API fixture binds a port; cover its all-eight exact-shape contract here too.
     for (const { name } of FAMILY) {
-      const response = await request('/state', cookie(name), 'GET');
+      const response = await request('/dinner', cookie(name), 'GET');
       expect(response.status).toBe(200);
-      const state = await response.json() as MapState;
-      const markup = renderToStaticMarkup(createElement(MapView, { state, problem: '' }));
-      if (name === 'Alex' || name === 'Sam') {
-        expect(Object.keys(state).sort()).toEqual(['devices', 'dinner', 'dogs', 'floors', 'roomArt', 'spellZones', 'spells']);
-        expect(state.dinner).toEqual({ ready: config === 'ready' });
-        expect(markup).toContain('Call dinner</button>');
-        if (config !== 'ready') expect(markup).toContain('Not set up');
-      } else {
-        expect(Object.keys(state).sort()).toEqual(['devices', 'dogs', 'floors', 'roomArt', 'spellZones', 'spells']);
-        expect(state).not.toHaveProperty('dinner');
-        expect(JSON.stringify(state)).not.toContain('dinner');
-        expect(markup).not.toContain('Call dinner');
-      }
+      const answer = await response.json() as { dinner: { ready: boolean } | null };
+      expect(Object.keys(answer)).toEqual(['dinner']);
+      if (name === 'Alex' || name === 'Sam') expect(answer.dinner).toEqual({ ready: config === 'ready' });
+      else expect(answer.dinner).toBeNull();
     }
     const guest = createUser(app.db, { name: 'Dinner view fixture', username: 'dinner.view.fixture',
       role: 'guest', auth_kind: 'password', glyph: '🧪' });
@@ -375,13 +309,11 @@ test.each(['ready', 'unset', 'invalid', 'no house'])(
     const raw = crypto.randomUUID();
     app.db.query('INSERT INTO sessions(id,user_id,created_at,expires_at) VALUES(?,?,?,?)')
       .run(sha256(raw), guest.id, new Date(AT).toISOString(), '2099-01-01T00:00:00.000Z');
-    const guestView = await request('/state', `${COOKIE}=${raw}`, 'GET');
+    const guestView = await request('/dinner', `${COOKIE}=${raw}`, 'GET');
     expect(guestView.status).toBe(200);
-    const guestState = await guestView.json() as MapState;
-    expect(JSON.stringify(guestState)).not.toContain('dinner');
-    expect(renderToStaticMarkup(createElement(MapView, { state: guestState, problem: '' }))).not.toContain('Call dinner');
+    expect(await guestView.json()).toEqual({ dinner: null });
     const panel = await app.fetch(new Request('http://burrow.local/api/panel', { headers: { host: 'burrow.local' } }));
     expect(panel.status).toBe(200);
-    expect(JSON.stringify((await panel.json()).blocks.map)).not.toContain('dinner');
+    expect(JSON.stringify((await panel.json()).blocks.map ?? null)).not.toContain('dinner');
   },
 );

@@ -160,7 +160,7 @@ if (scenario === 'partial') {
   result = { heldAtReattach, liftedAfterMs: Date.now() - started, timeline };
 } else if (scenario === 'never-kept') {
   // A door that sends a never-kept read outside QUIET_PENDING: held even when every keepable read has a copy.
-  store.reads = { keepable: new Set(['/api/a']), handed: new Set(['/api/a']), neverKept: new Set(['/api/m/map/state']), outstanding: 1 };
+  store.reads = { keepable: new Set(['/api/a']), handed: new Set(['/api/a']), neverKept: new Set(['/api/m/music/rooms']), outstanding: 1 };
   commit(3);
   const heldAtCommit = settling();
   const start = Date.now();

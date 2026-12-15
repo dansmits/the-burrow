@@ -247,7 +247,7 @@ describe('the agent-reach audit', () => {
     }
   }, 60_000);
 
-  test('the two routes the plan expected to be closed are reachable, and why', async () => {
+  test('the route the plan expected to be closed is reachable, and why', async () => {
     const result = await sweep();
     const find = (method: string, path: string): ReachRow => {
       const row = result.rows.find((candidate) =>
@@ -259,11 +259,7 @@ describe('the agent-reach audit', () => {
     // signed in. There is no `/api/session*` wall for an agent to hit.
     expect(REACHED(find('GET', '/api/session').keeper)).toBe(true);
     expect(find('GET', '/api/session').keeper).toBe(200);
-    // The Map's camera stream refuses a placeholder entity as "not a camera",
-    // before Home Assistant is consulted at all.
-    const stream = find('GET', '/api/m/map/stream/:entityId');
-    expect(REACHED(stream.keeper)).toBe(true);
-    expect(stream.keeper).toBe(404);
+    // (The other, the Map's camera stream, went with the Map.)
   }, 60_000);
 
   test('a member-bound token reaches no admin-gated route anywhere', async () => {

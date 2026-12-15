@@ -37,7 +37,6 @@ import { Admin } from './screens/Admin.tsx';
 import { RemembrallRouter } from './screens/remembrall/Router.tsx';
 import { oldRemembrallPath, remembrallDoor, switchedRemembrall } from './screens/remembrall/door.ts';
 import { Illuminator } from './screens/Illuminator.tsx';
-import { Map } from './screens/Map.tsx';
 import { Tasks } from './screens/Tasks.tsx';
 import { TasksKeeperArea } from './screens/TasksKeeper.tsx';
 import { TasksFamily } from './screens/TasksFamily.tsx';
@@ -411,8 +410,6 @@ export function App() {
       <Profile me={me} slug={familySlug} go={go} />
     ) : path === '/owlery' ? (
       <Owlery me={me} />
-    ) : path === '/map' ? (
-      <Map />
     ) : path === '/music' && me.role !== 'guest' ? (
       <Music key={me.id} me={me} go={go} />
     ) : path === '/pensieve' && me.role !== 'guest' ? (

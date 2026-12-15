@@ -34,7 +34,6 @@ export function HomeBoard({
   panel,
   now,
   lost,
-  music,
   onDoor,
   onRing,
   onMemories,
@@ -46,7 +45,6 @@ export function HomeBoard({
   panel: WallPanel | null;
   now: Date;
   lost: string | null;
-  music: { busy: boolean; problem: string; onMedia: (entityId: string, action: 'play' | 'pause') => void };
   onDoor: (door: WallDoor) => void;
   onRing: (id: string) => void;
   /** Open the memories viewer on the photo at this address. */
@@ -69,7 +67,7 @@ export function HomeBoard({
       <WallHeader now={now} lost={lost} weather={blocks?.map?.weather} places={shown} title={wallTitleFor(panel)} />
       <TodayCard calendar={blocks?.calendar} now={now} />
       {shown.includes('dinner') ? <div className="wall-place" data-place="dinner"><DinnerLine dinner={blocks?.grocery?.dinner} day={day} /></div> : null}
-      <MusicCard map={blocks?.map} busy={music.busy} problem={music.problem} onMedia={music.onMedia} />
+      <MusicCard />
       <TasksCard board={blocks?.tasks} onRing={onRing} countdowns={blocks?.calendar?.countdowns} now={now} places={shown} />
       {shown.includes('note') ? <div className="wall-place" data-place="note"><NoteSlip note={blocks?.owlery?.note} onOpen={() => onNote?.()} /></div> : null}
       <PhotoCard block={blocks?.pensieve} index={turn} onOpen={onMemories} />

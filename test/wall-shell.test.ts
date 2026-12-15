@@ -8,12 +8,11 @@ import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createAnswerOrder } from '../client/src/answer-order.ts';
-import type { MapDevice, MapPanelBlock, TasksBoard } from '../client/src/api.ts';
+import type { TasksBoard } from '../client/src/api.ts';
 import type { WallDoor, WallPanel, WallViewHostProps } from '../client/src/wall/contract.ts';
 import { createPanelReader } from '../client/src/wall/home/reader.ts';
 import { TasksCard } from '../client/src/wall/home/TasksCard.tsx';
 import { WallViewHost } from '../client/src/wall/views/WallViewHost.tsx';
-import { runWallMedia } from '../client/src/wall/WallPage.tsx';
 
 const flush = async () => { for (let i = 0; i < 8; i += 1) await Promise.resolve(); };
 

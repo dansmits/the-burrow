@@ -189,7 +189,7 @@ describe('ISC-12 Yours today: only what needs her, morning before evening', () =
       prayer: { carrying: 0, today: { dealt: false, cards: 0, prayed: 0, done: false } },
       school: { enabled: false, admin: false, latest_grade: null },
       tasks: { day: '2026-10-24', current_part: 'morning', user_id: 'u', read_aloud: false, items: [] },
-      map: { candles: 0, quiet: true },
+      map: { quiet: true },
       training: null,
       typing: { on_board: true, best_this_week: null, gain: null, status: 'none' },
       grocery: { needs: 4 },
@@ -200,7 +200,7 @@ describe('ISC-12 Yours today: only what needs her, morning before evening', () =
 
   test('the words the old home said and the new one never does, over a busy corpus', () => {
     const corpus: HomeWidgets[] = [
-      { map: { candles: 0, quiet: true }, tasks: { day: '2026-10-24', current_part: 'morning', user_id: 'u', read_aloud: false, items: [] }, typing: { on_board: true, best_this_week: null, gain: null, status: 'none' } },
+      { map: { quiet: true }, tasks: { day: '2026-10-24', current_part: 'morning', user_id: 'u', read_aloud: false, items: [] }, typing: { on_board: true, best_this_week: null, gain: null, status: 'none' } },
       { devotions: READING, scriptorium: VERSES, prayer: { carrying: 7, today: { dealt: false, cards: 0, prayed: 0, done: false } }, owlery: { sealed: 3 }, grocery: { needs: 5 }, telly: TELLY_ON },
       { devotions: { ...READING, finished: true } },
     ];

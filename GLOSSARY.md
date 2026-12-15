@@ -45,8 +45,8 @@ Shared household favorite tracks and playlists (`music_hearts`) and per-person d
 **Pensieve & The Daily Burrow** (`pensieve`):
 On-This-Day family photo memories, face rings (`pensieve_faces`), and the moving-photo broadsheet front page on the kitchen wall.
 
-**The Marauder's Map** (`map`):
-The two-floor etched-ink architectural house map (`map_entities`, `map_spells`), room candles, timers, and header weather.
+**The House** (`map`):
+The house's look (`map_look`), the wall's House dashboard of Home Assistant entities (`map_house`), the parents' dinner call, timers, and header weather. The Marauder's Map that once lived here was retired.
 
 ### Tasks & Burrow Koin (`tasks`)
 

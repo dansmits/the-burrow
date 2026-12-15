@@ -6,22 +6,17 @@
  *   1. data/family.json (and data/family.local.json when present) schema
  *      (non-empty houseName, dailyTitle, coinName, members array with unique
  *      usernames and valid roles/PINs, accepting admin/member and parent/child).
- *   2. Every room in ROOMS (server/modules/map/rooms.ts) has matching geometry
- *      in MAP_PLAN (server/modules/map/plan.ts) and an SVG file at
- *      client/public/map/plan/rooms/<id>.svg.
- *   3. All CSS files under client/src/ contain zero `transition:[^;]*background`
+ *   2. All CSS files under client/src/ contain zero `transition:[^;]*background`
  *      rules and zero raw hex color literals outside design/tokens.css.
- *   4. AGENTS.md references existing file paths (including
+ *   3. AGENTS.md references existing file paths (including
  *      client/src/screens/Home.tsx and client/src/screens/Panel.tsx) and valid
  *      SQLite table names from the repository schema.
- *   5. TypeScript type-check (`bunx tsc --noEmit`).
+ *   4. TypeScript type-check (`bunx tsc --noEmit`).
  *
  * Flags:
  *   --media-clean           Verify no forbidden private paths exist and no file
  *                           under client/public/, data/, or docs/ carries camera
  *                           EXIF Make, Model, or GPS metadata.
- *   --check-room-id <id>    Verify a specific room ID exists in ROOMS, MAP_PLAN,
- *                           and client/public/map/plan/rooms/<id>.svg.
  *   --check-css-file <path> Check a specific CSS file for forbidden background
  *                           transitions or raw hex color literals.
  *   --family-file <path>    Validate a specific family.json path.
@@ -30,14 +25,12 @@
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, relative, resolve } from 'node:path';
-import { ROOMS } from '../server/modules/map/rooms.ts';
-import { MAP_PLAN } from '../server/modules/map/plan.ts';
 import { normalizeFamilyRole } from '../server/seed.ts';
 
 const REPO_ROOT = resolve(import.meta.dir, '..');
 
 export interface VerifyIssue {
-  check: 'family' | 'map' | 'css' | 'media' | 'agents' | 'tsc';
+  check: 'family' | 'css' | 'media' | 'agents' | 'tsc';
   message: string;
 }
 
@@ -157,55 +150,6 @@ export function verifyFamilyJson(familyPath?: string, rootDir = REPO_ROOT): Veri
   if (existsSync(localPath)) {
     issues.push(...validateSingleFamilyFile(localPath, 'data/family.local.json'));
   }
-  return issues;
-}
-
-export function verifyMapRooms(extraRoomIds: string[] = [], rootDir = REPO_ROOT): VerifyIssue[] {
-  const issues: VerifyIssue[] = [];
-  const planRooms = (MAP_PLAN as any)?.rooms ?? {};
-  const roomIdsInList = new Set(ROOMS.map((r) => r.id));
-
-  const targets = [
-    ...ROOMS.map((r) => r.id),
-    ...extraRoomIds,
-  ];
-
-  if (targets.length === 0) {
-    issues.push({ check: 'map', message: 'ROOMS in server/modules/map/rooms.ts is empty' });
-  }
-
-  for (const id of targets) {
-    if (!roomIdsInList.has(id)) {
-      issues.push({ check: 'map', message: `Room "${id}" is not registered in ROOMS (server/modules/map/rooms.ts)` });
-    }
-    const geom = planRooms[id];
-    if (!geom) {
-      issues.push({ check: 'map', message: `Room "${id}" is missing geometry in MAP_PLAN.rooms (server/modules/map/plan.ts)` });
-    } else {
-      if (geom.floor !== 1 && geom.floor !== 2) {
-        issues.push({ check: 'map', message: `Room "${id}" has invalid floor "${String(geom.floor)}" in MAP_PLAN` });
-      }
-      if (typeof geom.center?.x !== 'number' || typeof geom.center?.y !== 'number') {
-        issues.push({ check: 'map', message: `Room "${id}" is missing numeric center.{x,y} in MAP_PLAN` });
-      }
-    }
-    const svgPath = join(rootDir, 'client', 'public', 'map', 'plan', 'rooms', `${id}.svg`);
-    if (!existsSync(svgPath)) {
-      issues.push({
-        check: 'map',
-        message: `Room "${id}" is missing SVG file at client/public/map/plan/rooms/${id}.svg`,
-      });
-    } else {
-      const content = readFileSync(svgPath, 'utf8');
-      if (!content.includes('<svg')) {
-        issues.push({
-          check: 'map',
-          message: `client/public/map/plan/rooms/${id}.svg does not contain a valid <svg> element`,
-        });
-      }
-    }
-  }
-
   return issues;
 }
 
@@ -510,7 +454,6 @@ export function verifyTypecheck(rootDir = REPO_ROOT): VerifyIssue[] {
 }
 
 function parseArgs(argv: string[]) {
-  const checkRoomIds: string[] = [];
   const checkCssFiles: string[] = [];
   let familyFile: string | undefined;
   let mediaClean = false;
@@ -522,10 +465,6 @@ function parseArgs(argv: string[]) {
       mediaClean = true;
     } else if (arg === '--no-tsc') {
       noTsc = true;
-    } else if (arg === '--check-room-id' && argv[i + 1]) {
-      checkRoomIds.push(argv[++i]!);
-    } else if (arg.startsWith('--check-room-id=')) {
-      checkRoomIds.push(arg.slice('--check-room-id='.length));
     } else if (arg === '--check-css-file' && argv[i + 1]) {
       checkCssFiles.push(argv[++i]!);
     } else if (arg.startsWith('--check-css-file=')) {
@@ -537,24 +476,23 @@ function parseArgs(argv: string[]) {
     }
   }
 
-  return { checkRoomIds, checkCssFiles, familyFile, mediaClean, noTsc };
+  return { checkCssFiles, familyFile, mediaClean, noTsc };
 }
 
 if (import.meta.main) {
   const opts = parseArgs(process.argv.slice(2));
   const issues: VerifyIssue[] = [];
 
-  if (opts.mediaClean && opts.checkRoomIds.length === 0 && opts.checkCssFiles.length === 0 && !opts.familyFile) {
+  if (opts.mediaClean && opts.checkCssFiles.length === 0 && !opts.familyFile) {
     issues.push(...verifyMediaClean(REPO_ROOT));
   } else {
     issues.push(...verifyFamilyJson(opts.familyFile ? resolve(opts.familyFile) : undefined, REPO_ROOT));
-    issues.push(...verifyMapRooms(opts.checkRoomIds, REPO_ROOT));
     issues.push(...verifyClientCss(opts.checkCssFiles, REPO_ROOT));
     issues.push(...verifyAgentsDoc(REPO_ROOT));
     if (opts.mediaClean) {
       issues.push(...verifyMediaClean(REPO_ROOT));
     }
-    if (!opts.noTsc && opts.checkRoomIds.length === 0 && opts.checkCssFiles.length === 0) {
+    if (!opts.noTsc && opts.checkCssFiles.length === 0) {
       issues.push(...verifyTypecheck(REPO_ROOT));
     }
   }
@@ -567,5 +505,5 @@ if (import.meta.main) {
     process.exit(1);
   }
 
-  console.log('verify-custom PASSED: family.json, Map rooms/SVGs, client CSS tokens, AGENTS.md, and checks clean.');
+  console.log('verify-custom PASSED: family.json, client CSS tokens, AGENTS.md, and checks clean.');
 }
