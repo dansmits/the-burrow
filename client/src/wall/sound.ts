@@ -5,7 +5,9 @@
  *   click — every everyday and seasonal look: a soft, dry click.
  *   hud   — Workshop: a quick rising holographic chirp, a lab display answering.
  *   yard  — Backyard: a bouncy cartoon pop.
- *   chime — a fairytale look: a small bell with a sparkle on top.
+ *   chime — Briar Rose (fairytale): a music-box tine with a fairy-dust sparkle.
+ *           Each tap is the next note of a short pentatonic phrase, so a run of
+ *           taps plays a little tune; after a pause it starts the phrase again.
  *
  * Every sound is synthesized here with the Web Audio API — no recordings, so
  * nothing in the repository is anyone else's sound. Each is under a fifth of a
@@ -50,6 +52,50 @@ function audio(): AudioContext | null {
     return null;
   }
   return ctx;
+}
+
+/**
+ * Briar Rose's phrase: G major pentatonic, rising and falling back (G5 B5 D6
+ * E6 D6 B5). Pentatonic so any two neighbouring taps sound sweet together, and
+ * an arc, not a melody anyone owns.
+ */
+export const BRIAR_PHRASE = [783.99, 987.77, 1174.66, 1318.51, 1174.66, 987.77] as const;
+
+/** A pause this long (ms) starts the phrase again from its first note. */
+export const PHRASE_RESET_MS = 1500;
+
+/** One sound in a tap: an enveloped oscillator, or a burst of filtered noise. */
+export type TapPart =
+  | { kind: 'tone'; type: OscillatorType; from: number; to: number; at: number; length: number; level: number }
+  | { kind: 'tick'; at: number; length: number; freq: number; level: number };
+
+/**
+ * Briar Rose's tap on one note: a music-box tine (the note, ringing), the
+ * tine's own bright inharmonic ping at the pluck, two grace sparkles an octave
+ * and a twelfth above, and a breath of high shimmer. Quiet, and gone in a
+ * third of a second.
+ */
+export function briarTap(note: number): TapPart[] {
+  return [
+    { kind: 'tone', type: 'sine', from: note, to: note, at: 0, length: 0.34, level: 0.075 },
+    { kind: 'tone', type: 'sine', from: note * 2, to: note * 2, at: 0, length: 0.16, level: 0.02 },
+    { kind: 'tone', type: 'sine', from: note * 6.27, to: note * 6.27, at: 0, length: 0.035, level: 0.012 },
+    { kind: 'tone', type: 'triangle', from: note * 2, to: note * 2.01, at: 0.035, length: 0.09, level: 0.016 },
+    { kind: 'tone', type: 'triangle', from: note * 3, to: note * 3.02, at: 0.07, length: 0.08, level: 0.011 },
+    { kind: 'tick', at: 0.01, length: 0.06, freq: 7200, level: 0.05 },
+  ];
+}
+
+let phraseStep = 0;
+let lastTapAt = -Infinity;
+
+/** The note for a tap at `nowMs`: the phrase's next one, or its first after a pause. */
+export function nextBriarNote(nowMs: number): number {
+  if (nowMs - lastTapAt > PHRASE_RESET_MS) phraseStep = 0;
+  lastTapAt = nowMs;
+  const note = BRIAR_PHRASE[phraseStep % BRIAR_PHRASE.length]!;
+  phraseStep += 1;
+  return note;
 }
 
 /** One enveloped oscillator: attack in 3 ms, then an exponential fall to silence. */
@@ -109,9 +155,10 @@ export function playTap(voice: TapVoice): void {
       tone(a, out, 'sine', 460, 610, t + 0.09, 0.07, 0.07);
       tick(a, out, t, 0.008, 1400, 0.12);
     } else if (voice === 'chime') {
-      tone(a, out, 'sine', 1568, 1568, t, 0.32, 0.07);
-      tone(a, out, 'sine', 2349, 2349, t + 0.01, 0.24, 0.04);
-      tone(a, out, 'sine', 3136, 3136, t + 0.06, 0.16, 0.025);
+      for (const part of briarTap(nextBriarNote(performance.now()))) {
+        if (part.kind === 'tone') tone(a, out, part.type, part.from, part.to, t + part.at, part.length, part.level);
+        else tick(a, out, t + part.at, part.length, part.freq, part.level);
+      }
     }
   } catch {
     // A browser that refuses one node refuses quietly.
