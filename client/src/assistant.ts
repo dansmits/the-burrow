@@ -23,8 +23,8 @@ export function rememberedAssistantName(): string {
 
 let current = rememberedAssistantName();
 
-/** How the wall draws her orb: the gold orb, or the ringed HUD with her name across it. */
-export type AssistantOrb = 'classic' | 'hud';
+/** How the wall draws her orb: the gold orb, the ringed HUD with her name across it, or three fairy lights. */
+export type AssistantOrb = 'classic' | 'hud' | 'fairies';
 
 /** The orb this browser last heard the house ask for, or the gold one. */
 export function rememberedAssistantOrb(): AssistantOrb {
@@ -33,7 +33,7 @@ export function rememberedAssistantOrb(): AssistantOrb {
 
 let orb: AssistantOrb = rememberedAssistantOrb();
 
-/** The theme the house wears; the Workshop look always draws the HUD orb. */
+/** The theme the house wears; Workshop always draws the HUD orb, Briar Rose the three fairies. */
 let houseTheme = typeof document === 'undefined' ? '' : document.documentElement.dataset.theme ?? '';
 
 /** Take the house's theme from a read (the wall's panel), for the orb. */
@@ -41,8 +41,9 @@ export function setHouseTheme(theme: string | undefined | null): void {
   houseTheme = theme ?? '';
 }
 
-/** The orb the dock draws: the house's choice, or the HUD whenever the house wears Workshop. */
+/** The orb the dock draws: the fairies whenever the house wears Briar Rose, the HUD in Workshop, else the house's choice. */
 export function assistantOrb(): AssistantOrb {
+  if (houseTheme === 'fairytale') return 'fairies';
   return orb === 'hud' || houseTheme === 'workshop' ? 'hud' : 'classic';
 }
 

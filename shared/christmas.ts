@@ -5,12 +5,12 @@
  * works without the seasonal Christmas module.
  */
 
-export const SEASON_NAMES = ['base', 'halloween', 'christmas', 'spring', 'summer', 'fall', 'workshop', 'backyard'] as const;
+export const SEASON_NAMES = ['base', 'halloween', 'christmas', 'spring', 'summer', 'fall', 'workshop', 'backyard', 'fairytale'] as const;
 export type SeasonName = (typeof SEASON_NAMES)[number];
 export const SEASON_THEMES = SEASON_NAMES;
 export type SeasonTheme = SeasonName;
 
-export const THEME_NAMES = ['base', 'halloween', 'christmas', 'christmas-evergreen', 'christmas-gingerbread', 'spring', 'summer', 'fall', 'workshop', 'backyard'] as const;
+export const THEME_NAMES = ['base', 'halloween', 'christmas', 'christmas-evergreen', 'christmas-gingerbread', 'spring', 'summer', 'fall', 'workshop', 'backyard', 'fairytale'] as const;
 export type ThemeName = (typeof THEME_NAMES)[number];
 
 /** Every theme word design/tokens.css paints, and the season each belongs to (the Christmas looks are Christmas). */

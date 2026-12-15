@@ -26,6 +26,37 @@
   background-position: 0 0;
 }
 
+:root[data-theme="fairytale"] .app.panel.wall {
+  /* Briar Rose: stars in a plum evening under a rosier sky. */
+  background-image:
+    radial-gradient(circle at 12% 18%, var(--rose-star) 0 1.2px, transparent 2px),
+    radial-gradient(circle at 78% 9%, var(--rose-star) 0 1.4px, transparent 2px),
+    radial-gradient(circle at 52% 14%, var(--rose-star-2) 0 1.2px, transparent 2px),
+    radial-gradient(circle at 33% 6%, var(--rose-star) 0 1px, transparent 2px),
+    radial-gradient(ellipse 1000px 460px at 50% 0%, var(--rose-blush), transparent 70%),
+    linear-gradient(180deg, var(--rose-sky) 0%, var(--bg) 45%, var(--bg-2) 100%);
+  background-size: 300px 220px, 380px 260px, 260px 200px, 340px 240px, auto, auto;
+  background-position: 0 0, 40px 30px, 120px 10px, 200px 60px, 0 0, 0 0;
+  background-repeat: repeat, repeat, repeat, repeat, no-repeat, no-repeat;
+}
+/* On the home board only, the gown's layered hem, three rows of pink scallops,
+   along the foot behind the dock (a door's own words sit in that strip). */
+:root[data-theme="fairytale"] .app.panel.wall[data-wall-view="home"] {
+  background-image:
+    radial-gradient(circle at 50% 0, var(--gown-4) 0 38px, transparent 39px),
+    radial-gradient(circle at 50% 0, var(--gown-3) 0 38px, transparent 39px),
+    radial-gradient(circle at 50% 0, var(--gown-2) 0 38px, transparent 39px),
+    radial-gradient(circle at 12% 18%, var(--rose-star) 0 1.2px, transparent 2px),
+    radial-gradient(circle at 78% 9%, var(--rose-star) 0 1.4px, transparent 2px),
+    radial-gradient(circle at 52% 14%, var(--rose-star-2) 0 1.2px, transparent 2px),
+    radial-gradient(circle at 33% 6%, var(--rose-star) 0 1px, transparent 2px),
+    radial-gradient(ellipse 1000px 460px at 50% 0%, var(--rose-blush), transparent 70%),
+    linear-gradient(180deg, var(--rose-sky) 0%, var(--bg) 45%, var(--bg-2) 100%);
+  background-size: 80px 80px, 80px 80px, 80px 80px, 300px 220px, 380px 260px, 260px 200px, 340px 240px, auto, auto;
+  background-position: 0 1038px, 40px 1010px, 0 982px, 0 0, 40px 30px, 120px 10px, 200px 60px, 0 0, 0 0;
+  background-repeat: repeat-x, repeat-x, repeat-x, repeat, repeat, repeat, repeat, no-repeat, no-repeat;
+}
+
 :root[data-theme="spring"] .app.panel.wall {
   background-image:
     radial-gradient(circle at 20% 30%, var(--season-a) 0 5px, transparent 6px),

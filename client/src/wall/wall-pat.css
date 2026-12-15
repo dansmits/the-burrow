@@ -428,7 +428,81 @@
 .wall-pat-button[data-pat-status="muted"] .wall-pat-hud-core::after,
 .wall-pat-button[data-pat-status="nohouse"] .wall-pat-hud-core::after { animation: none; }
 
+/* ---------- the three-fairy orb (assistantOrb "fairies", Briar Rose) ----------
+   Approved mockup var/mockup-theme-fairytale.html: three lights circle a gold
+   core on a dashed orbit. Only transforms and opacity move; every colour is a
+   --pat-fae-* token. */
+.wall-pat-fae {
+  position: relative;
+  flex: none;
+  width: 136px;
+  height: 136px;
+}
+.wall-pat-fae > i,
+.wall-pat-fae-ring { position: absolute; border-radius: 50%; }
+.wall-pat-fae-orbit { inset: 0; border: 1px dashed var(--pat-fae-orbit); }
+.wall-pat-fae-core {
+  inset: 26px;
+  background: radial-gradient(circle at 40% 35%, var(--pat-fae-core-1), var(--pat-fae-core-2) 45%, var(--pat-fae-core-3) 70%, transparent 72%);
+  box-shadow: 0 0 34px var(--pat-fae-glow);
+  animation: wall-pat-breathe 3.2s ease-in-out infinite;
+}
+.wall-pat-fae-trail {
+  inset: 6px;
+  background: conic-gradient(from 0deg, transparent 0 20%, var(--pat-fae-rose) 30%, transparent 33% 53%, var(--pat-fae-leaf) 63%, transparent 66% 86%, var(--pat-fae-sky) 96%, transparent);
+  -webkit-mask: radial-gradient(circle, transparent 58%, black 60%, black 66%, transparent 68%);
+  mask: radial-gradient(circle, transparent 58%, black 60%, black 66%, transparent 68%);
+  opacity: .4;
+}
+.wall-pat-fae-ring { inset: 0; }
+.wall-pat-fae-trail,
+.wall-pat-fae-ring { animation: wall-pat-run 9s linear infinite; will-change: transform; }
+.wall-pat-fae-light {
+  position: absolute;
+  left: 55px;
+  top: -6px;
+  width: 26px;
+  height: 26px;
+  transform-origin: 13px 74px;
+}
+.wall-pat-fae-light[data-fae="rose"] { color: var(--pat-fae-rose); }
+.wall-pat-fae-light[data-fae="leaf"] { color: var(--pat-fae-leaf); transform: rotate(120deg); }
+.wall-pat-fae-light[data-fae="sky"]  { color: var(--pat-fae-sky); transform: rotate(240deg); }
+/* Each light: a glow in its own colour and a pair of pale wings across it. */
+.wall-pat-fae-light::before {
+  content: '';
+  position: absolute;
+  inset: -10px;
+  border-radius: 50%;
+  background: radial-gradient(circle, currentColor 0 22%, transparent 70%);
+}
+.wall-pat-fae-light::after {
+  content: '';
+  position: absolute;
+  left: -14px;
+  top: 4px;
+  width: 54px;
+  height: 16px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 25% 50%, var(--pat-fae-wing), transparent 60%), radial-gradient(ellipse at 75% 50%, var(--pat-fae-wing), transparent 60%);
+  opacity: .65;
+}
+.wall-pat-fae .wall-pat-orb-mark { left: 22px; right: 22px; top: 63px; }
+.wall-pat-button[data-pat-status="active"] .wall-pat-fae-trail,
+.wall-pat-button[data-pat-status="active"] .wall-pat-fae-ring { animation-duration: 2.4s; }
+.wall-pat-button[data-pat-status="active"] .wall-pat-fae-core { box-shadow: 0 0 60px var(--pat-fae-core-2); }
+/* Not able to answer here: the fairies hold still and dim, like the gold orb. */
+.wall-pat-button[data-pat-status="away"] .wall-pat-fae,
+.wall-pat-button[data-pat-status="waiting"] .wall-pat-fae,
+.wall-pat-button[data-pat-status="muted"] .wall-pat-fae,
+.wall-pat-button[data-pat-status="nohouse"] .wall-pat-fae { opacity: .6; }
+.wall-pat-button[data-pat-status="away"] .wall-pat-fae *,
+.wall-pat-button[data-pat-status="waiting"] .wall-pat-fae *,
+.wall-pat-button[data-pat-status="muted"] .wall-pat-fae *,
+.wall-pat-button[data-pat-status="nohouse"] .wall-pat-fae * { animation: none; }
+
 @media (prefers-reduced-motion: reduce) {
+  .wall-pat-fae *,
   .wall-pat-pulse,
   .wall-pat-spin,
   .wall-pat-bars i,

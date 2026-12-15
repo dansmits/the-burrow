@@ -193,7 +193,7 @@ export function PatButtonView({ state, onTap }: { state: PatState; onTap: () => 
       aria-label={`${assistantName()}: ${line}`}
       onClick={onTap}
     >
-      {orb === 'hud' ? <HudOrb /> : (
+      {orb === 'hud' ? <HudOrb /> : orb === 'fairies' ? <FairyOrb /> : (
         <span className="wall-pat-orb" aria-hidden="true">
           <i className="wall-pat-orb-halo" />
           <i className="wall-pat-orb-mark" />
@@ -238,6 +238,28 @@ function HudOrb() {
       </svg>
       <i className="wall-pat-hud-core" />
       <b className="wall-pat-hud-name" data-letters={Math.min(8, Math.max(1, initials.length / 2))}>{initials}</b>
+      <i className="wall-pat-orb-mark" />
+    </span>
+  );
+}
+
+/**
+ * The three-fairy orb (assistantOrb "fairies", Briar Rose; approved mockup
+ * var/mockup-theme-fairytale.html): three lights, rose, leaf and sky, circle a
+ * golden core on a dashed orbit, faster while she listens or speaks. Original
+ * drawing in CSS; every colour is a --pat-fae-* token (wall-pat.css).
+ */
+function FairyOrb() {
+  return (
+    <span className="wall-pat-fae" aria-hidden="true">
+      <i className="wall-pat-fae-orbit" />
+      <i className="wall-pat-fae-trail" />
+      <i className="wall-pat-fae-core" />
+      <span className="wall-pat-fae-ring">
+        <i className="wall-pat-fae-light" data-fae="rose" />
+        <i className="wall-pat-fae-light" data-fae="leaf" />
+        <i className="wall-pat-fae-light" data-fae="sky" />
+      </span>
       <i className="wall-pat-orb-mark" />
     </span>
   );

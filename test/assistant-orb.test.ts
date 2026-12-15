@@ -99,3 +99,21 @@ test('eight letters get the smallest size so they still fit across the orb', () 
   setAssistantFrom({ assistantName: 'Margaret', assistantOrb: 'hud' });
   expect(button()).toContain('data-letters="8"');
 });
+
+test('Briar Rose draws the three-fairy orb, whatever orb the house chose; leaving it gives the orb back', async () => {
+  const { setHouseTheme } = await import('../client/src/assistant.ts');
+  try {
+    setHouseTheme('fairytale');
+    setAssistantOrb('hud');
+    expect(assistantOrb()).toBe('fairies');
+    const html = button();
+    expect(html).toContain('data-pat-orb="fairies"');
+    expect(html.match(/class="wall-pat-fae-light"/g)).toHaveLength(3);
+    for (const fairy of ['rose', 'leaf', 'sky']) expect(html).toContain(`data-fae="${fairy}"`);
+    expect(html).not.toContain('wall-pat-hud');
+    setHouseTheme('base');
+    expect(assistantOrb()).toBe('hud');
+  } finally {
+    setHouseTheme(undefined);
+  }
+});

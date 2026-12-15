@@ -20,7 +20,7 @@ describe('which look draws which way', () => {
     expect(glyphStyle('workshop')).toBe('hud');
     expect(glyphStyle('backyard')).toBe('yard');
     expect(glyphStyle('fairytale')).toBe('fairy');
-    for (const theme of THEME_NAMES.filter((t) => t !== 'workshop' && t !== 'backyard')) expect(glyphStyle(theme)).toBe('classic');
+    for (const theme of THEME_NAMES.filter((t) => t !== 'workshop' && t !== 'backyard' && t !== 'fairytale')) expect(glyphStyle(theme)).toBe('classic');
     expect(glyphStyle(undefined)).toBe('classic');
   });
 
