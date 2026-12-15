@@ -47,6 +47,7 @@ import { firstPanelAnswer, withLaneFields } from '../../lib/lane-seams.ts';
 import * as timerStart from './timer-start.ts';
 import * as weather from './weather.ts';
 import { houseControlRoutes } from './controls.ts';
+import { exportHouse, HOUSE_MIGRATION, housePanelApi, houseRoutes, restoreHouse } from './house.ts';
 import { dinnerControl, dinnerRoute, isDinnerScript } from './dinner.ts';
 import { sonosMembers } from './music.ts';
 import {
@@ -291,6 +292,7 @@ function exportMap(db: DB): ExportFile[] {
       content: JSON.stringify(dogSightings, null, 2) + '\n',
     },
     ...exportLook(db),
+    ...exportHouse(db),
   ];
 }
 
@@ -304,6 +306,7 @@ function exportMap(db: DB): ExportFile[] {
 function restoreMap(db: DB, files: readonly ExportFile[]): void {
   // The house's look stands on its own: an export may carry it with or without a plan.
   restoreLook(db, files);
+  restoreHouse(db, files);
   const KNOWN = new Set<string>([MAP_LAYOUT_VERSION_V1, MAP_LAYOUT_VERSION_V2, MAP_LAYOUT_VERSION]);
   // The envelope format arrived with v2, so only v2 exports (main's writer
   // before the same-walls layout) and today's v3 exports can carry one.
@@ -1504,6 +1507,12 @@ function panelDevice(db: DB, entityId: unknown): void {
 }
 
 async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
+  const house = await housePanelApi(ctx, {
+    homeAssistant,
+    wallAllowed: (c) => inNets(c.ip || '127.0.0.1', wallNets() ?? '127.0.0.1,::1'),
+    panelActor: PANEL_ACTOR,
+  });
+  if (house) return house;
   if (ctx.method === 'GET' && ctx.subPath === '/state') {
     const client = await homeAssistant();
     return json(anonymousPanelState(ctx.db, client));
@@ -1669,6 +1678,7 @@ export const map: BurrowModule = {
       name: 'map/013_look.sql',
       sql: readFileSync(join(import.meta.dir, 'migrations', '013_look.sql'), 'utf8'),
     },
+    HOUSE_MIGRATION,
   ],
 
   // The house's look (Wall settings → Theme) is the season every surface wears.
@@ -1677,6 +1687,7 @@ export const map: BurrowModule = {
   routes: [
     dinnerRoute,
     ...lookRoutes,
+    ...houseRoutes({ homeAssistant }),
     ...houseControlRoutes({ homeAssistant, current: currentHomeAssistant, person: mine,
       actor: ctx => actorKey(ctx.actor), spells: visibleMapSpells,
       devices: (db, client, adults) => mapEntities(db, true).map(row => mapDevice(row, client?.getState(row.entity_id), client, adults)),
