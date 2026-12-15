@@ -28,13 +28,14 @@
 import type { DB } from '../../db.ts';
 import { audit } from '../../audit.ts';
 import { agentPerson } from '../../actor.ts';
-import { badRequest } from '../../lib/http.ts';
+import { badRequest, json, notFound } from '../../lib/http.ts';
 import { patDoor } from '../../lib/pat.ts';
 import { isDemoMode } from '../../demo/index.ts';
 import { now } from '../../lib/ids.ts';
 import { encodeMarker } from '../../lib/marker.ts';
 import { exactKeys, markerRowsByLine, remapUser, validDay, validIso } from '../../lib/restore.ts';
-import type { Ctx, ExportFile, RestorePeople, Route, ViewCtx } from '../../module.ts';
+import type { Ctx, ExportFile, PanelApiCtx, RestorePeople, Route, ViewCtx } from '../../module.ts';
+import { inNets } from '../../lib/nets.ts';
 import { houseTimeZone } from '../calendar/time.ts';
 
 /** The days a dinner may be set for: today and the next seven (ISC-91). */
@@ -44,7 +45,7 @@ export const DISH_MAX = 60;
 /** How many dishes the phone offers as "had before". */
 export const RECENT_DISHES = 8;
 
-export type DinnerVia = 'phone' | 'voice';
+export type DinnerVia = 'phone' | 'voice' | 'wall';
 export type GroceryDinner = { day: string; dish: string };
 
 // ---------------------------------------------------------------- the house day
@@ -143,7 +144,8 @@ export function saidBack(day: string, today: string, dish: string): string {
 
 // ---------------------------------------------------------------- the store
 
-type DinnerRow = { day: string; dish: string; via: DinnerVia; set_by: string; set_at: string };
+/** `set_by` is null only for a dinner written at the kitchen wall, which is no one's (004_dinner_wall.sql). */
+type DinnerRow = { day: string; dish: string; via: DinnerVia; set_by: string | null; set_at: string };
 
 /** The dinners set for today and the next seven days, by day; a day with none is absent. */
 export function dinnersAhead(db: DB, today: string): GroceryDinner[] {
@@ -193,7 +195,7 @@ function setter(ctx: Ctx): string {
 
 /** The phone's view: the window, each day with its line or none, and the dishes had before. */
 function dinnerState(db: DB, today: string) {
-  const set = new Map(
+  const set = new Map<string, { day: string; dish: string; via: DinnerVia | null }>(
     db
       .query<{ day: string; dish: string; via: DinnerVia }, [string, string]>(
         'SELECT day, dish, via FROM grocery_dinners WHERE day >= ? AND day <= ?',
@@ -201,6 +203,10 @@ function dinnerState(db: DB, today: string) {
       .all(today, addDays(today, DINNER_DAYS_AHEAD))
       .map((row) => [row.day, row]),
   );
+  // The demo's sample dinners (dinnersAhead), shown in memory only while the house has never set one.
+  if (set.size === 0) {
+    for (const { day, dish } of dinnersAhead(db, today)) set.set(day, { day, dish, via: null });
+  }
   const before = db
     .query<{ dish: string }, [string]>('SELECT dish FROM grocery_dinners WHERE day < ? ORDER BY day DESC')
     .all(today)
@@ -300,7 +306,7 @@ export function exportDinners(db: DB): ExportFile[] {
     // guests: export/restore/migration: household-readable durable content preserves authors
     .query<DinnerRow, []>(
       `SELECT d.day, d.dish, d.via, u.name AS set_by, d.set_at
-         FROM grocery_dinners d JOIN users u ON u.id = d.set_by
+         FROM grocery_dinners d LEFT JOIN users u ON u.id = d.set_by
         ORDER BY d.day`,
     )
     .all();
@@ -308,7 +314,7 @@ export function exportDinners(db: DB): ExportFile[] {
   const inline = (value: string) => value.replace(/\s+/g, ' ').trim();
   const body = rows.map((row) =>
     `## ${row.day}\n\n${inline(row.dish)}\n\n` +
-    `- Set by: ${inline(row.set_by)}, ${row.via === 'voice' ? 'said to Pat' : 'typed on a phone'}\n` +
+    `- Set by: ${row.set_by === null ? 'the kitchen wall' : `${inline(row.set_by)}, ${row.via === 'voice' ? 'said to Pat' : 'typed on a phone'}`}\n` +
     `- Set: ${row.set_at}\n\n` +
     `<!-- grocery-dinner:${encodeMarker(row)} -->`,
   ).join('\n\n');
@@ -322,7 +328,9 @@ export function readDinners(content: string, people: RestorePeople): DinnerRow[]
   return rows.map((row, index) => {
     const malformed = `grocery dinner marker ${index} is malformed`;
     if (!exactKeys(row, DINNER_KEYS) || !validDay(row.day) || typeof row.dish !== 'string'
-      || (row.via !== 'phone' && row.via !== 'voice') || !validIso(row.set_at)) {
+      || (row.via !== 'phone' && row.via !== 'voice' && row.via !== 'wall') || !validIso(row.set_at)
+      // A wall row names no one; every other row names its person.
+      || (row.via === 'wall') !== (row.set_by === null)) {
       throw new Error(malformed);
     }
     let dish: string;
@@ -333,9 +341,9 @@ export function readDinners(content: string, people: RestorePeople): DinnerRow[]
     }
     if (dish !== row.dish || days.has(row.day)) throw new Error(malformed);
     days.add(row.day);
-    const setBy = remapUser(people, row.set_by, malformed);
-    if (!setBy) throw new Error(malformed);
-    return { day: row.day, dish, via: row.via, set_by: setBy, set_at: row.set_at as string };
+    const setBy = row.via === 'wall' ? null : remapUser(people, row.set_by, malformed);
+    if (row.via !== 'wall' && !setBy) throw new Error(malformed);
+    return { day: row.day, dish, via: row.via, set_by: setBy ?? null, set_at: row.set_at as string };
   });
 }
 
@@ -345,4 +353,41 @@ export function insertDinners(db: DB, rows: readonly DinnerRow[]): void {
     db.query('INSERT INTO grocery_dinners (day, dish, via, set_by, set_at) VALUES (?, ?, ?, ?, ?)')
       .run(row.day, row.dish, row.via, row.set_by, row.set_at);
   }
+}
+
+// ---------------------------------------------------------------- the kitchen wall
+
+/**
+ * The wall's dinner week (approved mockup var/mockup-wall-next.html, frame C,
+ * Dan 2026-12-15), in place of the family's dry-erase board: read the window
+ * with the dishes had before, write a day, clear a day. Anyone at the wall may
+ * write, as anyone may write on a board, so no PIN; but only from the house's
+ * own network (BURROW_WALL_NETS): anywhere else these routes do not exist. A
+ * wall row names no person. `record` audits through the grocery module's
+ * panel actor, inside the write's own transaction.
+ */
+export async function dinnerPanelApi(
+  ctx: PanelApiCtx,
+  record: (action: string, target: string, meta: Record<string, unknown>) => void,
+): Promise<Response | null> {
+  const write = /^\/dinner\/([^/]+)$/.exec(ctx.subPath);
+  if (!(ctx.method === 'GET' && ctx.subPath === '/dinner') && !(write && (ctx.method === 'PUT' || ctx.method === 'DELETE'))) return null;
+  if (!inNets(ctx.ip, process.env.BURROW_WALL_NETS)) throw notFound('no such panel route');
+  const today = houseDayOf(clock());
+  if (ctx.method === 'GET') return json(dinnerState(ctx.db, today));
+  const day = dinnerDay(decodeURIComponent(write![1]!), today);
+  if (ctx.method === 'PUT') {
+    const body = await ctx.body<unknown>();
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw badRequest('dinner needs a line of words');
+    const dish = dishText((body as Record<string, unknown>).dish);
+    // The day and the way it was set; never the dish.
+    writeDinner(ctx.db, { day, dish, via: 'wall', set_by: null, set_at: now() },
+      () => record('grocery.dinner.set', day, { via: 'wall' }));
+    return json(dinnerState(ctx.db, today));
+  }
+  ctx.db.transaction(() => {
+    const cleared = ctx.db.query('DELETE FROM grocery_dinners WHERE day = ?').run(day).changes;
+    record('grocery.dinner.clear', day, { via: 'wall', cleared: cleared > 0 });
+  }).immediate();
+  return json(dinnerState(ctx.db, today));
 }

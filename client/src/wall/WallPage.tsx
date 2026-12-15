@@ -343,6 +343,7 @@ function WallStage() {
               under={memories !== null}
               pat={<PatButton />}
               places={placesOn}
+              onChanged={reload}
             />
           )
           : (

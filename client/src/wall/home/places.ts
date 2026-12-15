@@ -28,7 +28,6 @@ import { TODAY_BUDGET, TODAY_ROW_PX, type TodayRowKind } from './today.ts';
 import { createContext } from 'react';
 import type { CalendarCountdown, GroceryDinner, MapWeather, WallPerson } from '../../api.ts';
 import { comingCountdowns } from '../countdowns/countdowns.ts';
-import { dinnerOn } from '../dinner/dinner.ts';
 import { currentWeather } from '../weather/sky.ts';
 
 export const WALL_PLACE_IDS = ['weather', 'timer', 'note', 'dinner', 'countdown', 'koin', 'people'] as const;
@@ -72,7 +71,8 @@ export function wallPlacesToday(
   countdowns?: readonly CalendarCountdown[] | null,
 ): WallPlaceId[] {
   return on.filter((id) => {
-    if (id === 'dinner') return dinnerOn(dinner, day) !== null;
+    // Since the dinner week (2026-12-15) the line is always drawn while the grocery lane is on: it asks for a dinner when none is set.
+    if (id === 'dinner') return Array.isArray(dinner);
     if (id === 'countdown') return comingCountdowns(countdowns, day).length > 0;
     if (id === 'weather') return now !== undefined && currentWeather(weather, now) !== null;
     if (id === 'people') return facesChosen(people);

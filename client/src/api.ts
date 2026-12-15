@@ -802,6 +802,9 @@ export type MapWeather = {
   detail?: MapWeatherDetail;
 };
 export type MapPanelBlock = MapLiveState & { weather?: MapWeather };
+/** The dinner week as the wall reads it: today and the next seven days, and the dishes had before. */
+export type WallDinnerDay = { day: string; dish: string | null; via: 'phone' | 'voice' | 'wall' | null };
+export type WallDinnerState = { today: string; days: WallDinnerDay[]; recent: string[] };
 export type TrainingMeal = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 export type TrainingTrackerSet = {
   id: string;
@@ -3696,6 +3699,12 @@ export const api = {
   openTasksWall: (user_id: string, pin: string) => call<TaskWallOpen>('/api/panel/m/tasks/open', {method:'POST',body:JSON.stringify({user_id,pin})}),
   // Callers hold the session only in page memory. This helper never persists it.
   tasksWall: <T,>(path: string, wall_session: string, method='GET', body?: unknown) => call<T>(`/api/panel/m/tasks${path}`, {method,headers:{...(body === undefined ? {} : {'content-type':'application/json'}),'X-Burrow-Wall-Session':wall_session},...(body === undefined ? {} : {body:JSON.stringify(body)})}),
+  /** The wall's dinner week (approved mockup wall-next, frame C): the house network only, anywhere else a 404. */
+  panelDinner: () => call<WallDinnerState>('/api/panel/m/grocery/dinner'),
+  panelDinnerSet: (day: string, dish: string) =>
+    call<WallDinnerState>(`/api/panel/m/grocery/dinner/${encodeURIComponent(day)}`, { method: 'PUT', body: JSON.stringify({ dish }) }),
+  panelDinnerClear: (day: string) =>
+    call<WallDinnerState>(`/api/panel/m/grocery/dinner/${encodeURIComponent(day)}`, { method: 'DELETE' }),
   panelAddGroceryItem: (name: string, qty_note?: string) =>
     call<GroceryPanelItem>('/api/panel/m/grocery/items', {
       method: 'POST',

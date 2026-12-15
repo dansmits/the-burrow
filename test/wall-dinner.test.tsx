@@ -17,7 +17,7 @@ import { todayCard } from '../client/src/wall/home/today.ts';
 import { HomeBoard } from '../client/src/wall/home/HomeBoard.tsx';
 import { todaysPanel } from '../client/src/wall/home/reader.ts';
 import { houseDay } from '../client/src/wall/home/header.ts';
-import { WALL_PLACES, wallPlacesOn } from '../client/src/wall/home/places.ts';
+import { TODAY_BUDGET_WITH_DINNER, WALL_PLACES, wallPlacesOn } from '../client/src/wall/home/places.ts';
 import { DinnerLine, READY as LINE_READY } from '../client/src/wall/dinner/DinnerLine.tsx';
 import { DayDinner, READY as DAY_READY } from '../client/src/wall/dinner/DayDinner.tsx';
 import { DISH_SIZES, dinnerOn } from '../client/src/wall/dinner/dinner.ts';
@@ -89,17 +89,17 @@ describe('ISC-92 shows: today\'s dinner on the Today card, its Week day and the 
 
   test('shows: the Today card\'s foot carries the kit\'s dinner mark, DINNER in words and tonight\'s dish', () => {
     const line = unhoisted(html(createElement(DinnerLine, { dinner: DINNERS, day: DAY })));
-    expect(line).toBe(
-      `<p class="wall-dinner" data-dinner="${DAY}"><span class="wall-dinner-mark" aria-hidden="true">${MARK('/wall/kit/mark/dinner.svg', 50)}</span>`
-      + '<span class="wall-dinner-word">Dinner</span><b class="wall-dinner-dish">Chicken tacos</b></p>',
-    );
+    // A button since the dinner week (approved mockup wall-next, frame C, 2026-12-15): a tap opens the week.
+    const open = `<button type="button" class="wall-dinner" data-dinner="${DAY}" data-empty="false" aria-haspopup="dialog" aria-label="Dinner tonight: Chicken tacos. Open the week&#x27;s dinners">`;
+    const rest = '<span class="wall-dinner-word" aria-hidden="true">Dinner</span><b class="wall-dinner-dish" aria-hidden="true">Chicken tacos</b>'
+      + '<span class="wall-dinner-more" aria-hidden="true">The week ▸</span></button>';
+    expect(line).toBe(`${open}<span class="wall-dinner-mark" aria-hidden="true">${MARK('/wall/kit/mark/dinner.svg', 50)}</span>${rest}`);
     // A kit without the dinner mark keeps the box and leaves it empty: never a glyph.
     expect(html(createElement(DinnerLine, { dinner: DINNERS, day: DAY, kit: NO_MARK }))).toBe(
-      `<p class="wall-dinner" data-dinner="${DAY}"><span class="wall-dinner-mark" aria-hidden="true"></span>`
-      + '<span class="wall-dinner-word">Dinner</span><b class="wall-dinner-dish">Chicken tacos</b></p>',
+      `${open}<span class="wall-dinner-mark" aria-hidden="true"></span>${rest}`,
     );
     const home = board(panelOf(AT, DINNERS));
-    expect(home).toContain('<div class="wall-place" data-place="dinner"><p class="wall-dinner"');
+    expect(home).toContain('<div class="wall-place" data-place="dinner"><button type="button" class="wall-dinner"');
     expect(home).toContain('Chicken tacos');
     // Only tonight's: tomorrow's line is the Week page's.
     expect(home).not.toContain('Potato soup');
@@ -122,17 +122,26 @@ describe('ISC-92 shows: today\'s dinner on the Today card, its Week day and the 
 });
 
 describe('ISC-93 no carry over: a day with no dinner says nothing; yesterday\'s is never today\'s', () => {
-  test('no carry over: no dinner, another day\'s only, or a blank line draws nothing at all', () => {
+  // Since the dinner week (Dan's approval of mockup wall-next, frame C, 2026-12-15) the home board's line is
+  // always drawn while the grocery lane is on, and a day with no dinner asks for one, as the dry-erase board
+  // did. It still never carries another day's dish. The Week page and front page (DayDinner) still say nothing.
+  test('no carry over: no dinner, another day\'s only, or a blank line names no dish; the line asks for one', () => {
+    expect(html(createElement(DinnerLine, { dinner: undefined, day: DAY }))).toBe('');
+    for (const dinner of [[], [{ day: YESTERDAY, dish: 'Old stew' }], [{ day: DAY, dish: '   ' }]]) {
+      const line = html(createElement(DinnerLine, { dinner, day: DAY }));
+      expect(line, JSON.stringify(dinner)).toContain('Plan dinner for the week');
+      expect(line, JSON.stringify(dinner)).not.toMatch(/Old stew|wall-dinner-dish/);
+    }
     for (const dinner of [undefined, [], [{ day: YESTERDAY, dish: 'Old stew' }], [{ day: DAY, dish: '   ' }]]) {
-      expect(html(createElement(DinnerLine, { dinner, day: DAY })), JSON.stringify(dinner)).toBe('');
       expect(html(createElement(DayDinner, { dinner, day: DAY, on: 'card' })), JSON.stringify(dinner)).toBe('');
     }
     expect(dinnerOn(null, DAY)).toBeNull();
-    // The lead's call (run ISA Decisions 14:01): a day with no dinner draws no dinner place at all.
     const home = board(panelOf(AT, undefined));
-    expect(home).not.toContain('data-place="dinner"');
-    expect(home).not.toMatch(/Dinner<\/span>|wall-dinner"/);
-    expect(board(panelOf(AT, [{ day: TOMORROW, dish: 'Potato soup' }]))).not.toContain('data-place="dinner"');
+    expect(home).toContain('data-place="dinner"');
+    expect(home).toContain('Plan dinner for the week');
+    expect(board(panelOf(AT, [{ day: TOMORROW, dish: 'Potato soup' }]))).not.toContain('Potato soup');
+    // With the grocery lane off (no grocery block) there is no line at all.
+    expect(board({ today: AT.toISOString(), blocks: {} } as unknown as WallPanel)).not.toContain('data-place="dinner"');
   });
 
   test('no carry over: on an ordinary day (no dinner, no faces) the Today card keeps exactly the live card\'s rows', () => {
@@ -162,8 +171,9 @@ describe('ISC-93 no carry over: a day with no dinner says nothing; yesterday\'s 
           pill: { kind: 'unknown', label: 'Dad', until: null, until_label: null, text: 'Not sure about Dad' },
         };
         // The live card: its planner called as the live card calls it, drawn with no place on it.
-        const live = todayCard(calendar, AT);
-        const liveCard = html(createElement(TodayCard, { calendar, now: AT, places: [] }));
+        const live = todayCard(calendar, AT, TODAY_BUDGET_WITH_DINNER);
+        // The grocery lane is on in every panel below, so the dinner line is at the card's foot (2026-12-15).
+        const liveCard = html(createElement(TodayCard, { calendar, now: AT, places: ['dinner'] }));
         for (const grocery of [{ needs: 2 }, { needs: 2, dinner: [{ day: TOMORROW, dish: 'Potato soup' }] }, { needs: 2, dinner: [{ day: YESTERDAY, dish: 'Old stew' }] }]) {
           // D3's weather is joined too: with it dormant (no Map block) and with a current reading, whose
           // place is the header's, the Today card is the live card's.
@@ -227,7 +237,7 @@ describe('ISC-93 no carry over: a day with no dinner says nothing; yesterday\'s 
     expect(home).not.toContain('Old stew');
     expect(home).not.toContain('Chicken tacos');
     // Even handed the raw block, the line looks only for the header's day.
-    expect(html(createElement(DinnerLine, { dinner: [{ day: YESTERDAY, dish: 'Old stew' }], day: DAY }))).toBe('');
+    expect(html(createElement(DinnerLine, { dinner: [{ day: YESTERDAY, dish: 'Old stew' }], day: DAY }))).not.toContain('Old stew');
   });
 });
 

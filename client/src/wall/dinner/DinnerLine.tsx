@@ -16,17 +16,23 @@
  * the kit holds no such picture the box stays empty, never a glyph. The word
  * DINNER says what the line is, so nothing rests on the picture.
  */
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { GroceryDinner } from '../../api.ts';
 import { KitPicture } from '../kit/KitPicture.tsx';
 import type { KitLists } from '../kit/kit.ts';
 import { DISH_SIZES, dinnerOn } from './dinner.ts';
+import { DinnerWeek } from './DinnerWeek.tsx';
 import './wall-dinner.css';
 
 export const READY: boolean = true;
 
 /** `day` is the header's house day, YYYY-MM-DD; `kit` is the kit's lists, a test's own in a test. */
-export type DinnerLineProps = { dinner: GroceryDinner[] | undefined; day: string; kit?: KitLists };
+export type DinnerLineProps = {
+  dinner: GroceryDinner[] | undefined; day: string; kit?: KitLists;
+  /** A day's dinner was written or cleared: the wall reads the house again. */
+  onChanged?: () => void;
+};
 
 /**
  * Steps the dish's type down until it fits its line, measured after layout and again once the fonts are in.
@@ -51,16 +57,37 @@ function useDishFit(dish: React.RefObject<HTMLElement | null>, text: string | nu
   }, [dish, text]);
 }
 
-export function DinnerLine({ dinner, day, kit }: DinnerLineProps) {
+/**
+ * Since the dinner week (approved mockup wall-next, frame C, Dan 2026-12-15) the
+ * line is always drawn while the grocery lane is on, and is a button: a tap opens
+ * the week. A day with no dinner asks for one ("Plan dinner for the week"), as the
+ * family's dry-erase board did; it never carries yesterday's (ISC-93 still holds).
+ */
+export function DinnerLine({ dinner, day, kit, onChanged }: DinnerLineProps) {
   const dish = dinnerOn(dinner, day);
   const ref = useRef<HTMLElement>(null);
+  const [stage, setStage] = useState<HTMLElement | null>(null);
   useDishFit(ref, dish);
-  if (!dish) return null;
+  if (!Array.isArray(dinner)) return null;
   return (
-    <p className="wall-dinner" data-dinner={day}>
-      <span className="wall-dinner-mark" aria-hidden="true"><KitPicture place="mark" name="dinner" on="card" size={50} kit={kit} /></span>
-      <span className="wall-dinner-word">Dinner</span>
-      <b ref={ref} className="wall-dinner-dish">{dish}</b>
-    </p>
+    <>
+      <button
+        type="button"
+        className="wall-dinner"
+        data-dinner={day}
+        data-empty={dish ? 'false' : 'true'}
+        aria-haspopup="dialog"
+        aria-label={dish ? `Dinner tonight: ${dish}. Open the week's dinners` : 'No dinner yet tonight. Plan dinner for the week'}
+        onClick={(event) => setStage(event.currentTarget.closest<HTMLElement>('[data-wall="stage"]'))}
+      >
+        <span className="wall-dinner-mark" aria-hidden="true"><KitPicture place="mark" name="dinner" on="card" size={50} kit={kit} /></span>
+        <span className="wall-dinner-word" aria-hidden="true">Dinner</span>
+        {dish
+          ? <b ref={ref} className="wall-dinner-dish" aria-hidden="true">{dish}</b>
+          : <span className="wall-dinner-plan" aria-hidden="true">Plan dinner for the week</span>}
+        <span className="wall-dinner-more" aria-hidden="true">{dish ? 'The week ▸' : '▸'}</span>
+      </button>
+      {stage ? createPortal(<DinnerWeek onClose={() => setStage(null)} onChanged={onChanged} />, stage) : null}
+    </>
   );
 }

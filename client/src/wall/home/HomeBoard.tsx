@@ -42,6 +42,7 @@ export function HomeBoard({
   under = false,
   pat,
   places = wallPlacesOn(),
+  onChanged,
 }: {
   panel: WallPanel | null;
   now: Date;
@@ -58,17 +59,21 @@ export function HomeBoard({
   pat: ReactNode;
   /** The places that are on: every lane's switch, unless a test names them. */
   places?: readonly WallPlaceId[];
+  /** Something on the board wrote to the house (a dinner): read the panel again now. */
+  onChanged?: () => void;
 }) {
   const blocks = panel?.blocks;
   const turn = usePensieveTurn(wallSlides(blocks?.pensieve).length);
   const day = houseDay(now);
-  const shown = wallPlacesToday(places, blocks?.grocery?.dinner, day, blocks?.map?.weather, now, blocks?.pensieve?.people, blocks?.calendar?.countdowns);
+  // While the grocery lane is on its dinner line is drawn, set or not (the dinner week, 2026-12-15).
+  const dinner = blocks?.grocery ? blocks.grocery.dinner ?? [] : undefined;
+  const shown = wallPlacesToday(places, dinner, day, blocks?.map?.weather, now, blocks?.pensieve?.people, blocks?.calendar?.countdowns);
   return (
     <WallPlacesShown.Provider value={shown}>
     <div className="wall-home" inert={under}>
       <WallHeader now={now} lost={lost} weather={blocks?.map?.weather} places={shown} title={wallTitleFor(panel)} />
       <TodayCard calendar={blocks?.calendar} now={now} />
-      {shown.includes('dinner') ? <div className="wall-place" data-place="dinner"><DinnerLine dinner={blocks?.grocery?.dinner} day={day} /></div> : null}
+      {shown.includes('dinner') ? <div className="wall-place" data-place="dinner"><DinnerLine dinner={dinner} day={day} onChanged={onChanged} /></div> : null}
       <MusicCard map={blocks?.map} busy={music.busy} problem={music.problem} onMedia={music.onMedia} />
       <UpcomingCard calendar={blocks?.calendar} countdowns={blocks?.calendar?.countdowns} now={now} places={shown} onWeek={() => onDoor('day')} />
       <TasksCard board={blocks?.tasks} onRing={onRing} places={shown} />

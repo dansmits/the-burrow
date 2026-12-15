@@ -19,7 +19,7 @@ import type {
   RestorePeople,
   ViewCtx,
 } from '../../module.ts';
-import { DINNER_FILE, dinnerRoutes, exportDinners, insertDinners, panelDinner, readDinners } from './dinner.ts';
+import { DINNER_FILE, dinnerPanelApi, dinnerRoutes, exportDinners, insertDinners, panelDinner, readDinners } from './dinner.ts';
 
 const PANEL_ACTOR = {
   kind: 'agent',
@@ -226,6 +226,10 @@ async function panelBody(ctx: PanelApiCtx): Promise<Record<string, unknown>> {
 }
 
 async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
+  // The wall's dinner week (dinner.ts): its writes audit as the panel, inside their own transaction.
+  const dinner = await dinnerPanelApi(ctx, (action, target, meta) => auditPanel(ctx.db, action, target, meta));
+  if (dinner) return dinner;
+
   if (ctx.method === 'GET' && ctx.subPath === '/state') {
     return json(panelState(ctx.db));
   }
@@ -419,6 +423,10 @@ export const grocery: BurrowModule = {
     {
       name: 'grocery/003_dinner.sql',
       sql: readFileSync(join(import.meta.dir, '003_dinner.sql'), 'utf8'),
+    },
+    {
+      name: 'grocery/004_dinner_wall.sql',
+      sql: readFileSync(join(import.meta.dir, '004_dinner_wall.sql'), 'utf8'),
     },
   ],
   routes: [

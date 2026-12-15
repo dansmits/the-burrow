@@ -447,3 +447,71 @@ describe('midnight rollover checks a single instant after reading the request bo
     }
   });
 });
+
+describe('the kitchen wall\'s dinner week (approved mockup wall-next, frame C, 2026-12-15)', () => {
+  const W = '/api/panel/m/grocery/dinner';
+  const atWall = () => { process.env.BURROW_WALL_NETS = '127.0.0.1/32'; };
+
+  test('anyone at the wall writes and clears a day, with no PIN; the row names no one; both are audited without the dish', async () => {
+    atWall();
+    const app = freshApp();
+    const read = await send(app, W, { ip: '127.0.0.1' });
+    expect(read.status).toBe(200);
+    expect(read.body.days).toHaveLength(8);
+    const set = await send(app, `${W}/${addDays(TODAY, 2)}`, { method: 'PUT', body: { dish: '  Pizza   night ' }, ip: '127.0.0.1' });
+    expect(set.status).toBe(200);
+    expect(set.body.days[2]).toEqual({ day: addDays(TODAY, 2), dish: 'Pizza night', via: 'wall' });
+    expect(rows(app.db)).toEqual([{ day: addDays(TODAY, 2), dish: 'Pizza night', via: 'wall', set_by: null, set_at: expect.any(String) }]);
+    const cleared = await send(app, `${W}/${addDays(TODAY, 2)}`, { method: 'DELETE', ip: '127.0.0.1' });
+    expect(cleared.status).toBe(200);
+    expect(rows(app.db)).toEqual([]);
+    expect(audits(app.db).map(({ action, target, meta }) => [action, target, JSON.parse(meta)])).toEqual([
+      ['grocery.dinner.set', addDays(TODAY, 2), { via: 'wall' }],
+      ['grocery.dinner.clear', addDays(TODAY, 2), { via: 'wall', cleared: true }],
+    ]);
+    expect(JSON.stringify(audits(app.db))).not.toContain('Pizza');
+  });
+
+  test('away from the house network the routes do not exist, and nothing is written', async () => {
+    atWall();
+    const app = freshApp();
+    expect((await send(app, W, { ip: '198.51.100.7' })).status).toBe(404);
+    expect((await send(app, `${W}/${TODAY}`, { method: 'PUT', body: { dish: 'Tacos' }, ip: '198.51.100.7' })).status).toBe(404);
+    expect(rows(app.db)).toEqual([]);
+  });
+
+  test('the wall keeps the phone\'s rules: no day gone by, none past seven ahead, words only', async () => {
+    atWall();
+    const app = freshApp();
+    const put = (day: string, dish: unknown) => send(app, `${W}/${day}`, { method: 'PUT', body: { dish }, ip: '127.0.0.1' });
+    expect((await put(addDays(TODAY, -1), 'Tacos')).status).toBe(400);
+    expect((await put(addDays(TODAY, 8), 'Tacos')).status).toBe(400);
+    expect((await put(TODAY, '🌮')).status).toBe(400);
+    expect((await put(TODAY, 'x'.repeat(DISH_MAX + 1))).status).toBe(400);
+    expect(rows(app.db)).toEqual([]);
+  });
+
+  test('a wall dinner exports as the kitchen wall\'s and restores exactly', () => {
+    const live = openDb(join(tmp, `${rid('dinner-wall')}.sqlite`), allMigrations());
+    seedUsers(live);
+    const add = live.query('INSERT INTO grocery_dinners (day, dish, via, set_by, set_at) VALUES (?, ?, ?, ?, ?)');
+    add.run(TODAY, 'Leftovers', 'wall', null, '2026-11-22T22:00:00.000Z');
+    // Whoever the seeded family's first person is: this test is about the wall's row, not theirs.
+    const someone = live.query<{ id: string }, []>('SELECT id FROM users ORDER BY rowid LIMIT 1').get()!.id;
+    add.run(addDays(TODAY, 1), 'Chicken tacos', 'phone', someone, '2026-11-22T22:05:00.000Z');
+    // A wall row names no one, and any other row names its person: the table holds to it.
+    expect(() => add.run(addDays(TODAY, 2), 'Soup', 'wall', someone, '2026-11-22T22:06:00.000Z')).toThrow();
+    expect(() => add.run(addDays(TODAY, 2), 'Soup', 'phone', null, '2026-11-22T22:06:00.000Z')).toThrow();
+    const md = grocery.exportContent(live).find(({ path }) => path === 'grocery/dinner.md')!.content!;
+    expect(md).toContain('Leftovers\n\n- Set by: the kitchen wall\n');
+    const dir = join(tmp, rid('dinner-wall-export'));
+    writeExport(live, dir);
+    const target = join(tmp, `${rid('dinner-wall-restored')}.sqlite`);
+    expect(restore(dir, target).grocery_dinners).toBe(2);
+    const restored = openDb(target, allMigrations());
+    expect(rows(restored)).toEqual(rows(live));
+    expect(grocery.exportContent(restored).find(({ path }) => path === 'grocery/dinner.md')!.content).toBe(md);
+    restored.close();
+    live.close();
+  });
+});
