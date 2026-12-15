@@ -52,6 +52,24 @@ describe('ISC-27, ISC-48, ISC-50 verify-custom customization & documentation val
     }
   });
 
+  test('verifyMediaClean allows a gitignored, untracked private path but not a tracked one', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'verify-media-ignored-'));
+    const git = (...args: string[]) =>
+      Bun.spawnSync(['git', ...args], { cwd: tmp, stdout: 'ignore', stderr: 'ignore' }).exitCode;
+    try {
+      expect(git('init', '-q')).toBe(0);
+      writeFileSync(join(tmp, '.gitignore'), 'export/\n');
+      mkdirSync(join(tmp, 'export'), { recursive: true });
+      writeFileSync(join(tmp, 'export', 'people.md'), '# people\n');
+      expect(verifyMediaClean(tmp).filter((e) => e.message.includes('export'))).toEqual([]);
+
+      expect(git('add', '-f', 'export/people.md')).toBe(0);
+      expect(verifyMediaClean(tmp).some((e) => e.message.includes('export'))).toBe(true);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
   test('verifyFamilyJson validates data/family.local.json when present and accepts parent/child roles', () => {
     const tmp = mkdtempSync(join(tmpdir(), 'verify-family-local-'));
     try {

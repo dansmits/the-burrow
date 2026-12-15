@@ -331,12 +331,28 @@ function mediaHasCameraExifOrGps(filePath: string): string | null {
   return null;
 }
 
+/**
+ * True when git ignores `rel` and tracks nothing under it: a local-only path
+ * (such as the `export/` folder `bun run export` writes) that can never reach
+ * the public repository. Outside a git checkout nothing counts as ignored.
+ */
+function gitKeepsOut(rootDir: string, rel: string): boolean {
+  const ignored = Bun.spawnSync(['git', 'check-ignore', '-q', '--', rel], {
+    cwd: rootDir,
+    stdout: 'ignore',
+    stderr: 'ignore',
+  });
+  if (ignored.exitCode !== 0) return false;
+  const tracked = Bun.spawnSync(['git', 'ls-files', '--', rel], { cwd: rootDir, stderr: 'ignore' });
+  return tracked.exitCode === 0 && tracked.stdout.toString().trim() === '';
+}
+
 export function verifyMediaClean(rootDir = REPO_ROOT): VerifyIssue[] {
   const issues: VerifyIssue[] = [];
 
   for (const rel of FORBIDDEN_PRIVATE_PATHS) {
     const full = join(rootDir, rel);
-    if (existsSync(full) && statSync(full)) {
+    if (existsSync(full) && statSync(full) && !gitKeepsOut(rootDir, rel)) {
       issues.push({
         check: 'media',
         message: `Forbidden path exists in repository: ${rel}`,
