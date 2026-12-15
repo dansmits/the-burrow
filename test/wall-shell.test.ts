@@ -11,6 +11,7 @@ import { createAnswerOrder } from '../client/src/answer-order.ts';
 import type { MapDevice, MapPanelBlock, TasksBoard } from '../client/src/api.ts';
 import type { WallDoor, WallPanel, WallViewHostProps } from '../client/src/wall/contract.ts';
 import { createPanelReader } from '../client/src/wall/home/reader.ts';
+import { TASKS_COMPACT, tasksLayout } from '../client/src/wall/home/places.ts';
 import { TasksCard } from '../client/src/wall/home/TasksCard.tsx';
 import { WallViewHost } from '../client/src/wall/views/WallViewHost.tsx';
 import { runWallMedia } from '../client/src/wall/WallPage.tsx';
@@ -132,50 +133,48 @@ describe('ISC-198 layers: nothing inside a door paints above Pat or a done card'
   });
 });
 
-describe('ISC-17 tasks card: every roster up to twelve lists fits the home card', () => {
-  const DENSE = '.wall-tasks:is([data-rows="3"], [data-rows="4"])';
+describe('ISC-17 tasks card: every roster up to twelve lists fits the bottom-right box (2026-12-15)', () => {
   const n = (value: string | null): number => {
     expect(value).not.toBeNull();
     return parseFloat(value!);
   };
 
-  test('tasks card: seven to twelve lists sit in three rows inside the card, names at 32 px, from the stylesheet\'s own numbers', () => {
+  test('tasks card: its box, and its three layouts add up inside it from the stylesheet\'s own numbers', () => {
     const css = source('client/src/wall/wall.css');
     const card = rule(css, '.wall-tasks');
-    const [padY, padX] = prop(rule(css, '.wall-card'), 'padding')!.split(/\s+/).map(parseFloat) as [number, number];
-    const contentHeight = n(prop(card, 'height')) - 2 * padY;
-    const contentWidth = n(prop(card, 'width')) - 2 * padX;
-    // The label's line: its larger type (the part of the day) at the label's line height.
-    const labelLineHeight = parseFloat(/\/([\d.]+)/.exec(prop(rule(css, '.wall-label'), 'font')!)![1]!);
-    const label = n(prop(rule(css, '.wall-label em'), 'font-size')) * labelLineHeight;
-    const girls = rule(css, `${DENSE} .wall-girls`);
-    const [rowGap, columnGap] = prop(girls, 'gap')!.split(/\s+/).map(parseFloat) as [number, number];
-    const ring = rule(css, `${DENSE} .wall-ring`);
-    const name = n(prop(rule(css, `${DENSE} .wall-girl b`), 'font-size'));
-    const count = rule(css, `${DENSE} .wall-girl-count`);
-    const girl = n(prop(ring, 'height')) + n(prop(ring, 'margin-bottom'))
-      + name * n(prop(rule(css, '.wall-girl b'), 'line-height'))
-      + n(prop(count, 'font-size')) * n(prop(count, 'line-height'));
-    const foot = rule(css, '.wall-tasks-foot');
-    const footHeight = n(prop(foot, 'margin-top')) + n(prop(foot, 'padding-top')) + n(prop(foot, 'border-top'))
-      + n(prop(foot, 'font-size')) * n(prop(rule(css, `${DENSE} .wall-tasks-foot`), 'line-height'));
-    const rows = 3;
-    expect(label + n(prop(girls, 'margin-top')) + rows * girl + (rows - 1) * rowGap + footHeight).toBeLessThanOrEqual(contentHeight);
-    // ISC-3: a child's name at 32 px or more, no text under 20 px; ISC-4: a ring's button at least 64 by 64.
+    expect([prop(card, 'left'), prop(card, 'top'), prop(card, 'width'), prop(card, 'height')]).toEqual(['1340px', '560px', '536px', '280px']);
+    const [padY, padX] = prop(card, 'padding')!.split(/\s+/).map(parseFloat) as [number, number];
+    const inside = n(prop(card, 'height')) - 2 * padY;
+    const label = 28;
+    // One row: ring 100, the count's ribbon (30 tall, 18 over the ring), name, balance place.
+    const ring = n(prop(rule(css, '.wall-ring'), 'height'));
+    const name = n(prop(rule(css, '.wall-girl b'), 'font-size'));
+    const koinPlace = 46;
+    const row = ring + (30 - 18) + 4 + name * n(prop(rule(css, '.wall-girl b'), 'line-height')) + 2 + koinPlace;
+    expect(label + 8 + row).toBeLessThanOrEqual(inside);
+    // ISC-3 for the row of up to four: a child's name at 32 px.
     expect(name).toBeGreaterThanOrEqual(32);
-    expect(n(prop(count, 'font-size'))).toBeGreaterThanOrEqual(20);
-    expect(girl).toBeGreaterThanOrEqual(64);
-    // Ten to twelve lists go four across, so they still make three rows, and a ring fits its column.
-    expect(prop(rule(css, '.wall-tasks[data-rows="4"] .wall-girls'), 'grid-template-columns')).toBe('repeat(4, minmax(0, 1fr))');
-    expect((contentWidth - 3 * columnGap) / 4).toBeGreaterThanOrEqual(n(prop(ring, 'width')));
+    // Five to twelve: four rows of 48 with three 4 px gaps under the label.
+    const list = TASKS_COMPACT.list2;
+    expect(label + 8 + 4 * list.row + 3 * list.gap).toBeLessThanOrEqual(inside);
+    const LIST = '.wall-tasks:is([data-layout="list2"], [data-layout="list3"])';
+    expect(prop(rule(css, `${LIST} .wall-girl`), 'height')).toBe(`${list.row}px`);
+    expect(n(prop(rule(css, `${LIST} .wall-girl b`), 'font-size'))).toBeGreaterThanOrEqual(20);
+    expect(n(prop(rule(css, `${LIST} .wall-girl-count`), 'font-size'))).toBeGreaterThanOrEqual(20);
+    // Two columns hold a ring, a name and a balance place; three columns hold a ring and a name.
+    const width = n(prop(card, 'width')) - 2 * padX;
+    expect((width - 12) / 2).toBeGreaterThanOrEqual(list.ring + 8 + 70 + 8 + list.koinWidth);
+    expect((width - 24) / 3).toBeGreaterThanOrEqual(TASKS_COMPACT.list3.ring + 8 + 100);
+    expect(padX).toBeGreaterThan(0);
   });
 
-  test('tasks card: the card names its rows from its lists, so seven to nine read 3 and ten to twelve read 4', () => {
-    const rowsFor = (count: number) => {
+  test('tasks card: the card names its layout from its lists', () => {
+    const shape = (count: number) => {
       const lists = Array.from({ length: count }, (_, i) => ({ id: `u${i}`, name: `Girl ${i}`, glyph: '', items: [] }));
       const html = renderToStaticMarkup(createElement(TasksCard, { board: { day: '2026-11-22', current_part: 'morning', lists } as unknown as TasksBoard, onRing: () => {} }));
-      return /data-rows="(\d+)"/.exec(html)?.[1];
+      return `${/data-layout="(\w+)"/.exec(html)?.[1]}:${/data-rows="(\d+)"/.exec(html)?.[1]}x${/data-across="(\d+)"/.exec(html)?.[1]}`;
     };
-    expect([6, 7, 9, 10, 12].map(rowsFor)).toEqual(['2', '3', '3', '4', '4']);
+    expect([1, 4, 5, 8, 9, 12].map(shape)).toEqual(['row:1x1', 'row:1x4', 'list2:3x2', 'list2:4x2', 'list3:3x3', 'list3:4x3']);
+    expect(tasksLayout(0)).toEqual({ kind: 'row', rows: 1, across: 1 });
   });
 });

@@ -1180,6 +1180,8 @@ export type CalendarDayView = {
   adds?: CalendarWallAdds;
   /** The wall panel only: Pat's newest add while it can be undone, or null. */
   voice_add?: CalendarVoiceAdd | null;
+  /** The wall panel only: the events of the days after today (tomorrow through 7 days ahead), for UPCOMING EVENTS. */
+  upcoming?: { from: string; to: string; events: CalendarEvent[] };
 };
 /** One calendar a feed's Google account can see, for the Keeper's check boxes. */
 export type CalendarSource = {

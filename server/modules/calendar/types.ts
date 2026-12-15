@@ -120,6 +120,12 @@ export type CalendarDayView = {
   adds?: CalendarWallAdds;
   /** The wall panel only: Pat's newest add while it can be undone, or null. */
   voice_add?: CalendarVoiceAdd | null;
+  /**
+   * The wall panel only: the events of the days after today, tomorrow through
+   * UPCOMING_DAYS ahead, all-day first within a day, then by start (the home
+   * board's UPCOMING EVENTS card).
+   */
+  upcoming?: { from: string; to: string; events: CalendarEvent[] };
 };
 
 export type CalendarState = {

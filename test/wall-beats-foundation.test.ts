@@ -198,6 +198,8 @@ describe('the calendar seams, while their lanes are off', () => {
     const blocks = (await (await app.fetch(new Request('http://burrow.local/api/panel'), '192.0.2.42')).json()).blocks;
     const allowed = new Set([
       'date', 'events', 'pill', 'synced_at', 'stale', 'feeds',
+      // UPCOMING EVENTS (2026-12-15) is the home board's own field, not a lane's.
+      'upcoming',
       ...(countdowns.READY ? ['countdowns'] : []),
       ...(wallWrite.READY ? ['adds', 'voice_add'] : []),
     ]);

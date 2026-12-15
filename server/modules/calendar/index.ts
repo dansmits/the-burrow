@@ -45,7 +45,7 @@ import * as sources from './sources.ts';
 import * as wallWrite from './write/index.ts';
 import { ensureFeeds, feedRow, viewFeed } from './feeds.ts';
 import { startCalendar, syncFeed } from './sync.ts';
-import { dayOf, daySpan, tz } from './time.ts';
+import { dayOf, daySpan, shiftDay, tz } from './time.ts';
 import { FEED_IDS, type CalendarFeed, type CalendarFeedId } from './types.ts';
 import {
   MAX_RANGE_DAYS,
@@ -203,8 +203,20 @@ function todayFor(ctx: ViewCtx) {
  * only the kitchen wall reads. Each is a lane's, and with every lane off the
  * panel is `todayFor` to the byte.
  */
+/** How many days after today the wall's UPCOMING EVENTS card reads. */
+export const UPCOMING_DAYS = 7;
+
+/** The days after today on the wall (tomorrow through UPCOMING_DAYS ahead), with the demo's when the house is in demo. */
+function upcomingFor(ctx: ViewCtx) {
+  const at = ctx.today.getTime();
+  const from = shiftDay(dayOf(at, tz()), 1);
+  const to = shiftDay(from, UPCOMING_DAYS - 1);
+  const view = mergeDemoEvents(ctx.db, rangeView(ctx.db, from, to, at, ctx.userId), from, to, at);
+  return { from, to, events: view.events };
+}
+
 function panelFor(ctx: ViewCtx) {
-  return withLaneFields(todayFor(ctx), [
+  return withLaneFields({ ...todayFor(ctx), upcoming: upcomingFor(ctx) }, [
     ['countdowns', countdowns, () => countdowns.panelCountdowns(ctx)],
     ['adds', wallWrite, () => wallWrite.panelAdds(ctx)],
     ['voice_add', wallWrite, () => wallWrite.panelVoiceAdd(ctx)],
