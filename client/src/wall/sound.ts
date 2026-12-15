@@ -1,0 +1,143 @@
+/**
+ * The wall's tap sounds (feat/wall-sounds): a short sound each time a button
+ * on the kitchen wall is pressed, in the voice of the look the house wears.
+ *
+ *   click — every everyday and seasonal look: a soft, dry click.
+ *   hud   — Workshop: a quick rising holographic chirp, a lab display answering.
+ *   yard  — Backyard: a bouncy cartoon pop.
+ *   chime — a fairytale look: a small bell with a sparkle on top.
+ *
+ * Every sound is synthesized here with the Web Audio API — no recordings, so
+ * nothing in the repository is anyone else's sound. Each is under a fifth of a
+ * second and quiet, so a tap never talks over the music on the speaker.
+ *
+ * The browser only lets a page make sound after a gesture; a tap IS that
+ * gesture, so the audio context is made on the first one and kept.
+ * `localStorage['burrow.wall.sounds'] = 'off'` silences the wall.
+ */
+
+export type TapVoice = 'click' | 'hud' | 'yard' | 'chime' | 'off';
+
+const STORE = 'burrow.wall.sounds';
+
+/** The voice each look taps in; a look not named here clicks. */
+export const LOOK_VOICE: Readonly<Record<string, TapVoice>> = {
+  workshop: 'hud',
+  backyard: 'yard',
+  fairytale: 'chime',
+};
+
+/** The voice for the theme word on `<html data-theme>`, or silence when the house turned sounds off. */
+export function voiceFor(theme: string | undefined, stored: string | null): TapVoice {
+  if (stored === 'off') return 'off';
+  if (stored === 'click' || stored === 'hud' || stored === 'yard' || stored === 'chime') return stored;
+  return LOOK_VOICE[theme ?? ''] ?? 'click';
+}
+
+/** What counts as a press: a real button or something that says it is one, not a disabled one. */
+export const PRESSABLE = 'button:not(:disabled), [role="button"]:not([aria-disabled="true"]), a[href], input[type="checkbox"], input[type="radio"]';
+
+let ctx: AudioContext | null = null;
+
+function audio(): AudioContext | null {
+  if (ctx) return ctx;
+  const Ctor = (globalThis as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext }).AudioContext
+    ?? (globalThis as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctor) return null;
+  try {
+    ctx = new Ctor();
+  } catch {
+    return null;
+  }
+  return ctx;
+}
+
+/** One enveloped oscillator: attack in 3 ms, then an exponential fall to silence. */
+function tone(a: AudioContext, out: AudioNode, type: OscillatorType, from: number, to: number, start: number, length: number, level: number): void {
+  const osc = a.createOscillator();
+  const gain = a.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(from, start);
+  if (to !== from) osc.frequency.exponentialRampToValueAtTime(to, start + length);
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(level, start + 0.003);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
+  osc.connect(gain).connect(out);
+  osc.start(start);
+  osc.stop(start + length + 0.02);
+}
+
+/** A burst of filtered noise: the "tick" of a physical switch. */
+function tick(a: AudioContext, out: AudioNode, start: number, length: number, freq: number, level: number): void {
+  const frames = Math.max(1, Math.floor(a.sampleRate * length));
+  const buffer = a.createBuffer(1, frames, a.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < frames; i += 1) data[i] = (Math.random() * 2 - 1) * (1 - i / frames) ** 3;
+  const src = a.createBufferSource();
+  src.buffer = buffer;
+  const filter = a.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.value = freq;
+  filter.Q.value = 1.2;
+  const gain = a.createGain();
+  gain.gain.value = level;
+  src.connect(filter).connect(gain).connect(out);
+  src.start(start);
+}
+
+/** Play one tap in a voice. Never throws: a wall with no audio is a quiet wall. */
+export function playTap(voice: TapVoice): void {
+  if (voice === 'off') return;
+  const a = audio();
+  if (!a) return;
+  if (a.state === 'suspended') void a.resume().catch(() => undefined);
+  const t = a.currentTime + 0.005;
+  const out = a.createGain();
+  out.gain.value = 0.5;
+  out.connect(a.destination);
+  try {
+    if (voice === 'click') {
+      tick(a, out, t, 0.012, 3200, 0.35);
+      tone(a, out, 'sine', 1900, 1500, t, 0.03, 0.06);
+    } else if (voice === 'hud') {
+      tone(a, out, 'sine', 1250, 2500, t, 0.06, 0.09);
+      tone(a, out, 'triangle', 2500, 3300, t + 0.045, 0.07, 0.05);
+      tone(a, out, 'sine', 5000, 5200, t + 0.05, 0.09, 0.015);
+      tick(a, out, t, 0.006, 6000, 0.08);
+    } else if (voice === 'yard') {
+      tone(a, out, 'sine', 820, 330, t, 0.11, 0.16);
+      tone(a, out, 'sine', 460, 610, t + 0.09, 0.07, 0.07);
+      tick(a, out, t, 0.008, 1400, 0.12);
+    } else if (voice === 'chime') {
+      tone(a, out, 'sine', 1568, 1568, t, 0.32, 0.07);
+      tone(a, out, 'sine', 2349, 2349, t + 0.01, 0.24, 0.04);
+      tone(a, out, 'sine', 3136, 3136, t + 0.06, 0.16, 0.025);
+    }
+  } catch {
+    // A browser that refuses one node refuses quietly.
+  }
+}
+
+function stored(): string | null {
+  try {
+    return globalThis.localStorage?.getItem(STORE) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Listen for presses on the wall and answer each with the look's tap. One
+ * capturing listener on the document, so every button on every card and
+ * sheet sounds without each component knowing. Returns the uninstall.
+ */
+export function installTapSounds(doc: Document = document): () => void {
+  const onDown = (event: PointerEvent) => {
+    if (event.button !== 0 && event.pointerType === 'mouse') return;
+    const target = event.target instanceof Element ? event.target.closest(PRESSABLE) : null;
+    if (!target) return;
+    playTap(voiceFor(doc.documentElement.dataset.theme, stored()));
+  };
+  doc.addEventListener('pointerdown', onDown, { capture: true, passive: true });
+  return () => doc.removeEventListener('pointerdown', onDown, { capture: true });
+}
