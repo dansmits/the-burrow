@@ -1,0 +1,19 @@
+/* Settings › Household › Family name, and the first-sign-in ask. Tokens only. */
+.family-name { display: grid; gap: 16px; width: 100%; max-width: 640px; box-sizing: border-box; margin: 0 auto; padding: 16px var(--page-gutter) 32px; }
+.family-name-head { display: flex; align-items: center; gap: 12px; }
+.family-name-head .page-title { margin: 0; }
+.family-name-sub { margin: 0; color: var(--on-bg-2); }
+.family-name-back { min-height: 48px; min-width: 64px; }
+.family-name-card { display: grid; gap: 12px; padding: 20px; color: var(--ink); }
+.family-name-card h2 { margin: 0; font-size: 24px; }
+.family-name-card p { margin: 0; color: var(--ink-2); }
+.family-name-form { display: grid; gap: 10px; }
+.family-name-label { font-weight: 600; color: var(--ink); }
+.family-name-preview b { color: var(--ink); }
+.family-name-actions { display: flex; align-items: center; gap: 12px; }
+.family-name-actions .btn { min-height: 48px; }
+.family-name-overlay {
+  position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: var(--page-gutter);
+  background: var(--pat-scrim);
+}
+.family-name-overlay .family-name-card { width: 100%; max-width: 460px; box-sizing: border-box; }

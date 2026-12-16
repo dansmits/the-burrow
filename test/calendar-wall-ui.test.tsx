@@ -21,7 +21,7 @@ import { WallFacesProvider } from '../client/src/wall/people/faces.tsx';
 import { AddEventButton, READY, WallAddEvent, WallAddResult, WhoMark } from '../client/src/wall/views/add-event/WallAddEvent.tsx';
 import { wallCalls } from '../client/src/wall/views/add-event/calls.ts';
 import { WallDayDoor } from '../client/src/wall/views/WallDayDoor.tsx';
-import { CalendarSection, READY as SECTION_READY, WRITER_WORDS } from '../client/src/screens/wall-settings/CalendarSection.tsx';
+import { CalendarSection, READY as SECTION_READY, WRITER_WORDS } from '../client/src/screens/settings/CalendarSection.tsx';
 import { WALL_KEY, wallIdFor } from '../server/modules/calendar/write/ids.ts';
 import { userId } from '../server/seed.ts';
 import { WALL_IP, cleanupWall, dayAhead, keyOf, picnic, removeWallDir, wallHouse } from './fixtures/calendar-wall.ts';
@@ -215,7 +215,7 @@ describe('the screens', () => {
     expect(SECTION_READY).toBe(true);
     expect(renderToStaticMarkup(createElement(CalendarSection, { me: { id: 'u', role: 'admin' } as never, go: () => {} }))).toContain('Adding events at the wall');
     expect(Object.values(WRITER_WORDS).every((words) => words.endsWith('.'))).toBe(true);
-    const source = readFileSync(join(ROOT, 'client/src/screens/wall-settings/CalendarSection.tsx'), 'utf8');
+    const source = readFileSync(join(ROOT, 'client/src/screens/settings/CalendarSection.tsx'), 'utf8');
     for (const words of ['Check now', 'Turn it on', 'Turn it off', "The wall's Google account", 'The wall may add events']) expect(source).toContain(words);
   });
 

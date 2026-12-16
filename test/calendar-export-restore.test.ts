@@ -9,7 +9,7 @@ import { allMigrations } from '../server/modules/index.ts';
 import { calendar } from '../server/modules/calendar/index.ts';
 import { seedFeeds } from '../server/modules/calendar/feeds.ts';
 import { NOT_IN_THE_EXPORT, contentDifferences, countOf, restore } from '../server/restore-drill.ts';
-import { seedContent, seedUsers } from '../server/seed.ts';
+import { seedUsers } from '../server/seed.ts';
 
 const NOW = Date.parse('2026-08-29T19:00:00Z');
 
@@ -215,7 +215,7 @@ describe('the restore drill compares the wall\'s own events field by field (wall
     const live = freshDb('drill-wall-live');
     populate(live);
     // The comparison needs a house with decks and notes, as any real one has.
-    seedContent(live);
+
     for (const [digit, state] of [['1', 'saved'], ['2', 'pending'], ['3', 'removed']] as const) {
       live.query("INSERT INTO calendar_wall_events (google_id, added_by, via, state) SELECT ?, id, 'wall', ? FROM users WHERE name = 'Alex'")
         .run(`b0${digit.repeat(32)}`, state);

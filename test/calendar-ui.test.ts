@@ -490,7 +490,7 @@ describe("The Calendar — the Keeper's desk", () => {
     ]));
 
     expect(html.length).toBeGreaterThan(0);
-    expect(html).toContain('>The Calendar<');
+    expect(html).toContain('>Calendars<');
     expect(html).toContain('data-feed="family"');
     expect(html).toContain('data-feed="work"');
     expect(html).toContain('>Dad · work</h3>');
@@ -553,14 +553,8 @@ describe("The Calendar — the Keeper's desk", () => {
 });
 
 describe('The Calendar leaves the rest of the Burrow alone', () => {
-  test('the five phone bar slots are the approved ones, and the Calendar is not among them', () => {
-    expect(MOBILE_PINNED_HREFS).toEqual([
-      '/',
-      '/remembrall',
-      '/tasks',
-      '/owlery',
-    ]);
-    expect(MOBILE_PINNED_HREFS).not.toContain('/calendar');
+  test('the five phone bar slots are the approved ones, and the Calendar is among them', () => {
+    expect(MOBILE_PINNED_HREFS).toEqual(['/', '/tasks', '/calendar', '/photos']);
   });
 
   test('every machine-readable name the client owns is `calendar`', () => {
@@ -572,12 +566,11 @@ describe('The Calendar leaves the rest of the Burrow alone', () => {
 
     expect(corpus.every((text) => text.length > 0)).toBe(true);
     expect(app).toContain("path === '/calendar'");
-    expect(app).toContain("path === '/calendar/keeper'");
     expect(app).toContain("import './calendar.css';");
-    expect(screen).toContain("go('/calendar/keeper')");
+    expect(screen).toContain("go('/settings/calendars')");
     // The family name lives in the masthead only.
     expect(screen).toContain('title="The Calendar"');
-    expect(keeper).toContain('title="The Calendar"');
+    expect(keeper).toContain('title="Calendars"');
     expect(css).toContain('.cal-page');
     for (const text of corpus) {
       expect(text).not.toMatch(/["'`]\/calender/i);

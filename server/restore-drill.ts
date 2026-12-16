@@ -9,7 +9,6 @@ import { did, now, slugify } from './lib/ids.ts';
 import { peopleInDb, restorePeople } from './lib/restore.ts';
 import { parseSections } from './seed.ts';
 import { normalizeLine, TextNormalization } from './lib/text.ts';
-import { GUIDED_COLUMNS, GUIDED_TABLES, guidedRows, retiredGuidedId, translateGuidedRow, type GuidedTable } from './modules/scriptorium/guided/records.ts';
 import { MEDIA_DIR, restoreMediaFrom } from './media.ts';
 import { precheckExport } from './restore-precheck.ts';
 import { FAMILY_ONLY_MODULES, familyGrants, listGrants, setGrants, type Role } from './auth.ts';
@@ -44,7 +43,6 @@ export const NOT_IN_THE_EXPORT: Record<string, string> = {
   tasks_pins: 'secret PIN hashes; a restore requires parents to set new wall PINs',
   tasks_wall_sessions: 'secret short-lived wall sessions; never export or restore a login',
   tasks_pin_attempts: 'transient ten-second wrong-PIN wait state',
-  anki_publication: 'transient retry cursor; boot enqueues a full reconcile from durable notes and deck_members',
   music_recents: 'Transient last 30 Burrow-started plays per person, not a listening history.',
   music_last_room: 'Transient last destination; the durable home speaker survives restore.',
   music_play_records: 'Transient attribution of a currently playing house queue; stale after restart.',
@@ -57,18 +55,7 @@ export const NOT_IN_THE_EXPORT: Record<string, string> = {
   sessions: 'secret — a restore must never resurrect a login',
   agent_tokens: 'secret',
   login_attempts: 'transient rate-limit state, minutes old',
-  bell_seen:
-    'transient read-position state, not family content — same class as login_attempts',
   audit_log: 'a record of the running system, not family content',
-  scheduler_params: 'derived — refit from the review log with `bun run optimize`',
-  scriptorium_params:
-    "derived — the Remembrall's fitted weights per person and deck, refit from the answers in scriptorium_answers given after the switch; the switch leaves it empty (ISC-107)",
-  scriptorium_undo:
-    "the Remembrall's today-only undo stack, swept at the family day turn-over; a restore starts with nothing to undo, as Anki does on reopening (ISC-106)",
-  scriptorium_undo_state:
-    "today-only undo before-images of card schedules, swept at the day turn-over with scriptorium_undo; a restore starts with nothing to undo, as Anki does on reopening",
-  scriptorium_undo_options:
-    "today-only undo before-images of deck options, swept at the day turn-over with scriptorium_undo; a restore starts with nothing to undo, as Anki does on reopening",
   wellness_daily:
     'derived telemetry — refreshed from its source, not durable family content',
   calendar_feeds:
@@ -220,31 +207,11 @@ export function assertPeopleSetEqual(live: DB, restored: DB): void {
   }
 }
 
-/** Counts alone cannot catch a lost teaching rule. Compare every deck by slug. */
-export function assertDeckLearnInOrderEqual(live: DB, restored: DB): void {
-  const settings = (db: DB) => db.query<{ slug: string; learn_in_order: number }, []>(
-    'SELECT slug, learn_in_order FROM decks ORDER BY slug',
-  ).all();
-  const before = settings(live);
-  if (before.length === 0) throw new Error('deck learn_in_order comparison corpus is empty');
-  const after = new Map(settings(restored).map(deck => [deck.slug, deck.learn_in_order]));
-  for (const deck of before) {
-    if (after.get(deck.slug) !== deck.learn_in_order) {
-      throw new Error(`deck learn_in_order mismatch for ${deck.slug}: live ${deck.learn_in_order}, restored ${after.get(deck.slug) ?? 'missing'}`);
-    }
-    after.delete(deck.slug);
-  }
-  if (after.size) throw new Error(`deck learn_in_order mismatch: restored-only ${[...after.keys()].join(', ')}`);
-}
-
 // ── Content, not only counts (ISC-4, ISC-55) ─────────────────────────────────
 //
-// Counts alone passed an export in which a verse's words had changed, and then
-// one in which every child's ladders were suspended. What follows compares, row
-// by row, every column the export carries for scriptorium and people: decks,
-// notes, people, reviews, and each person's schedules (verse_state,
-// review_state), dials (scheduler_prefs), prepared drafts (draft_sets), and AI settings.
-// Everything else is still checked by count only.
+// Counts alone once passed an export in which a family's words had changed.
+// What follows compares, row by row, every column the export carries for the
+// tables named below. Everything else is still checked by count only.
 
 /**
  * Columns a restore fills with the time it ran, because the export does not
@@ -254,12 +221,7 @@ export function assertDeckLearnInOrderEqual(live: DB, restored: DB): void {
  */
 export const RESTORE_TIME_COLUMNS: Record<string, readonly string[]> = {
   users: ['created_at'],
-  decks: ['created_at'],
-  notes: ['created_at', 'updated_at'],
-  cards: ['created_at'],
-  deck_members: ['added_at'],
   module_grants: ['created_at'],
-  scheduler_prefs: ['updated_at'],
   media: ['created_at'],
   _migrations: ['applied_at'],
 };
@@ -285,90 +247,29 @@ export const NOT_COMPARED_COLUMNS: Record<string, Record<string, string>> = {
   pensieve_front: { id: 'always 1: the house has one pair of night hours' },
   // The house's theme (Wall settings → Theme): one row for the house, always id 1, which map/look.json does not write.
   map_look: { id: 'always 1: the house wears one theme' },
-  decks: {
-    id: 'an id; a deck is named by its slug',
-    visibility: 'family on every deck in v1 (ISC-29); the deck markdown does not write it',
-    created_by: 'who made the deck; the deck markdown does not write it',
-  },
-  notes: {
-    id: 'an id; a note is named by its deck and its place in it',
-    deck_id: 'an id; a note is named by its deck and its place in it',
-    source: 'a restore writes restore:<file> in place of where the text came from',
-    visibility: 'family on every note (ISC-29); the deck markdown does not write it',
-    sort: 'the deck markdown carries the order of notes, not the number',
-    created_by: 'who wrote the note; the deck markdown does not write it',
-  },
-  reviews: {
-    id: 'an id; the file keeps the order, not the number',
-    card_id: "an id; a placed review is named by its deck, note and template, a card-less one by its answer (a restore may rename its card to retired_…)",
-    user_id: 'an id; a review is named by its person',
-    params_id: 'the fitted parameter set; scheduler_params is not exported (refit with `bun run optimize`)',
-  },
-  review_state: {
-    card_id: 'an id; a schedule is named by its person, deck, note and template',
-    user_id: 'an id; a schedule is named by its person',
-  },
-  verse_state: {
-    note_id: 'an id; a ladder is named by its person, deck and note',
-    user_id: 'an id; a ladder is named by its person',
-    session_day: "means 'in this sitting'; verses.json leaves it out on purpose",
-    climbs: "means 'in this sitting'; verses.json leaves it out on purpose",
-    shows: "means 'in this sitting'; verses.json leaves it out on purpose",
-    pending: "means 'in this sitting'; verses.json leaves it out on purpose",
-  },
-  anki_switch: { user_id: 'an id; the switch is named by its person' },
-  scheduler_prefs: {
-    user_id: 'an id; the dials are named by their person',
-    params_id: 'the fitted parameter set; scheduler_params is not exported (refit with `bun run optimize`)',
-  },
-};
-
-/**
- * The new Remembrall's durable tables : every column is carried by
- * `scriptorium/study/*.json`, a few of them implied by the file a row sits in
- * (a deck's notes file names the deck). Each table is compared column by
- * column below, rows named by their primary key, people by name.
- */
-const STUDY_CARRIED: Record<string, readonly string[]> = {
-  scriptorium_switch: ['id', 'switched_at', 'switched_by', 'code_commit', 'snapshot_sha256', 'counts'],
-  scriptorium_decks: ['id', 'slug', 'name', 'kind', 'sort', 'created_by', 'created_at'],
-  scriptorium_deck_options: ['deck_id', 'preset_name', 'new_per_day', 'reviews_per_day', 'learning_steps', 'relearning_steps', 'leech_threshold',
-    'leech_action', 'desired_retention', 'bury_new', 'bury_reviews', 'bury_interday', 'max_interval_days', 'weights', 'updated_by', 'updated_at'],
-  scriptorium_deck_members: ['deck_id', 'user_id', 'added_by', 'added_at'],
-  scriptorium_person_limits: ['deck_id', 'user_id', 'new_per_day', 'set_by', 'set_at'],
-  scriptorium_verses: ['id', 'deck_id', 'reference', 'reference_key', 'text', 'position', 'status', 'source', 'created_by', 'created_at'],
-  scriptorium_notes: ['id', 'deck_id', 'verse_id', 'kind', 'fields', 'pile_kind', 'place', 'origin', 'created_by', 'created_at', 'updated_by', 'updated_at'],
-  scriptorium_note_media: ['note_id', 'media_id'],
-  scriptorium_cards: ['id', 'note_id', 'ord', 'empty', 'created_at'],
-  scriptorium_card_state: ['card_id', 'user_id', 'type', 'due_at', 'due_day', 'interval_days', 'stability', 'difficulty', 'step', 'reps', 'lapses',
-    'last_review_at', 'last_review_day', 'suspended', 'buried_on', 'buried_kind', 'leech'],
-  scriptorium_answers: ['id', 'answer_id', 'card_id', 'user_id', 'by_user', 'by_actor', 'rating', 'type_before', 'type_after', 'interval_before',
-    'interval_after', 'stability_after', 'difficulty_after', 'due_after', 'answered_at', 'day', 'duration_ms', 'undone_at', 'params_id'],
-  scriptorium_actions: ['id', 'user_id', 'card_id', 'deck_id', 'kind', 'by_user', 'by_actor', 'day', 'at', 'detail', 'undone_at'],
-  scriptorium_finished_days: ['user_id', 'day', 'kind', 'answer_row', 'at'],
-  scriptorium_meaning_drafts: ['id', 'verse_id', 'question', 'answer', 'status', 'origin', 'drafted_at', 'edited_by', 'approved_by', 'approved_at', 'note_id'],
-  scriptorium_pile_saves: ['id', 'verse_id', 'built', 'saved', 'by_user', 'at'],
+  // The family name (Settings › Household): one row for the house, always id 1, which map/family-name.json does not write.
+  map_family_name: { id: 'always 1: the house has one family name' },
 };
 
 const hasTable = (db: DB, table: string) =>
   db.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table) != null;
 
-/** The wall's own events (wall beats F7), compared like the study tables: by primary key, people by name. */
+/** The wall's own events (wall beats F7): by primary key, people by name. */
 const CALENDAR_WALL_CARRIED: Record<string, readonly string[]> = {
   calendar_wall_events: ['google_id', 'added_by', 'via', 'state'],
   calendar_wall_setting: ['id', 'allow_adds'],
 };
 
 /** Columns that hold a person's id, compared by her name, since a restore gives everyone a new id. */
-const STUDY_PERSON_COLUMNS = new Set(['user_id', 'by_user', 'added_by', 'set_by', 'created_by', 'updated_by', 'edited_by', 'approved_by', 'switched_by']);
+const PERSON_COLUMNS = new Set(['user_id', 'by_user', 'added_by', 'set_by', 'created_by', 'updated_by', 'edited_by', 'approved_by', 'switched_by']);
 
 /**
- * One study table's rows, every column the export carries, named by the
+ * One table's rows, every column the export carries, named by the
  * table's own primary key. A person's id is read as her name (or `missing:`
  * when it names nobody), an actor `user:<id>` likewise. Read straight from the
  * database, never through the module's export or restore.
  */
-function studyRowsOf(db: DB, table: string, columns: string[]): Map<string, Fields> {
+function rowsByKeyOf(db: DB, table: string, columns: string[]): Map<string, Fields> {
   const people = new Map(db.query<{ id: string; name: string }, []>('SELECT id, name FROM users').all().map((p) => [p.id, p.name]));
   const name = (id: string) => (people.has(id) ? `person:${people.get(id)}` : `missing:${id}`);
   const key = db
@@ -381,7 +282,7 @@ function studyRowsOf(db: DB, table: string, columns: string[]): Map<string, Fiel
     for (const column of Object.keys(row)) {
       const v = row[column];
       if (typeof v !== 'string') continue;
-      if (STUDY_PERSON_COLUMNS.has(column)) row[column] = name(v);
+      if (PERSON_COLUMNS.has(column)) row[column] = name(v);
       else if (column === 'by_actor' && v.startsWith('user:')) row[column] = `user:${name(v.slice(5))}`;
     }
     return row;
@@ -415,18 +316,7 @@ const CARRIED_COLUMNS: Record<string, readonly string[]> = {
   tasks_koin: ['seq','user_id','kind','amount','task_id','day','part','round','event_seq','item_id','item_name','request_key','decides','reason','by_person','actor','via','at'],
   tasks_koin_people: ['user_id','earns','set_by','set_at'],
   tasks_koin_items: ['id','name','picture','price','archived_at','created_at','updated_at'],
-  ...GUIDED_COLUMNS,
   users: ['name', 'role', 'auth_kind', 'glyph', 'birthday', 'blurb', 'username', 'disabled_at', 'pronoun', 'called'],
-  decks: ['slug', 'name', 'description', 'learn_in_order'],
-  notes: ['kind', 'reference', 'text', 'prompt', 'masks', 'tags', 'media', 'extras'],
-  reviews: ['rating', 'state_before', 'due_before', 'due_after', 'reviewed_at', 'duration_ms', 'undone_at', 'level_before', 'guided_recall'],
-  review_state: ['due', 'stability', 'difficulty', 'elapsed_days', 'scheduled_days', 'learning_steps', 'reps', 'lapses', 'state', 'last_review', 'suspended', 'buried_on', 'leech', 'leech_at'],
-  verse_state: ['level', 'due', 'stability', 'difficulty', 'elapsed_days', 'scheduled_days', 'learning_steps', 'reps', 'lapses', 'state', 'last_review', 'read_at', 'graded_on', 'suspended', 'buried_on', 'leech', 'leech_at'],
-  anki_switch: ['state', 'updated_at'],
-  anki_deleted_notes: ['note_id', 'deleted_at'],
-  scheduler_prefs: ['desired_retention', 'new_per_day', 'max_reviews_per_day', 'easy_days', 'leech_threshold', 'gate_days', 'new_verses_per_day', 'guided_learning', 'guided_minutes', 'guided_activated_at'],
-  draft_sets: ['id', 'reference', 'payload', 'status', 'created_by', 'created_at', 'updated_at'],
-  ai_settings: ['key', 'value'],
   // Dinner, one line a day (wall beats Skylight F10): grocery/dinner.md carries every column, the setter by name.
   grocery_dinners: ['day', 'dish', 'via', 'set_by', 'set_at', 'cook', 'cook_id'],
   // The dinner board: grocery/dinner.md also carries each dish's remembered list, every column.
@@ -437,6 +327,8 @@ const CARRIED_COLUMNS: Record<string, readonly string[]> = {
   pensieve_front: ['rest_from', 'wake_at', 'set_by', 'set_at'],
   // The house's theme: map/look.json carries the choice, the Christmas look and when it was set.
   map_look: ['choice', 'christmas_look', 'updated_at'],
+  // The family name: map/family-name.json carries the surname and when it was set.
+  map_family_name: ['surname', 'updated_at'],
   // Look packs: map/look-packs.json carries every column, each pack named by its id, its pictures by media id.
   map_look_packs: ['id', 'name', 'base', 'tokens', 'assistant', 'images', 'worn', 'installed_at'],
   // Countdowns (wall beats Skylight F4): calendar/countdowns.json carries every column, its people by username.
@@ -444,7 +336,6 @@ const CARRIED_COLUMNS: Record<string, readonly string[]> = {
   calendar_countdown_hidden: ['kind', 'person_id', 'day', 'hidden_by'],
   // The wall's own events and the adding switch (wall beats F7): every column is in calendar/wall-events.json.
   ...CALENDAR_WALL_CARRIED,
-  ...STUDY_CARRIED,
   ...NOTE_CARRIED,
 };
 
@@ -477,13 +368,6 @@ function comparedColumns(db: DB, table: string): string[] {
   return columns.filter((name) => !left.includes(name));
 }
 const selected = (alias: string, columns: string[]) => columns.map((name) => `${alias}."${name}"`).join(', ');
-
-/** Each note's deck slug and place in it, in the order the deck markdown writes them. */
-const NOTE_PLACES = `WITH places AS (
-  SELECT n.id AS note_id, d.slug,
-         ROW_NUMBER() OVER (PARTITION BY n.deck_id ORDER BY n.sort, n.id) AS ordinal
-    FROM notes n JOIN decks d ON d.id = n.deck_id
-)`;
 
 /** Rows keyed by `name`; columns aliased `@…` name a row and are not compared. */
 function keyed(rows: Row[], name: (row: Row) => string): Map<string, Fields> {
@@ -518,8 +402,7 @@ function keyedDifferences(
   mustHaveRows: boolean,
 ): string[] {
   // Audit the audit: a comparison that read nothing must never read as a
-  // match. A house always has decks, notes and people; it may have no
-  // schedules, dials or drafts yet.
+  // match. A house always has people; it may have nothing else yet.
   if (mustHaveRows && a.size === 0) throw new Error(`${table} content comparison corpus is empty`);
   const out: string[] = [];
   for (const [key, row] of a) {
@@ -549,36 +432,6 @@ function beyond(a: Fields[], b: Fields[]): string[] {
 const firstFive = (rows: string[]) =>
   rows.slice(0, 5).join('; ') + (rows.length > 5 ? `; and ${rows.length - 5} more` : '');
 
-function decksOf(db: DB, columns: string[]): Map<string, Fields> {
-  const decks = keyed(
-    db.query<Row, []>(`SELECT d.slug AS "@slug", ${selected('d', columns)} FROM decks d ORDER BY d.slug`).all(),
-    (row) => String(row['@slug']),
-  );
-  // A NULL description exports as '' (F13), and the export trims outer
-  // whitespace on purpose (ISC-2), so both are compared that way.
-  for (const deck of decks.values()) deck.description = String(deck.description ?? '').trim();
-  return decks;
-}
-
-function notesOf(db: DB, columns: string[]): Map<string, Fields> {
-  const notes = keyed(
-    db.query<Row, []>(
-      `${NOTE_PLACES}
-       SELECT p.slug AS "@slug", p.ordinal AS "@ordinal", ${selected('n', columns)}
-         FROM notes n JOIN places p ON p.note_id = n.id
-        ORDER BY p.slug, p.ordinal`,
-    ).all(),
-    (row) => `${row['@slug']} #${row['@ordinal']}`,
-  );
-  for (const note of notes.values()) {
-    // The export trims a note's outer whitespace on purpose (ISC-2), and writes
-    // masks only for a verse: a cloze's are derived from its text on restore.
-    note.text = String(note.text).trim();
-    if (note.kind !== 'verse') delete note.masks;
-  }
-  return notes;
-}
-
 function peopleOf(db: DB, columns: string[]): Map<string, Fields> {
   const rows = db
     .query<Row, []>(`SELECT u.id AS "@id", u.name AS "@person", ${selected('u', columns)} FROM users u ORDER BY u.sort, u.name`)
@@ -590,100 +443,6 @@ function peopleOf(db: DB, columns: string[]): Map<string, Fields> {
     person.grants = person.role === 'guest' ? familyGrants(listGrants(db, String(rows[i]!['@id']))).join(', ') : '';
   });
   return people;
-}
-
-/**
- * Every review as its exported fields. A placed one is named by its person,
- * deck, note (its place in the deck) and template; a card-less one (its card
- * retired live) has only its answer, because a restore may rename its card id
- * to `retired_…` (reviews-placement C1).
- */
-function reviewsOf(db: DB, columns: string[]): { placed: Fields[]; cardless: Fields[] } {
-  const reviews = db
-    .query<Row, []>(
-      `${NOTE_PLACES}
-       SELECT c.id IS NULL AS "@cardless", u.name AS "@person", p.slug AS "@deck", p.ordinal AS "@note",
-              c.template AS "@template", ${selected('r', columns)}
-         FROM reviews r
-         LEFT JOIN users u ON u.id = r.user_id
-         LEFT JOIN cards c ON c.id = r.card_id
-         LEFT JOIN places p ON p.note_id = c.note_id
-        ORDER BY r.reviewed_at, r.id`,
-    )
-    .all();
-  const placed: Fields[] = [];
-  const cardless: Fields[] = [];
-  for (const row of reviews) {
-    const answer = Object.fromEntries(Object.entries(row).filter(([column]) => !column.startsWith('@')));
-    if (row['@cardless']) cardless.push({ person: row['@person']!, ...answer });
-    else placed.push({ person: row['@person']!, deck: row['@deck']!, note: row['@note']!, template: row['@template']!, ...answer });
-  }
-  return { placed, cardless };
-}
-
-/** Each person's verse ladders, by (person, deck, note). */
-function verseStatesOf(db: DB, columns: string[]): Map<string, Fields> {
-  return keyed(
-    db.query<Row, []>(
-      `${NOTE_PLACES}
-       SELECT u.name AS "@person", p.slug AS "@deck", p.ordinal AS "@note", ${selected('v', columns)}
-         FROM verse_state v
-         LEFT JOIN users u ON u.id = v.user_id
-         LEFT JOIN places p ON p.note_id = v.note_id
-        ORDER BY u.name, p.slug, p.ordinal`,
-    ).all(),
-    (row) => `${who(row)} ${row['@deck']} #${row['@note']}`,
-  );
-}
-
-/** Each person's card schedules, by (person, deck, note, template). */
-function reviewStatesOf(db: DB, columns: string[]): Map<string, Fields> {
-  return keyed(
-    db.query<Row, []>(
-      `${NOTE_PLACES}
-       SELECT u.name AS "@person", p.slug AS "@deck", p.ordinal AS "@note", c.template AS "@template",
-              ${selected('s', columns)}
-         FROM review_state s
-         LEFT JOIN users u ON u.id = s.user_id
-         LEFT JOIN cards c ON c.id = s.card_id
-         LEFT JOIN places p ON p.note_id = c.note_id
-        ORDER BY u.name, p.slug, p.ordinal, c.template`,
-    ).all(),
-    (row) => `${who(row)} ${row['@deck']} #${row['@note']} ${row['@template']}`,
-  );
-}
-
-/** Each person's dials, by person. */
-function marksOf(db: DB, columns: string[]): Map<string, Fields> {
-  return keyed(db.query<Row, []>(`SELECT u.name AS "@person", ${selected('s', columns)} FROM anki_switch s LEFT JOIN users u ON u.id=s.user_id ORDER BY u.name`).all(), who);
-}
-/** Tombstones retain their original note identity even after the note is gone. */
-function deletedNotesOf(db: DB, columns: string[]): Map<string, Fields> {
-  return keyed(db.query<Row, []>(`SELECT s.note_id AS "@id", ${selected('s', columns)} FROM anki_deleted_notes s ORDER BY s.note_id`).all(), row => String(row['@id']));
-}
-function prefsOf(db: DB, columns: string[]): Map<string, Fields> {
-  return keyed(
-    db.query<Row, []>(
-      `SELECT u.name AS "@person", ${selected('s', columns)}
-         FROM scheduler_prefs s LEFT JOIN users u ON u.id = s.user_id ORDER BY u.name`,
-    ).all(),
-    who,
-  );
-}
-
-/** Prepared Illuminator drafts, by the id the export writes. */
-function draftSetsOf(db: DB, columns: string[]): Map<string, Fields> {
-  return keyed(
-    db.query<Row, []>(`SELECT d.id AS "@id", ${selected('d', columns)} FROM draft_sets d ORDER BY d.id`).all(),
-    (row) => String(row['@id']),
-  );
-}
-
-function aiSettingsOf(db: DB, columns: string[]): Map<string, Fields> {
-  return keyed(
-    db.query<Row, []>(`SELECT s.key AS "@key", ${selected('s', columns)} FROM ai_settings s ORDER BY s.key`).all(),
-    (row) => String(row['@key']),
-  );
 }
 
 /** Dinner lines (wall beats Skylight F10), one per house day; the setter is compared by name. */
@@ -719,6 +478,11 @@ function facesOf(db: DB, columns: string[]): Map<string, Fields> {
 /** The house's night hours (wall beats Skylight F5), its one row, the setter by name. */
 function lookOf(db: DB, columns: string[]): Map<string, Fields> {
   return keyed(db.query<Row, []>(`SELECT 'look' AS "@row", ${selected('l', columns)} FROM map_look l`).all(), () => 'look');
+}
+
+/** The family name, its one row. */
+function familyNameOf(db: DB, columns: string[]): Map<string, Fields> {
+  return keyed(db.query<Row, []>(`SELECT 'name' AS "@row", ${selected('f', columns)} FROM map_family_name f`).all(), () => 'name');
 }
 
 /** The house's look packs, each named by its id. */
@@ -759,59 +523,6 @@ function countdownHidesOf(db: DB, columns: string[]): Map<string, Fields> {
   );
 }
 
-/** Canonical identities, independently read from the rebuilt content. */
-function guidedOf(db: DB, table: GuidedTable, columns: string[]): Map<string, Fields> {
-  const notes = new Map(db.query<{ note_id: string; slug: string; ordinal: number }, []>(
-    `${NOTE_PLACES} SELECT * FROM places`,
-  ).all().map(row => [row.note_id, JSON.stringify(['note', row.slug, row.ordinal])]));
-  const people = new Map(db.query<{ id: string; name: string }, []>('SELECT id, name FROM users')
-    .all().map(row => [row.id, JSON.stringify(['person', row.name])]));
-  const reviews = new Map(db.query<{ id: number }, []>(
-    'SELECT r.id FROM reviews r JOIN users u ON u.id = r.user_id ORDER BY r.reviewed_at, r.id',
-  ).all().map((row, index) => [row.id, index + 1]));
-  const rows = guidedRows(db, table).map(row => translateGuidedRow(table, row, {
-    note: id => notes.get(id) ?? retiredGuidedId('note', id),
-    user: id => people.get(id) ?? retiredGuidedId('user', id),
-    review: id => {
-      const ordinal = reviews.get(id);
-      if (ordinal === undefined) throw new Error(`guided comparison names missing review ${id}`);
-      return ordinal;
-    },
-  }));
-  return keyed(rows.map(row => ({ ...Object.fromEntries(columns.map(column => [column, row[column]!])),
-    '@key': table === 'guided_events' ? String(row.id)
-      : JSON.stringify([row.user_id, row.note_id ?? row.day ?? null]),
-  })), row => String(row['@key']));
-}
-
-function placedReviewDifferences(a: Fields[], b: Fields[], sides: Sides): string[] {
-  const reviews = (n: number) => `${n} placed review${n === 1 ? '' : 's'}`;
-  const missing = beyond(a, b);
-  const extra = beyond(b, a);
-  return [
-    ...(missing.length ? [`reviews: ${sides.a} has ${reviews(missing.length)} ${sides.maker} does not: ${firstFive(missing)}`] : []),
-    ...(extra.length ? [`reviews: ${sides.maker} has ${reviews(extra.length)} ${sides.a} does not: ${firstFive(extra)}`] : []),
-  ];
-}
-
-function cardlessDifferences(a: Fields[], b: Fields[], sides: Sides): string[] {
-  // One beyond `a` is a restore-made orphan (its answer matches a placed row of
-  // `a`'s, not a card-less one); one short is a dropped orphan. `a`'s own
-  // card-less reviews, restored card-less, are neither.
-  const made = beyond(b, a);
-  const dropped = beyond(a, b);
-  return [
-    ...(made.length ? [`card-less reviews: ${sides.maker} made ${made.length} that ${sides.a} does not have: ${firstFive(made)}`] : []),
-    ...(dropped.length ? [`card-less reviews: ${sides.maker} dropped ${dropped.length} that ${sides.a} has: ${firstFive(dropped)}`] : []),
-  ];
-}
-
-/** Card-less reviews of two databases, as a multiset of their exported answer fields. */
-export function cardlessReviewDifferences(a: DB, b: DB, sides: Sides = LIVE_AND_RESTORED): string[] {
-  const columns = comparedColumns(a, 'reviews');
-  return cardlessDifferences(reviewsOf(a, columns).cardless, reviewsOf(b, columns).cardless, sides);
-}
-
 /** Independent database comparison, not the module's export or restore reader. */
 function taskRowsOf(db:DB,table:string,columns:string[]):Map<string,Fields> {
   const people=new Map(db.query<{id:string;name:string},[]>('SELECT id,name FROM users').all().map(p=>[p.id,p.name]));
@@ -829,11 +540,11 @@ function taskRowsOf(db:DB,table:string,columns:string[]):Map<string,Fields> {
   return keyed(rows,row=>table==='tasks_tasks'||table==='tasks_koin_items'?String(row.id):table==='tasks_meta'?String(row.key):table==='tasks_people'||table==='tasks_koin_people'?String(row.user_id):table==='tasks_pardons'?JSON.stringify([row.task_id,row.user_id,row.day]):String(row.seq));
 }
 
-/** Decks, notes, people, reviews and each person's schedules, compared by every column the export carries. */
+/** People and every content-compared table, by every column the export carries. */
 export function contentDifferences(a: DB, b: DB, sides: Sides = LIVE_AND_RESTORED): string[] {
   for (const db of [a, b]) {
     for (const table of new Set([...Object.keys(RESTORE_TIME_COLUMNS), ...Object.keys(NOT_COMPARED_COLUMNS), ...Object.keys(CARRIED_COLUMNS)])) {
-      if ((table in STUDY_CARRIED || table in NOTE_CARRIED || table in CALENDAR_WALL_CARRIED) && !hasTable(db, table)) continue;
+      if ((table in NOTE_CARRIED || table in CALENDAR_WALL_CARRIED) && !hasTable(db, table)) continue;
       comparedColumns(db, table);
     }
   }
@@ -842,45 +553,26 @@ export function contentDifferences(a: DB, b: DB, sides: Sides = LIVE_AND_RESTORE
     const columns = comparedColumns(a, table);
     return keyedDifferences(table, read(a, columns), read(b, columns), sides, mustHaveRows);
   };
-  const reviewColumns = comparedColumns(a, 'reviews');
-  const [reviewsA, reviewsB] = [reviewsOf(a, reviewColumns), reviewsOf(b, reviewColumns)];
   return [
-    ...both('decks', decksOf, true),
-    ...both('notes', notesOf, true),
     ...both('users', peopleOf, true),
-    ...placedReviewDifferences(reviewsA.placed, reviewsB.placed, sides),
-    ...cardlessDifferences(reviewsA.cardless, reviewsB.cardless, sides),
-    ...both('verse_state', verseStatesOf),
-    ...both('review_state', reviewStatesOf),
-    ...both('scheduler_prefs', prefsOf),
-    ...both('anki_switch', marksOf),
-    ...both('anki_deleted_notes', deletedNotesOf),
-    ...both('draft_sets', draftSetsOf),
-    ...both('ai_settings', aiSettingsOf),
     ...both('grocery_dinners', dinnersOf),
     ...(hasTable(a, 'grocery_dish_needs') && hasTable(b, 'grocery_dish_needs') ? both('grocery_dish_needs', dishNeedsOf) : []),
     ...(hasTable(a, 'pensieve_faces') && hasTable(b, 'pensieve_faces') ? both('pensieve_faces', facesOf) : []),
     ...(hasTable(a, 'pensieve_front') && hasTable(b, 'pensieve_front') ? both('pensieve_front', frontOf) : []),
     ...(hasTable(a, 'map_look') && hasTable(b, 'map_look') ? both('map_look', lookOf) : []),
+    ...(hasTable(a, 'map_family_name') && hasTable(b, 'map_family_name') ? both('map_family_name', familyNameOf) : []),
     ...(hasTable(a, 'map_look_packs') && hasTable(b, 'map_look_packs') ? both('map_look_packs', packsOf) : []),
     ...both('calendar_countdowns', countdownsOf),
     ...both('calendar_countdown_hidden', countdownHidesOf),
-    ...GUIDED_TABLES.flatMap(table => both(table, (db, columns) => guidedOf(db, table, columns))),
     ...['tasks_tasks','tasks_versions','tasks_events','tasks_pardons','tasks_people','tasks_meta','tasks_koin','tasks_koin_people','tasks_koin_items'].flatMap(table=>both(table,(db,columns)=>taskRowsOf(db,table,columns))),
-    // The new Remembrall's tables, column by column (P10a). Before
-    // the switch both sides hold none of their rows; a database older than
-    // migration 014 has none of the tables, and is compared on the rest.
-    ...Object.keys(STUDY_CARRIED)
-      .filter((table) => hasTable(a, table) && hasTable(b, table))
-      .flatMap((table) => both(table, (db, columns) => studyRowsOf(db, table, columns))),
     // The family's note board, every column, rows named by their own id (run ISA wall-kit F6).
     ...Object.keys(NOTE_CARRIED)
       .filter((table) => hasTable(a, table) && hasTable(b, table))
-      .flatMap((table) => both(table, (db, columns) => studyRowsOf(db, table, columns))),
+      .flatMap((table) => both(table, (db, columns) => rowsByKeyOf(db, table, columns))),
     // The wall's own events and the adding switch (wall beats F7), by primary key, people by name.
     ...Object.keys(CALENDAR_WALL_CARRIED)
       .filter((table) => hasTable(a, table) && hasTable(b, table))
-      .flatMap((table) => both(table, (db, columns) => studyRowsOf(db, table, columns))),
+      .flatMap((table) => both(table, (db, columns) => rowsByKeyOf(db, table, columns))),
   ];
 }
 
@@ -939,26 +631,9 @@ export function restoreModuleFrom(db: DB, exportDir: string, id: string): void {
   owner.restore(db, moduleFiles(exportDir, id), peopleInDb(db), new TextNormalization());
 }
 
-export type RestoreOptions = { allowPreAnkiExport?: boolean };
-export function restore(exportDir: string, targetDbPath: string, mediaDir?: string, migrations: Migration[] = allMigrations(), options: RestoreOptions = {}): Counts {
-  // The ubuntu disaster-restore shell does not inherit burrow.service's env.
-  // Presence is enough: never parse credentials or treat unreadable config as
-  // permission to reopen the old scheduler. --anki-config adds a custom path;
-  // it cannot turn off the standard installed-config guard.
-  const configFlag = process.argv.indexOf('--anki-config');
-  const customConfig = configFlag >= 0 ? process.argv[configFlag + 1] : undefined;
-  if (configFlag >= 0 && (!customConfig || customConfig.startsWith('--'))) throw Error('--anki-config requires a path');
-  const ankiConfigured = existsSync('/etc/burrow-anki/config.json') || (!!customConfig && existsSync(customConfig))
-    || Object.entries(process.env).some(([key, value]) => key.startsWith('BURROW_ANKI_') && !!value?.trim());
-  if (!options.allowPreAnkiExport && ankiConfigured) {
-    const path = join(exportDir, 'scriptorium', 'anki-switch.json');
-    const marks: unknown = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : [];
-    if (!Array.isArray(marks) || !marks.some(mark => mark?.state === 'on' || mark?.state === 'switching')) {
-      throw Error('Anki is configured but this export has no switch marks. Restoring it could reopen the old scheduler while Anki holds history. Use the explicit --allow-pre-anki-export override (allowPreAnkiExport) only after reconciling that history.');
-    }
-  }
-  // Before the target exists: text that would come back damaged, or two deck
-  // files that would merge, refuse the whole export, naming the file.
+export function restore(exportDir: string, targetDbPath: string, mediaDir?: string, migrations: Migration[] = allMigrations()): Counts {
+  // Before the target exists: text that would come back damaged refuses the
+  // whole export, naming the file.
   precheckExport(exportDir);
   // Migration rehearsals rebuild the preceding schema in a disposable database.
   const db = openDb(targetDbPath, migrations);
@@ -1051,7 +726,7 @@ function secondGeneration(generation1: string, exportDir: string, dir: string): 
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, file.bytes ?? file.content ?? '');
   }
-  restore(out, join(dir, 'generation-2.sqlite'), join(dir, 'generation-2.sqlite-media'), allMigrations(), { allowPreAnkiExport: process.argv.includes('--allow-pre-anki-export') });
+  restore(out, join(dir, 'generation-2.sqlite'), join(dir, 'generation-2.sqlite-media'), allMigrations());
 }
 
 /** The argument that makes this file the export of generation 2. Only the drill passes it. */
@@ -1096,7 +771,7 @@ if (import.meta.main && process.argv[2] === SECOND_GENERATION) {
   const before = countOf(live);
   let after: Counts;
   try {
-    after = restore(exportDir, target, undefined, allMigrations(), { allowPreAnkiExport: process.argv.includes('--allow-pre-anki-export') });
+    after = restore(exportDir, target, undefined, allMigrations());
   } catch (error) {
     // A restore that throws must still say where its copy is (or that it
     // wrote none): the copy holds the family's recordings.
@@ -1112,15 +787,7 @@ if (import.meta.main && process.argv[2] === SECOND_GENERATION) {
   }
   const restored = openDb(target, allMigrations());
   let peopleOk = true;
-  let deckOrderOk = true;
   let contentOk = true;
-  try {
-    assertDeckLearnInOrderEqual(live, restored);
-    console.log('deck learn_in_order  live and restored settings match ✓');
-  } catch (error) {
-    deckOrderOk = false;
-    console.error(`deck learn_in_order  ✗ ${error instanceof Error ? error.message : String(error)}`);
-  }
   try {
     assertPeopleSetEqual(live, restored);
     console.log('users identity       live and restored sets match ✓');
@@ -1134,7 +801,7 @@ if (import.meta.main && process.argv[2] === SECOND_GENERATION) {
     const problems = contentDifferences(live, restored);
     for (const problem of problems) console.error(`content              ✗ ${problem}`);
     contentOk = problems.length === 0;
-    if (contentOk) console.log('content              decks, notes, people, reviews and schedules match ✓');
+    if (contentOk) console.log('content              people and every compared table match ✓');
   } catch (error) {
     contentOk = false;
     console.error(`content              ✗ ${error instanceof Error ? error.message : String(error)}`);
@@ -1170,18 +837,15 @@ if (import.meta.main && process.argv[2] === SECOND_GENERATION) {
   // that drifts on every pass). It compares generation 1's export, not the
   // drilled one, on purpose: whether an export survives a restore unchanged is
   // `bun run roundtrip`'s job, on the golden export. A first restore may
-  // rightly rename (a card-less review becomes `retired_…`), and the drilled
-  // export may come from an older build.
+  // rightly rename, and the drilled export may come from an older build.
   let secondRan = false;
   let secondCounts: string[] = [];
   let secondContent: string[] = [];
   let secondExports: string[] = [];
   try {
     const child = Bun.spawnSync(
-      [process.execPath, import.meta.path, SECOND_GENERATION, target, exportDir, generation2,
-        ...(process.argv.includes('--allow-pre-anki-export') ? ['--allow-pre-anki-export'] : []),
-        ...(process.argv.includes('--anki-config') ? ['--anki-config', process.argv[process.argv.indexOf('--anki-config') + 1]!] : [])],
-      { env: { ...process.env, BURROW_MEDIA: `${target}-media`, BURROW_ANKI_MANIFEST: '' }, stdout: 'inherit', stderr: 'inherit' },
+      [process.execPath, import.meta.path, SECOND_GENERATION, target, exportDir, generation2],
+      { env: { ...process.env, BURROW_MEDIA: `${target}-media` }, stdout: 'inherit', stderr: 'inherit' },
     );
     if (child.exitCode !== 0) {
       secondContent = [`its export or restore failed (exit ${child.exitCode}); the output is above`];
@@ -1189,7 +853,7 @@ if (import.meta.main && process.argv[2] === SECOND_GENERATION) {
       secondRan = true;
       const exported = Bun.spawnSync(
         [process.execPath, import.meta.path, SECOND_EXPORT, join(generation2, 'generation-2.sqlite'), join(generation2, 'export-2')],
-        { env: { ...process.env, BURROW_MEDIA: join(generation2, 'generation-2.sqlite-media'), BURROW_ANKI_MANIFEST: '' }, stdout: 'inherit', stderr: 'inherit' },
+        { env: { ...process.env, BURROW_MEDIA: join(generation2, 'generation-2.sqlite-media') }, stdout: 'inherit', stderr: 'inherit' },
       );
       secondExports = exported.exitCode === 0
         ? exportDifferences(join(generation2, 'export'), join(generation2, 'export-2'))
@@ -1213,7 +877,7 @@ if (import.meta.main && process.argv[2] === SECOND_GENERATION) {
   }
 
   const mark = (good: boolean) => (good ? '✓' : '✗');
-  const firstContentOk = contentOk && peopleOk && deckOrderOk;
+  const firstContentOk = contentOk && peopleOk;
   const secondCountsOk = secondRan && secondCounts.length === 0;
   const secondContentOk = secondRan && secondContent.length === 0;
   const secondExportOk = secondRan && secondExports.length === 0;

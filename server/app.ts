@@ -1,7 +1,5 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { maySeePackMedia } from './modules/map/look-pack.ts';
-import { ankiMark } from './modules/scriptorium/anki-state.ts';
-import { studySwitched } from './modules/scriptorium/study/state.ts';
 import { join } from 'node:path';
 import { readRequestBody, type JsonBodyOptions } from './lib/request-body.ts';
 import type { DB } from './db.ts';
@@ -30,10 +28,8 @@ import {
 import { badRequest, errorResponse, forbidden, json, matchPath, notFound } from './lib/http.ts';
 import { now } from './lib/ids.ts';
 import { getMedia, storeMedia } from './media.ts';
-import { markSeen, perchFor } from './perch.ts';
-import { mayHearVoice } from './modules/owlery/index.ts';
-import { maySeeCardMedia } from './modules/scriptorium/index.ts';
 import { readBranding } from './seed.ts';
+import { familyName } from './modules/map/family-name.ts';
 import { hasUntrustedProxyHeader, inNets } from './lib/nets.ts';
 import { houseTimeZone } from './modules/calendar/time.ts';
 import { isDemoMode, isMapDemo, withRequestDemoMode } from './demo/index.ts';
@@ -44,21 +40,19 @@ import { isDemoMode, isMapDemo, withRequestDemoMode } from './demo/index.ts';
  *
  * The list is the point. A module that stores a media reference and is missing
  * from here is a private file served to anyone with `core:read` — which is
- * exactly what happened to the Owlery's voice letters — so a test asserts this
+ * exactly what once happened to the family's voice letters — so a test asserts this
  * list covers every media-bearing column in the schema. Adding a module with
  * media means adding a line here, deliberately, and saying who may hear it.
  *
  * `null` means "I do not reference this id"; a module abstains rather than
  * voting to allow. Where several modules claim one hash the STRICTEST verdict
- * wins, so a deck's open card art can never unlock a child's private recording
+ * wins, so one module's open picture can never unlock another's private file
  * that happens to share its bytes.
  */
 export const MEDIA_GATES: {
   module: string;
   may: (db: DB, actor: Actor, mediaId: string) => boolean | null;
 }[] = [
-  { module: 'owlery', may: mayHearVoice },
-  { module: 'scriptorium', may: maySeeCardMedia },
   { module: 'map', may: maySeePackMedia },
 ];
 import { namePeople } from './lib/guests.ts';
@@ -343,9 +337,6 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
     return json({
       user: {
         id, name, glyph, role, slug,
-        ...(studySwitched(db)
-          ? (role === 'guest' ? {} : { remembrall: 'decks' as const })
-          : ankiMark(db, id) === 'off' ? {} : { anki: ankiMark(db, id) }),
       },
       nav: navigation(MODULES, {
         admin: isAdmin(actor),
@@ -353,7 +344,7 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
         scopes: actor.scopes,
       }),
       season: houseSeason(db, { userId: id, family: role !== 'guest', today: new Date() }),
-      branding: readBranding(),
+      branding: { ...readBranding(), familyName: familyName(db) },
       ...(impersonating ? { impersonating } : {}),
     });
   }
@@ -361,7 +352,7 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
   if (path === '/api/me/activity' && req.method === 'GET') {
     requireScope(actor, 'core:read');
     // 2026-09-06: an agent is served as the person its token is bound to, the
-    // same as the home screen and the perch above. No `?user=` is read here at
+    // same as the home screen. No `?user=` is read here at
     // all, so a bound token sees exactly one person's activity — its own — and
     // an unbound token has nobody to be and is refused.
     const userId =
@@ -378,7 +369,7 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
     }
     // The wall belongs to the house, not a guest surface: it wears the house season.
     const season = houseSeason(db, { userId: null, family: true, today });
-    return json({ today: today.toISOString(), tz: houseTimeZone(), season, branding: readBranding(), blocks });
+    return json({ today: today.toISOString(), tz: houseTimeZone(), season, branding: { ...readBranding(), familyName: familyName(db) }, blocks });
   }
 
   if (path.startsWith('/api/panel/m/')) {
@@ -495,35 +486,6 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
       widgets,
       ...(impersonating ? { impersonating } : {}),
     });
-  }
-
-  if (path === '/api/perch' && req.method === 'GET') {
-    requireScope(actor, 'core:read');
-    const userId =
-      actor.kind === 'user'
-        ? actor.user.id
-        // ISC-532: an agent acts as the person its token is bound to. This took
-        // `?user=` at face value, so any token with the core scope could read
-        // any person's screen — and no signed-in person, Keeper included, can
-        // read another's here, so the agent lane gets no broader reach either.
-        : agentPerson(db, actor, url.searchParams.get('user'));
-    return json(perchFor(db, userId));
-  }
-
-  if (path === '/api/perch/seen' && req.method === 'POST') {
-    requireScope(actor, 'core:write');
-    const userId =
-      actor.kind === 'user'
-        ? actor.user.id
-        // ISC-532: an agent acts as the person its token is bound to. This took
-        // `?user=` at face value, so any token with the core scope could read
-        // any person's screen — and no signed-in person, Keeper included, can
-        // read another's here, so the agent lane gets no broader reach either.
-        : agentPerson(db, actor, url.searchParams.get('user'));
-    const b = await body<{ channel?: unknown }>();
-    markSeen(db, userId, typeof b?.channel === 'string' ? b.channel : '');
-    audit(db, actor, 'perch.seen', userId, { channel: b.channel });
-    return json({ ok: true });
   }
 
   if (path === '/api/people' && req.method === 'GET') {

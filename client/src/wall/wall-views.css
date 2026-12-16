@@ -318,10 +318,7 @@
 .wall-view .wall-pane .pv-panel .pv-yearrow li { font-size: 24px; }
 .wall-view .wall-pane .bread-panel .label,
 .wall-view .wall-pane .bread-panel .bread-panel-day,
-.wall-view .wall-pane .bread-panel .bread-panel-paused,
-.wall-view .wall-pane .ow-panel-quiet { font-size: 24px; }
-/* A voice letter's line sits on the letter's cream card, so it takes the card's ink scale, not the ground's. */
-.wall-view .wall-pane .ow-panel-voice { margin: 0 0 10px; color: var(--ink-2); font-size: 24px; line-height: 1.3; }
+.wall-view .wall-pane .bread-panel .bread-panel-paused { font-size: 24px; }
 /* Behind FAMILY the same way: the Telly's heading (19 px from the old page's `.panel` rule) and a
    screen's minutes left (18 px). */
 .wall-view .wall-pane .telly-panel h2,

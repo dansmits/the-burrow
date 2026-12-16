@@ -769,7 +769,7 @@ export function Calendar({ me, go }: { me: Person; go: (href: string) => void })
       }}
       onOpenDay={(day) => setSelected((current) => (current === day ? null : day))}
       onCloseDay={() => setSelected(null)}
-      onKeeper={() => go('/calendar/keeper')}
+      onKeeper={() => go('/settings/calendars')}
     />
   );
 }

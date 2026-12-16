@@ -99,7 +99,6 @@ if (import.meta.main && process.argv[2] === INSIDE) {
         BURROW_EXPORT: paths.export,
         BURROW_NARRATION: paths.narration,
         BURROW_VIDEOS: paths.videos,
-        BURROW_ANKI_MANIFEST: '',
       },
       stdout: 'inherit',
       stderr: 'inherit',

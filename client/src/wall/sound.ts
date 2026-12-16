@@ -15,7 +15,7 @@
  *
  * The browser only lets a page make sound after a gesture; a tap IS that
  * gesture, so the audio context is made on the first one and kept.
- * A parent sets them in Wall settings → Tap sounds (server/modules/map/sounds.ts):
+ * A parent sets them in Settings › The screen › Tap sounds (server/modules/map/sounds.ts):
  * on or off, the look's own sound or one pinned sound, and quiet in the night
  * hours. That choice reaches the wall on the Map's panel block (`wallVoice`).
  * `localStorage['burrow.wall.sounds'] = 'off'` still silences one wall by itself.

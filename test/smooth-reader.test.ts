@@ -167,10 +167,10 @@ describe('session and perch', () => {
     expect(keepable('/api/perch')).toBe(false);
     answerFetches((url) => json(url === '/api/session' ? { user: { id: 'person-a' } } : { letters: 2 }));
     expect(await call<unknown>('/api/session')).toEqual({ user: { id: 'person-a' } });
-    expect(await api.perch()).toEqual({ letters: 2 } as never);
+    expect(await call<unknown>('/api/perch')).toEqual({ letters: 2 });
     expect(keptStats().entries).toBe(0);
     expect(kept(() => api.session())).toBeUndefined();
-    expect(kept(() => api.perch())).toBeUndefined();
+    expect(kept(() => call<unknown>('/api/perch'))).toBeUndefined();
     expect(errors).toEqual(['kept: a seed reached the never-kept /api/session', 'kept: a seed reached the never-kept /api/perch']);
   });
 });

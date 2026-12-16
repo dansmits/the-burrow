@@ -22,7 +22,7 @@ export function PensieveHomeRow({
 }) {
   const model = pensieveHomeRow(widget, now);
   return (
-    <button className="home-hrow pv-hrow" type="button" data-href="/pensieve" onClick={() => go('/pensieve')}>
+    <button className="home-hrow pv-hrow" type="button" data-href="/photos" onClick={() => go('/photos')}>
       <span className="home-hk">Pensieve</span>
       {model.kind === 'line' ? (
         <span className="home-hv">

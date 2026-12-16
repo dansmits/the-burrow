@@ -28,8 +28,8 @@ const session = (h: ReturnType<typeof zoneHouse>) => h.app.db.query<any, []>('SE
 // ── F0 · cross-cutting ───────────────────────────────────────────────────────
 
 test('C1: Zone Mode adds no registry entry and moves no registry position', () => {
-  expect(MODULES[6]).toBe(tasks);
-  expect(MODULES[7]!.id).toBe('map');
+  expect(MODULES[5]).toBe(tasks);
+  expect(MODULES[6]!.id).toBe('map');
   expect(MODULES.filter(m => /zone/i.test(m.id) || /zone/i.test(m.title))).toEqual([]);
   expect(MODULES.filter(m => m.id === 'tasks')).toHaveLength(1);
   const zoneRoutes = tasks.routes.filter(r => r.path.startsWith('/zone-mode')).map(r => `${r.method} ${r.path}`);

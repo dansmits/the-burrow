@@ -26,22 +26,19 @@ import {
   type User,
   type UserPatch,
 } from './auth.ts';
-import { aiImageUsage } from './ai.ts';
 import { badRequest, forbidden, matchPath, notFound } from './lib/http.ts';
 import { now } from './lib/ids.ts';
 import { MODULES } from './modules/index.ts';
-import { dayKey } from './modules/scriptorium/day.ts';
-import { effort } from './modules/scriptorium/stats.ts';
+import { dayKey } from './lib/day.ts';
 
 type BodyReader = <T>() => Promise<T>;
 
 export type ActivityWeek = {
   start: string;
-  reviews: number;
-  minutes: number;
-  letters: number;
-  copywork: number;
-  map: number;
+  tasks: number;
+  calendar: number;
+  groceries: number;
+  house: number;
   other: number;
 };
 
@@ -51,8 +48,6 @@ export type ActivityPerson = {
   glyph: string;
   weeks: ActivityWeek[];
   totals: Omit<ActivityWeek, 'start'>;
-  /** Prayer has a scalar tally and deliberately has no historical dates. */
-  prayer_all_time: number;
 };
 
 export type ActivityOverview = {
@@ -60,13 +55,16 @@ export type ActivityOverview = {
   people: ActivityPerson[];
 };
 
+/** Which part of the house a change belongs to, by the first word of its audit action. */
+export type ActivityArea = 'tasks' | 'calendar' | 'groceries' | 'house' | 'other';
+
 export type ActivityLogItem = {
   id: string;
   when: string;
   user_id: string;
   name: string;
   glyph: string;
-  feature: 'memory' | 'letters' | 'copywork' | 'map' | 'other';
+  feature: ActivityArea;
   what: string;
 };
 
@@ -77,12 +75,11 @@ export type ActivityLogPage = {
   items: ActivityLogItem[];
 };
 
-const EMPTY_COUNTS = {
-  reviews: 0,
-  minutes: 0,
-  letters: 0,
-  copywork: 0,
-  map: 0,
+const EMPTY_COUNTS: Omit<ActivityWeek, 'start'> = {
+  tasks: 0,
+  calendar: 0,
+  groceries: 0,
+  house: 0,
   other: 0,
 };
 
@@ -107,15 +104,20 @@ function eightWeekStarts(at: Date): string[] {
 }
 
 function ignoredAuditAction(action: string): boolean {
-  return (
-    action === 'scriptorium.review' ||
-    action === 'owlery.letter.send' ||
-    action.startsWith('zones.')
-  );
+  return action.startsWith('zones.');
+}
+
+export function activityArea(action: string): ActivityArea {
+  if (action.startsWith('tasks.')) return 'tasks';
+  if (action.startsWith('calendar.')) return 'calendar';
+  if (action.startsWith('grocery.')) return 'groceries';
+  if (action.startsWith('map.')) return 'house';
+  return 'other';
 }
 
 /**
- * Eight weeks of attributable household activity.
+ * Eight weeks of attributable household activity: every change a signed-in
+ * person made, counted by the part of the house it touched.
  */
 export function activityOverview(
   db: DB,
@@ -130,7 +132,6 @@ export function activityOverview(
     glyph: user.glyph,
     weeks: week_starts.map((start) => ({ start, ...EMPTY_COUNTS })),
     totals: { ...EMPTY_COUNTS },
-    prayer_all_time: 0,
   }));
   const byUser = new Map(people.map((person) => [person.user_id, person]));
 
@@ -141,43 +142,6 @@ export function activityOverview(
     if (!includedWeeks.has(start)) return null;
     return person.weeks.find((week) => week.start === start) ?? null;
   };
-
-  const reviews = db
-    .query<{ user_id: string; reviewed_at: string }, []>(
-      // Reads are not reviews: a rating of 0 is the verse shown whole with
-      // nothing asked, and counting it would put a week of first sightings in
-      // the same column as a week of recall.
-      `SELECT user_id, reviewed_at
-         FROM reviews
-        WHERE undone_at IS NULL AND rating >= 1`,
-    )
-    .all();
-  for (const row of reviews) {
-    const week = weekFor(row.user_id, row.reviewed_at);
-    if (!week) continue;
-    week.reviews++;
-  }
-  // Normalize the helper's clock to UTC noon on the family date. Its daily
-  // series steps in 24-hour increments; anchoring near local midnight would
-  // otherwise skip spring-forward Sunday even though that day's reviews exist.
-  const effortAt = new Date(`${dayKey(at)}T12:00:00.000Z`);
-  for (const person of people) {
-    for (const row of effort(db, person.user_id, 56, effortAt)) {
-      const start = weekStartForDay(row.day);
-      const week = person.weeks.find((candidate) => candidate.start === start);
-      if (week) week.minutes += row.minutes;
-    }
-  }
-
-  const letters = db
-    .query<{ user_id: string; happened_at: string }, []>(
-      'SELECT sender AS user_id, sent_at AS happened_at FROM owlery_letters',
-    )
-    .all();
-  for (const row of letters) {
-    const week = weekFor(row.user_id, row.happened_at);
-    if (week) week.letters++;
-  }
 
   const audits = db
     .query<{ user_id: string; at: string; action: string }, []>(
@@ -190,21 +154,13 @@ export function activityOverview(
     if (ignoredAuditAction(row.action)) continue;
     const week = weekFor(row.user_id, row.at);
     if (!week) continue;
-    if (row.action.startsWith('map.')) week.map++;
-    else week.other++;
+    week[activityArea(row.action)]++;
   }
 
   for (const person of people) {
     for (const week of person.weeks) {
-      week.minutes = Math.round(week.minutes * 100) / 100;
-      person.totals.reviews += week.reviews;
-      person.totals.minutes += week.minutes;
-      person.totals.letters += week.letters;
-      person.totals.copywork += week.copywork;
-      person.totals.map += week.map;
-      person.totals.other += week.other;
+      for (const key of Object.keys(EMPTY_COUNTS) as (keyof typeof EMPTY_COUNTS)[]) person.totals[key] += week[key];
     }
-    person.totals.minutes = Math.round(person.totals.minutes * 100) / 100;
   }
 
   return { week_starts, people };
@@ -230,11 +186,12 @@ function auditWords(action: string, target: string | null): string {
   if (action === 'map.media') return `used the ${entityWords(target)}`;
   if (action === 'session.login') return 'signed in';
   if (action === 'session.logout') return 'signed out';
-  if (action.startsWith('scriptorium.')) return 'tended The Remembrall';
-  if (action.startsWith('owlery.')) return 'tended The Owlery';
-  if (action.startsWith('ai.') || action.includes('illuminator')) return 'made an illustration';
-  if (action.startsWith('admin.')) return "changed something at the Keeper's Desk";
-  return 'changed something in The Burrow';
+  if (action.startsWith('tasks.')) return 'changed something in Tasks';
+  if (action.startsWith('calendar.')) return 'changed the calendar';
+  if (action.startsWith('grocery.')) return 'changed the groceries';
+  if (action.startsWith('owlery.')) return 'changed the note board';
+  if (action.startsWith('admin.')) return 'changed a setting';
+  return 'changed something';
 }
 
 /** A merged feed with no raw audit metadata. */
@@ -248,47 +205,6 @@ export function activityLog(
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
     throw badRequest('limit must be between 1 and 100');
   }
-
-  const items: ActivityLogItem[] = [];
-  const reviews = db
-    // guests: Keeper-only route: administrative records and identity management
-    .query<
-      { id: number; when: string; user_id: string; name: string; glyph: string },
-      []
-    >(
-      // Same reason as the weekly count: "studied a memory card" is a claim
-      // about recall, and a read-through is not one.
-      `SELECT r.id, r.reviewed_at AS 'when', r.user_id, u.name, u.glyph
-         FROM reviews r
-         JOIN users u ON u.id = r.user_id
-        WHERE r.undone_at IS NULL AND r.rating >= 1`,
-    )
-    .all();
-  items.push(
-    ...reviews.map((row) => ({
-      ...row,
-      id: `review:${row.id}`,
-      feature: 'memory' as const,
-      what: 'studied a memory card',
-    })),
-  );
-
-  const letters = db
-    // guests: Keeper-only route: administrative records and identity management
-    .query<{ id: string; when: string; user_id: string; name: string; glyph: string }, []>(
-      `SELECT l.id, l.sent_at AS 'when', l.sender AS user_id, u.name, u.glyph
-         FROM owlery_letters l
-         JOIN users u ON u.id = l.sender`,
-    )
-    .all();
-  items.push(
-    ...letters.map((row) => ({
-      ...row,
-      id: `letter:${row.id}`,
-      feature: 'letters' as const,
-      what: 'sent a letter',
-    })),
-  );
 
   const audits = db
     // guests: Keeper-only route: administrative records and identity management
@@ -311,19 +227,17 @@ export function activityLog(
         WHERE a.actor LIKE 'user:%'`,
     )
     .all();
-  items.push(
-    ...audits
-      .filter((row) => !ignoredAuditAction(row.action))
-      .map((row) => ({
-        id: `audit:${row.id}`,
-        when: row.when,
-        user_id: row.user_id,
-        name: row.name,
-        glyph: row.glyph,
-        feature: row.action.startsWith('map.') ? 'map' as const : 'other' as const,
-        what: auditWords(row.action, row.target),
-      })),
-  );
+  const items: ActivityLogItem[] = audits
+    .filter((row) => !ignoredAuditAction(row.action))
+    .map((row) => ({
+      id: `audit:${row.id}`,
+      when: row.when,
+      user_id: row.user_id,
+      name: row.name,
+      glyph: row.glyph,
+      feature: activityArea(row.action),
+      what: auditWords(row.action, row.target),
+    }));
 
   items.sort((a, b) => b.when.localeCompare(a.when) || b.id.localeCompare(a.id));
   const offset = (page - 1) * limit;
@@ -417,42 +331,16 @@ function scopeOptions() {
   // labels are written by hand here — one line each, beside the scope that
   // earned it. A scope with no label would render as an unnamed checkbox on a
   // page that hands out access; there is no derivation to fall back on.
-  labels.set('scriptorium:keeper', "The Remembrall · keeper's desk (acts for a Keeper)");
-  labels.set('owlery:keeper', "The Owlery · keeper's desk (acts for a Keeper)");
-  labels.set('grocery:keeper', "Groceries · keeper's desk (acts for a Keeper)");
-  labels.set('calendar:keeper', "The Calendar · keeper's desk (acts for a Keeper)");
+  labels.set('owlery:keeper', "Note board · bring back a cleared note (acts for a Keeper)");
+  labels.set('grocery:keeper', "Groceries · parent controls (acts for a Keeper)");
+  labels.set('calendar:keeper', "Calendar · parent controls (acts for a Keeper)");
   labels.set('music:keeper', "Music · home speakers (acts for a Keeper)");
-  labels.set('pensieve:keeper', "Pensieve · who is who in the photos (acts for a Keeper)");
-  labels.set('tasks:keeper', "Tasks · keeper's desk (acts for a Keeper); never Burrow Koin's gifts, takes, prices or approvals, what a task pays, who earns, the shape of a paying task or a PIN: those are a parent's on a phone");
-  labels.set('map:keeper', "The House · keeper's desk (acts for a Keeper)");
+  labels.set('pensieve:keeper', "Photos · who is who in the photos (acts for a Keeper)");
+  labels.set('tasks:keeper', "Tasks · parent controls (acts for a Keeper); never Burrow Koin's gifts, takes, prices or approvals, what a task pays, who earns, the shape of a paying task or a PIN: those are a parent's on a phone");
+  labels.set('map:keeper', "The House · parent controls (acts for a Keeper)");
   return mintableScopes().map((scope) => ({
     scope, label: labels.get(scope)!, family_only: FAMILY_ONLY_MODULES.has(scope.split(':')[0]),
   }));
-}
-
-function imageDailyCap(value: unknown): number {
-  if (!Number.isSafeInteger(value) || (value as number) < 0) {
-    throw badRequest('image_daily_cap must be a non-negative whole number');
-  }
-  return value as number;
-}
-
-function illuminatorSettings(db: DB, actor: Actor) {
-  const at = new Date();
-  const image_daily_cap = aiImageUsage(db, actor, at).cap;
-  return {
-    image_daily_cap,
-    usage: listUsers(db).map((user) => ({
-      user_id: user.id,
-      name: user.name,
-      glyph: user.glyph,
-      generated: aiImageUsage(
-        db,
-        { kind: 'user', user, scopes: [] },
-        at,
-      ).spent,
-    })),
-  };
 }
 
 /**
@@ -487,27 +375,6 @@ export async function handleAdmin(
 
   if (sub === '/people' && req.method === 'GET') {
     return listUsers(db).map((user) => adminPerson(db, user));
-  }
-
-  if (sub === '/illuminator' && req.method === 'GET') {
-    return illuminatorSettings(db, actor);
-  }
-
-  if (sub === '/illuminator' && req.method === 'PATCH') {
-    const input = await body<Record<string, unknown>>();
-    const cap = imageDailyCap(input?.image_daily_cap);
-    const before = aiImageUsage(db, actor).cap;
-    db.transaction(() => {
-      db.query(
-        `INSERT INTO ai_settings (key, value) VALUES ('image_daily_cap', ?)
-         ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-      ).run(String(cap));
-      audit(db, actor, 'admin.illuminator.cap', 'image_daily_cap', {
-        before,
-        after: cap,
-      });
-    })();
-    return illuminatorSettings(db, actor);
   }
 
   if (sub === '/people' && req.method === 'POST') {

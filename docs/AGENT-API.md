@@ -20,9 +20,9 @@ curl -H "Authorization: Bearer $BURROW_TOKEN" "$BURROW_URL/api/m/grocery/state"
 
 **Never put a token in a URL.** Examples below assume `BURROW_URL` is set.
 
-Every starter module (`scriptorium`, `owlery`, `grocery`, `calendar`, `music`,
-`pensieve`, `tasks`, `map`) is mounted at `/api/m/<id>`; the house's own routes
-live directly under `/api`. This document lists the routes for the eight starter
+Every starter module (`owlery`, `grocery`, `calendar`, `music`, `pensieve`,
+`tasks`, `map`) is mounted at `/api/m/<id>`; the house's own routes live
+directly under `/api`. This document lists the routes for the seven starter
 modules, including the human-only and LAN panel doors.
 
 ---
@@ -59,7 +59,6 @@ curl -X POST "$BURROW_URL/api/admin/tokens" \
   -b "$BURROW_KEEPER_COOKIE" \
   --data '{"name":"Butler house","user_id":"user_…","scopes":[
     "core:read","core:write",
-    "scriptorium:read","scriptorium:write",
     "owlery:read","owlery:write",
     "grocery:read","grocery:write",
     "calendar:read","calendar:write",
@@ -74,7 +73,7 @@ names, scopes, bindings and use timestamps without secrets;
 `POST /api/admin/tokens/:id/revoke` kills one.
 
 A token that should pass one module's grown-up gate also carries that module's
-keeper-by-proxy scope — `scriptorium:keeper`, `owlery:keeper`, `grocery:keeper`,
+keeper-by-proxy scope — `owlery:keeper`, `grocery:keeper`,
 `calendar:keeper`, `music:keeper`, `pensieve:keeper`, `tasks:keeper`,
 `map:keeper`. Each opens exactly the module it names. A token's requested scopes
 are fixed at mint: add a new module by re-minting the house token, not by
@@ -109,97 +108,28 @@ into "something went wrong", and never retry the same request.
 |-------|-------|-------|
 | `GET /api/session` | — | a person's cookie returns identity and navigation; a bearer token receives `{ user: null }` |
 | `GET /api/home` | `core:read` | the bound person's home screen; `?user=` must be the bound person |
-| `GET /api/perch` | `core:read` | same identity rule |
-| `POST /api/perch/seen` | `core:write` | body `{ channel: string }` |
 | `GET /api/people` | `core:read` | the roster, guests excluded, no secret hashes |
 | `POST /api/media` | `core:write` | **multipart**, field `file`; type decided by magic bytes |
 | `GET /api/media/:id` | `core:read` | raw bytes; every module votes on who may fetch them |
 | `GET /api/me/activity` | `core:read` | the bound person's own activity — there is no `?user=` |
 
-Nobody, Keeper included, reads another person's home screen or perch, so the
+Nobody, Keeper included, reads another person's home screen, so the
 agent lane gets no wider reach there either. A media id is the sha256 of the
 bytes, so re-uploading the same file is idempotent.
 
 ---
 
-## The Remembrall — `/api/m/scriptorium`
+## Note board — `/api/m/owlery`
 
-Scopes `scriptorium:read` / `scriptorium:write`. The family name is The
-Remembrall; the module id is `scriptorium` everywhere machine-readable, and
-renaming it bricks the database on boot.
-
-`?user=` on the study lanes (`/queue`, `/review`, `/undo`, `/cards/:id/act`,
-`/verses/:noteId/act`, `/prefs`, `/stats`, `/stuck`, `/ladder`,
-`/decks/:slug/study`) may name another person **from a Keeper-bound token**.
-`GET /decks` is the exception: a token always answers for its own person.
-
-**A verse is scheduled; a rung is rendered.** One FSRS schedule per
-(verse, person), plus a `level` saying how hard the next prompt is:
-level 0 is the read-through — the passage whole, nothing asked — then every
-available, unomitted `scr:<verse>` prompt in verse order, then the cloze
-rungs from the fewest blanks to the most, then first letters, then saying the
-whole passage from the reference. The rungs themselves are computed from the
-note's masks on every read and stored nowhere, and a verse never meets a rung
-more than one above the last one that person got right. Inside one sitting a
-verse climbs at most **3 times and is shown at most 6 times**, and **only the
-first graded answer of a family day moves the FSRS schedule** — the later ones
-move the level only. The catechism and `basic_reversed` twins are scheduled per
-CARD and use `/cards/:id/act`.
+Scopes `owlery:read` / `owlery:write`. The module keeps the id `owlery`; its
+letters and owls were retired on 2026-12-16, and it now holds only the kitchen
+wall's finger-drawn note (`owlery_note_sheets`). The wall draws on it through
+`/api/panel/m/owlery/note` (LAN only).
 
 | Route | Body / query |
 |-------|--------------|
-| `GET /queue` | `?limit` (default 40, cap 200), `?deck`, `?user` |
-| `POST /review` | a verse: `{ note_id, rating: 0–4, duration_ms? }` · a card: `{ card_id, rating: 1–4, duration_ms? }` — one or the other, never both |
-| `POST /undo` | — |
-| `POST /cards/:id/act` | `{ action: suspend\|unsuspend\|bury\|due\|forget\|unleech, days? }` — a verse's card is refused, naming the verse route |
-| `POST /verses/:noteId/act` | `{ action: suspend\|unsuspend\|bury\|due\|forget\|unleech, days? }` |
-| `GET /prefs` · `PATCH /prefs` | `{ desired_retention?, new_per_day?, new_verses_per_day?, max_reviews_per_day?, easy_days?, leech_threshold?, gate_days?, params_id? }` |
-| `GET /stats` · `GET /stuck` · `GET /ladder` · `GET /progress` | `?user` where noted |
-| `GET /decks` · `POST /decks` | `{ name, description? }` |
-| `PATCH /decks/:slug` [admin] | `{ learn_in_order: boolean }`; needs `scriptorium:keeper` for a Keeper-bound token |
-| `POST /decks/:slug/study` | `{ studying?: boolean }` — anything but literal `false` subscribes |
-| `GET /decks/:slug/notes` | `?q` |
-| `POST /preview` | a note shape plus `masks?`, `extras?` |
-| `POST /decks/:slug/notes` | `{ kind?: basic\|basic_reversed\|cloze\|verse, text, prompt?, reference?, tags?, media?, source?, sort? }` |
-| `GET /notes/:id` · `PATCH /notes/:id` · `DELETE /notes/:id` | the patch merges onto the current note |
-| `POST /decks/:slug/members` [admin] | `{ user_id }` |
-| `GET /overview` [admin] · `GET /ai-status` [admin] | — |
-| `GET /passage` [admin] | `?ref=` |
-| `POST /generate-set` [admin] | `{ ref }` (409 if that passage is already a note) |
-| `POST /illustrate` [admin] | `{ prompt, model: nano-banana-2\|gpt-image-2.6-sunburst, raw? }` |
-| `PATCH /draft/:id` [admin] | `{action:'regenerate'}` · `{action:'illustrate', model?, prompt?}` · `{component_id, set_aside?, prompt?, answer?}` · `{user_id, checked}` |
-| `POST /draft/:id/approve` [admin] | `{ user_ids: string[] }`, each already on the `family-verses` shelf |
-| `DELETE /draft/:id` [admin] | drafts only; an approved draft is part of the record |
-| `POST /bulk` [admin] | `{ user, action: forget-deck\|forget-all\|unsuspend-all\|clear-leeches\|unbury-all, deck? }` |
-
-A cloze note needs a `{{c1::…}}` blank; a verse note needs a reference; a basic
-note needs a prompt.
-
----
-
-## The Owlery — `/api/m/owlery`
-
-Scopes `owlery:read` / `owlery:write`. Delivery is knowable; reading is not.
-There is no `reply_to` column, so threads are unbuildable, and no response
-carries `opened_at`.
-
-| Route | Body / query |
-|-------|--------------|
-| `GET /mailbox` | — |
-| `GET /outbox` | `?to=` |
-| `GET /chest` | `?with=sent\|grownups\|<person id>` |
-| `GET /letters/:id` | readable by sender, or recipient after delivery |
-| `POST /letters` | `{ audience: <person id>\|"everyone", body_text?, ink_json?, stamps_json?, objects_json?, voice_media_id? + voice_seconds? }` |
-| `POST /letters/:id/open` | addressed letters only — a broadcast never "opens" |
-| `POST /owl` | `{ portrait: 1–4, name: 1–40 chars }`, once per person |
-| `PATCH /owl/:userId` [admin] | `{ portrait?, name? }` |
-| `POST /owl/feed` · `POST /owl/preen` | — |
-| `GET /owls` | — |
-| `GET /note` · `POST /note` | shared kitchen wall finger-drawn Note Board (`owlery_note_sheets`) |
-
-A letter needs words, a drawing, or a voice. A voice needs both its media id and
-its length (≤60 s, ≤5 MB, and the media must be `kind: audio`). An owl carries one
-letter at a time; while she is away the next send is refused.
+| `GET /note` [admin] | the note and the last cleared one |
+| `POST /note/restore` [admin] | `{ sheet }`; brings a cleared note back within a day |
 
 ---
 
@@ -317,7 +247,7 @@ mode.
 
 ---
 
-## Pensieve — `/api/m/pensieve`
+## Photos — `/api/m/pensieve`
 
 Scopes `pensieve:read` / `pensieve:write`. Serves On-This-Day family photo
 memories, face rings (`pensieve_faces`), and The Daily Burrow front page.
@@ -357,7 +287,11 @@ opened through `X-Burrow-Wall-Session`, held only in page memory. Burrow Koin
 
 ## The Map — `/api/m/map`
 
-Scopes `map:read` / `map:write`. Driven by Home Assistant in live mode or the
+Scopes `map:read` / `map:write`. Settings › Household › Family name reads and
+writes `GET /family-name` and `PUT /family-name` [admin] (`{ surname }`); the
+PUT is refused while `BURROW_FAMILY_NAME` is set on the server.
+
+Driven by Home Assistant in live mode or the
 two-floor in-memory sample house in zero-key demo mode.
 
 | Route | Body |

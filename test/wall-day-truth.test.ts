@@ -10,9 +10,8 @@ import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { CalendarDayView, CalendarEvent, DevotionsPanelBlock, GroceryPanelState } from '../client/src/api.ts';
-import { houseListBlocks, WallPost, type WallGroceryRead } from '../client/src/wall/views/WallDay.tsx';
+import { houseListBlocks, type WallGroceryRead } from '../client/src/wall/views/WallDay.tsx';
 import { WallFit } from '../client/src/wall/views/WallFit.tsx';
-import { VerseCard } from '../client/src/wall/home/VerseCard.tsx';
 import { houseLostLine, LOST_AFTER_MS } from '../client/src/wall/home/header.ts';
 import { WallHeader } from '../client/src/wall/home/WallHeader.tsx';
 import { createPanelReader, todaysPanel } from '../client/src/wall/home/reader.ts';
@@ -90,7 +89,7 @@ describe('another day', () => {
     const day = renderToStaticMarkup(createElement(WallViewHost, { view: 'day', panel: shown, reload: async () => {}, onHome: () => {}, focusPerson: null }));
     expect(day).toContain('The calendar is not on the wall today.');
     // Withheld, the photos are said to be not on the wall, as the calendar and the Bread say it; never that there are none.
-    expect(day).toContain('The Pensieve is not on the wall today.');
+    expect(day).toContain('Photos are not on the wall today.');
     expect(day).not.toContain('No photos');
     expect(day).not.toContain('<img');
     expect(day).not.toContain('data-photo-open');
@@ -103,7 +102,7 @@ describe('another day', () => {
     const none = { ...SATURDAY_PANEL, blocks: { pensieve: { status: 'ok', asOf: '2026-11-21T09:40:00Z', slides: [] } } } as unknown as WallPanel;
     const day = renderToStaticMarkup(createElement(WallViewHost, { view: 'day', panel: none, reload: async () => {}, onHome: () => {}, focusPerson: null }));
     expect(day).toContain('No photos from this day yet.');
-    expect(day).not.toContain('The Pensieve is not on the wall today.');
+    expect(day).not.toContain('Photos are not on the wall today.');
   });
 
   test('another day: the same house day passes whole, up to 11:59 PM in the house', () => {
@@ -190,45 +189,6 @@ describe('the house list', () => {
     const html = pane(NOT_YET, read({ needs: 0, items: [] } as unknown as GroceryPanelState), true);
     expect(html).toContain('Groceries · 0 needed');
     expect(html).toContain('Nothing is needed right now.');
-  });
-});
-
-describe('a voice letter to everyone', () => {
-  // The panel's payload carries no voice (ISC-164, ISC-174), and a letter must
-  // hold words, a drawing or a voice (owlery_letters' CHECK), so a broadcast
-  // with neither words nor a drawing is one whose content is its voice.
-  const letter = (body: string | null) => ({ sender: 'Nora', body_text: body, ink: null, stamps: null, carried_by: 'Juniper', day: '2026-11-22' });
-  const post = (body: string | null) => renderToStaticMarkup(createElement(WallPost, { post: { flights: [], broadcasts: [letter(body)] } }));
-
-  test('a voice letter to everyone: the wall says it is a voice letter to hear in the Owlery, and plays nothing', () => {
-    const html = post(null);
-    expect(html).toContain('from Nora');
-    expect(html).toContain('A voice letter: listen to it in the Owlery.');
-    expect(html).not.toContain('<audio');
-    expect(html).not.toContain('/api/media/');
-  });
-
-  test('a voice letter to everyone: a letter with words is drawn as its words, with no voice line', () => {
-    const html = post('Pancakes at eight!');
-    expect(html).toContain('Pancakes at eight!');
-    expect(html).not.toContain('A voice letter');
-  });
-});
-
-describe('paused', () => {
-  test('paused: while the reading plan is paused, Today\'s Bread marks nobody as not having read', () => {
-    const bread: DevotionsPanelBlock = {
-      plan: 'Acts', day: 16, of: 28, display: 'Acts 16', question: null, paused: true,
-      faces: [
-        { id: 'u1', name: 'Maya', glyph: '🦊', read: true },
-        { id: 'u2', name: 'Leo', glyph: '🐢', read: false },
-        { id: 'u3', name: 'Nora', glyph: '🐝', read: false },
-      ],
-    };
-    const html = renderToStaticMarkup(createElement(VerseCard, { verse: { reference: 'John 3:16', text: 'For God so loved the world.' }, bread }));
-    expect(html).toContain('Paused');
-    expect(html).not.toContain('has not read yet');
-    expect(html).not.toContain('data-read="false"');
   });
 });
 

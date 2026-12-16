@@ -1,7 +1,7 @@
 /**
  * The intercom on the wall (approved mockup var/mockup-wall-next.html, frame D,
  * Dan 2026-12-15): a CALL button in the header, drawn only while the house has
- * an Echo on the intercom (Wall settings → Intercom), and its sheet: pick rooms the way the
+ * an Echo on the intercom (Settings › The House › Intercom), and its sheet: pick rooms the way the
  * Music card's "Plays in" picks speakers, pick a line or type one, Announce.
  * The Echos in those rooms say it. One-way: no Echo can answer back here.
  *

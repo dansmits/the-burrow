@@ -71,6 +71,7 @@ describe('ISC-13 configurable house branding and zero hardcoded legacy branding'
         wallTitle: 'The Burrow',
         assistantName: 'Pat',
         assistantOrb: 'classic',
+        familyName: null,
       });
       app.db.close();
     } finally {

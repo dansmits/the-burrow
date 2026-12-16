@@ -115,20 +115,20 @@ function thisYear(today: string): number {
 }
 
 describe('F0 · registry and family-only (C1, C2, C3)', () => {
-  test('C1: pensieve is one registry entry at index 5, between music and tasks', () => {
+  test('C1: pensieve is one registry entry at index 4, between music and tasks', () => {
     expect(MODULES.filter((m) => m.id === 'pensieve')).toEqual([pensieve]);
-    expect(MODULES[4]!.id).toBe('music');
-    expect(MODULES[5]).toBe(pensieve);
-    expect(MODULES[6]!.id).toBe('tasks');
-    expect(MODULES[7]!.id).toBe('map');
+    expect(MODULES[3]!.id).toBe('music');
+    expect(MODULES[4]).toBe(pensieve);
+    expect(MODULES[5]!.id).toBe('tasks');
+    expect(MODULES[6]!.id).toBe('map');
   });
 
   test('ISC-42 shape: removing the registry line removes nav, schema, routes, widget, panel and export', () => {
     isolateEnv({});
     const without = MODULES.filter((m) => m.id !== 'pensieve');
     expect(without.length).toBe(MODULES.length - 1);
-    expect(navigation(MODULES).some((n) => n.href === '/pensieve')).toBe(true);
-    expect(navigation(without).some((n) => n.href === '/pensieve')).toBe(false);
+    expect(navigation(MODULES).some((n) => n.href === '/photos')).toBe(true);
+    expect(navigation(without).some((n) => n.href === '/photos')).toBe(false);
     const db = openDb(':memory:', allMigrations(without));
     cleanups.push(() => db.close());
     expect(db.query("SELECT name FROM sqlite_master WHERE name LIKE 'pensieve_%'").all()).toEqual([]);
@@ -140,16 +140,16 @@ describe('F0 · registry and family-only (C1, C2, C3)', () => {
     expect(collectExport(full, without).some((f) => f.path.startsWith('pensieve/'))).toBe(false);
   });
 
-  test('C2: family sessions carry the Pensieve nav entry and widget; a guest has neither and every route refuses her', async () => {
+  test('C2: family sessions carry the Photos nav entry and widget; a guest has neither and every route refuses her', async () => {
     const h = await synced();
     for (const who of ['Alex', 'Nora']) {
       const session = await h.json('/api/session', who);
-      expect(session.body.nav).toContainEqual({ label: 'Pensieve', glyph: '🌀', href: '/pensieve', order: 77 });
+      expect(session.body.nav).toContainEqual({ label: 'Photos', glyph: '🖼', href: '/photos', order: 77 });
       const home = await h.json('/api/home', who);
       expect(home.body.widgets.pensieve.status).toBe('ok');
     }
     const session = await h.json('/api/session', 'guest');
-    expect(session.body.nav.some((n: { href: string }) => n.href === '/pensieve')).toBe(false);
+    expect(session.body.nav.some((n: { href: string }) => n.href === '/photos')).toBe(false);
     const home = await h.json('/api/home', 'guest');
     expect('pensieve' in home.body.widgets).toBe(false);
     const routes = pensieve.routes;
@@ -168,7 +168,7 @@ describe('F0 · registry and family-only (C1, C2, C3)', () => {
     const scopes = await h.json('/api/admin/scopes', 'Alex');
     expect(scopes.status).toBe(200);
     const option = scopes.body.find((o: { scope: string }) => o.scope === 'pensieve:keeper');
-    expect(option).toEqual({ scope: 'pensieve:keeper', label: 'Pensieve · who is who in the photos (acts for a Keeper)', family_only: true });
+    expect(option).toEqual({ scope: 'pensieve:keeper', label: 'Photos · who is who in the photos (acts for a Keeper)', family_only: true });
     expect(mintToken(h.db, 'Pensieve keeper agent', ['pensieve:read', 'pensieve:write', 'pensieve:keeper'], h.ids.Alex).token).toBeString();
   });
 });

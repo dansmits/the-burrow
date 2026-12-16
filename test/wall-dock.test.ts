@@ -289,15 +289,15 @@ describe('ISC-29 and ISC-30 each door opens a full-stage view with one Home cont
 });
 
 describe('ISC-33 THE DAY opens today\'s calendar with the Pensieve\'s photos and the house list', () => {
-  test('day: calendar with its who-is-home line, photos, bread, groceries, post, copywork, stickers', () => {
+  test('day: calendar with its who-is-home line, photos, bread, groceries, and no post', () => {
     const html = render('day');
     expect(html).toContain('class="cal-panel"');
     expect(html).toContain('Dad is free');
     expect(html).toContain('class="pv-panel"');
     expect(html).toContain('class="bread-panel"');
     expect(html).toContain('Groceries · 2 needed');
-    expect(html).toContain('An owl is winging its way to Leo');
-    expect(html).toContain('The Quill');
+    expect(html).not.toContain('An owl is winging its way to Leo');
+    expect(html).not.toContain('ow-panel-post');
   });
 
   test('day: on the kitchen kiosk (?voice=1), which has no keyboard, the grocery list has no text box', () => {
@@ -392,7 +392,7 @@ describe('ISC-13 each block behind a door is on that door', () => {
         checked++;
       }
     }
-    expect(checked).toBeGreaterThan(4);
+    expect(checked).toBeGreaterThanOrEqual(4);
   });
 
   test('reachable: THE HOUSE before the house has answered says so in words instead of an empty stage', () => {

@@ -3,7 +3,7 @@
  * what a line is, the pens, the note's stated size, and how a line is painted.
  * No React and no DOM, so the rules are proven with plain values.
  *
- * A line is the Owlery's ink (D7, screens/owlery-ink.ts): points from 0 to
+ * A line is the note's ink (D7, ink-points.ts): points from 0 to
  * 1000 across and down the sheet, with its pen beside it: `c`, an ink by name
  * or the eraser, and `w`, the width (1 fine, 2 medium, 3 bold). The server
  * checks the same shape (server/modules/owlery/note.ts) and holds the same

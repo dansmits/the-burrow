@@ -18,7 +18,7 @@ import { rid, sha256 } from '../server/lib/ids.ts';
 import { allMigrations } from '../server/modules/index.ts';
 import { restoreLook, writeLook } from '../server/modules/map/look.ts';
 import { contentDifferences, restore as drillRestore } from '../server/restore-drill.ts';
-import { seedContent, seedUsers } from '../server/seed.ts';
+import { seedUsers } from '../server/seed.ts';
 import { THEME_NAMES, seasonOfTheme } from '../shared/christmas.ts';
 import { HOUSE_THEME_CHOICES, HOUSE_THEME_OPTIONS, houseSeasonOn, seasonOfDay } from '../shared/themes.ts';
 import { isolatedKey } from './fixtures/isolated-env.ts';
@@ -152,7 +152,7 @@ describe('the look survives an export and a restore', () => {
     const live = openDb(join(dir, 'live.sqlite'), allMigrations());
     cleanups.push(() => live.close());
     seedUsers(live);
-    seedContent(live);
+
     writeLook(live, { choice: 'summer', christmasLook: 'evergreen' });
     const out = join(dir, 'export');
     writeExport(live, out);

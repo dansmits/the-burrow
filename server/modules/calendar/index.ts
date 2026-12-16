@@ -255,8 +255,8 @@ function restoreCalendar(db: DB, files: readonly ExportFile[], people: RestorePe
 
 export const calendar: BurrowModule = {
   id: 'calendar',
-  title: 'The Calendar',
-  nav: { label: 'The Calendar', glyph: '🗓', href: '/calendar', order: 18 },
+  title: 'Calendar',
+  nav: { label: 'Calendar', glyph: '🗓', href: '/calendar', order: 18 },
   migrations: [
     {
       name: 'calendar/001_schema.sql',

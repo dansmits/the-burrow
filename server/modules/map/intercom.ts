@@ -9,7 +9,7 @@
  * Devices integration gives each Echo a `notify.<echo>_announce` entity, and
  * the Burrow already reads every entity through the key it has
  * (BURROW_HASS_TOKEN). A parent picks which Echos the wall can call, and names
- * each room, in Wall settings → Intercom.
+ * each room, in Settings › The House › Intercom.
  *
  * Nothing is written until a parent opens that page. Until then every Echo
  * found is on the intercom, so it works with no setup. The first time the page
@@ -247,7 +247,7 @@ export type IntercomDeps = {
   panelActor: Actor;
 };
 
-/** The parents' routes (Wall settings → Intercom): read, record what was seen, tick or rename, test, take off. */
+/** The parents' routes (Settings › The House › Intercom): read, record what was seen, tick or rename, test, take off. */
 export function intercomRoutes(deps: Pick<IntercomDeps, 'homeAssistant'>): Route[] {
   const client = async () => { try { return await deps.homeAssistant(); } catch { return undefined; } };
   return [

@@ -18,7 +18,6 @@
 
 @import '../../design/tokens.css';
 @import './narration.css';
-@import './guided.css';
 
 * { box-sizing: border-box; }
 
@@ -80,14 +79,9 @@ body {
   background-color: var(--accent);
   color: var(--surface);
   text-align: center;
-
-  @media (max-width: 1099px) {
-    /* The owl's width, its 16 px inset (the page gutter) and a 10 px gap. */
-    padding-right: calc(70px + 16px + 10px);
-  }
 }
 
-/* Chrome-free screens only (Review, SignIn, the panel) — everything else
+/* Chrome-free screens only (SignIn, the panel) — everything else
    lives inside .shell beside the menu. */
 .inner { position: relative; z-index: 2; min-height: 100%; }
 
@@ -546,9 +540,6 @@ details[open] > :is(.disclosure, .tk-summary)::after,
 .fcard dl div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px dotted var(--line-soft); }
 .fcard dt { color: var(--ink-2); }
 .fcard dd { margin: 0; color: var(--ink); text-align: right; }
-.fcard .fc-owl-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-1); }
-.fcard .fc-owl-row dt { overflow-wrap: normal; }
-.fcard .fc-owl-row dd { text-align: left; }
 .fc-season .card { margin: 0; }
 .fc-season .grades { margin-top: 0; }
 
@@ -700,12 +691,6 @@ details[open] > :is(.disclosure, .tk-summary)::after,
   color: var(--ink);
   text-align: right;
 }
-.fc-owl-line {
-  margin: 14px 0 0;
-  color: var(--ink-2);
-  font-family: var(--hand);
-  font-size: 18px;
-}
 .fc-prayer-group + .fc-prayer-group {
   margin-top: 16px;
   padding-top: 14px;
@@ -729,76 +714,9 @@ details[open] > :is(.disclosure, .tk-summary)::after,
   border: 1px dashed var(--line-soft);
   border-radius: var(--radius-sm);
 }
-.fc-letters { display: grid; gap: 12px; }
-.fc-letter {
-  padding-top: 12px;
-  border-top: 1px solid var(--line-soft);
-}
-.fc-letter:first-child {
-  padding-top: 0;
-  border-top: 0;
-}
-.fc-letter-route {
-  margin-bottom: 7px;
-  color: var(--ink-2);
-  font-family: var(--display);
-  font-size: 11px;
-  letter-spacing: .16em;
-  text-transform: uppercase;
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-}
-.fc-letter-body {
-  position: relative;
-  min-height: 108px;
-  padding: 10px 12px;
-  overflow: hidden;
-  background-color: var(--surface-2);
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius-sm);
-  color: var(--ink);
-  font-family: var(--hand);
-}
-.fc-letter-voice {
-  display: block;
-  width: 100%;
-  margin-top: 8px;
-  padding: var(--sp-1);
-  background-color: var(--surface-3);
-  border: 1px solid var(--line-soft);
-  border-radius: 999px;
-  color-scheme: light;
-}
-.fc-letter-voice::-webkit-media-controls-panel { background-color: var(--surface-3); }
 
 /* Owlery letters keep their authored drawing geometry in the original body;
    only preview text and stamps move into readable, unclipped chrome. */
-.fc-letter-art .ow-message,
-.fc-letter-art .ow-positioned-reader-text,
-.fc-letter-art .ow-pressed { visibility: hidden; }
-.fc-letter-copy {
-  padding: 10px 12px;
-  background-color: var(--surface-2);
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius-sm);
-  color: var(--ink-2);
-  font: 18px/28px var(--hand);
-  overflow-wrap: anywhere;
-}
-.fc-letter-art + .fc-letter-copy { margin-top: var(--sp-2); }
-.fc-letter-copy p { margin: 0; white-space: pre-wrap; }
-.fc-letter-copy p + p { margin-top: var(--sp-2); }
-.fc-letter-stamps { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
-.fc-letter-stamps span {
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  border: 2.4px solid var(--gold-ink);
-  border-radius: 50%;
-  color: var(--gold-ink);
-  font-size: 19px;
-}
 
 /* Desk pass (2026-10-31), lane 2c: Family Cards and a person's page. The 5 px
    double gold frame is the family cards' character (D-30) and stays at every
@@ -823,24 +741,12 @@ details[open] > :is(.disclosure, .tk-summary)::after,
 /* D-19: one letter frame. Every letter (drawing, words, stamps or any mix)
    sits in one bordered sheet; its words and stamps are type inside it, never
    a second box. */
-.fc-letter-preview {
-  display: grid;
-  gap: var(--sp-2);
-  padding: 10px 12px;
-  background-color: var(--surface-2);
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius-sm);
-}
-.fc-letter-preview .fc-letter-copy { padding: 0; background-color: transparent; border: 0; border-radius: 0; }
-.fc-letter-art + .fc-letter-copy { margin-top: 0; }
-.fc-letter-copy > .fc-letter-stamps:first-child { margin-top: 0; }
 
 @media (min-width: 1100px) {
   /* D-17 (D7): the drawing keeps a letter's shape instead of being squashed
      into a strip. Its paper takes the 4:3 of the phone parchment the family
      draws on, capped at 480 px wide so a letter reads at a glance. The strokes
      themselves are untouched; only the box they scale into changes. */
-  .fc-letter-art .fc-letter-body { width: min(100%, 480px); min-height: 0; aspect-ratio: 4 / 3; }
 }
 
 /* Desk pass (2026-10-31), lane 2c: the Training Grounds at desk width. These
@@ -940,7 +846,7 @@ details[open] > :is(.disclosure, .tk-summary)::after,
 .panel-column-left { grid-area: left; }
 .panel-column-right { grid-area: right; }
 .panel .panel-column :is(.cal-panel, .telly-panel, .bread-panel) { text-align: left; align-items: stretch; }
-.panel .panel-column :is(.cal-panel, .bread-panel, .ow-panel-post) > .label { color: var(--on-bg-2); text-align: left; margin-bottom: var(--sp-3); }
+.panel .panel-column :is(.cal-panel, .bread-panel) > .label { color: var(--on-bg-2); text-align: left; margin-bottom: var(--sp-3); }
 .panel .telly-panel h2 { font: 19px/1.3 var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--on-bg-2); margin-bottom: var(--sp-3); }
 .panel .telly-panel :is(p, li, h3, .telly-time-row) { font-size: 24px; line-height: 1.3; }
 .panel .telly-panel .telly-time-row { padding: var(--sp-1) 0; }
@@ -962,9 +868,6 @@ details[open] > :is(.disclosure, .tk-summary)::after,
 .panel .bread-panel .bread-face { font-size: 22px; color: var(--on-bg); }
 .panel .bread-panel .bread-face-lit { color: var(--surface); }
 .panel .bread-panel .bread-hidden { display: block; position: static; width: auto; height: auto; clip: auto; overflow: visible; margin: 0; font-size: 20px; white-space: normal; }
-.panel .ow-panel-flights, .panel .ow-panel-broadcasts { grid-template-columns: minmax(0, 1fr); }
-.panel .ow-panel-flight { font-size: 24px; }
-.panel .ow-panel-quiet { font-size: 20px; line-height: 1.3; }
 @media (max-width: 800px) {
   .panel { padding: var(--page-gutter); }
   .panel-sections, .panel .cols { grid-template-columns: minmax(0, 1fr); }
@@ -1054,116 +957,7 @@ details[open] > :is(.disclosure, .tk-summary)::after,
 .side nav a.on svg.ico { color: var(--on-accent); }
 .side nav a:focus-visible { outline: 2px solid var(--on-accent); outline-offset: 1px; }
 
-/* ---------------- the Perch ----------------
-   The closed perch is a little piece of the jewel ground, so it uses --on-*.
-   Its popover paints cream and changes back to the --ink* scale. */
-.perch-shell { position: relative; color: var(--on-bg); }
-/* On the rows' edges: the bell box takes the same width as every door. */
-.perch-desk { flex: none; margin: 18px 0 0; }
-.perch-trigger {
-  display: block;
-  width: 100%;
-  min-height: 50px;
-  padding: 5px 8px;
-  cursor: pointer;
-  background-color: var(--bg-2);
-  border: var(--border) solid var(--line);
-  border-radius: var(--radius-sm);
-  color: var(--on-bg);
-  font-family: var(--body);
-}
-.perch-trigger:focus-visible { outline: 3px solid var(--on-accent); outline-offset: 2px; }
-.perch-branch {
-  position: relative;
-  display: block;
-  width: 82%;
-  height: 34px;
-  margin: 0 auto;
-  border-bottom: 2px solid var(--on-bg-2);
-  transform: rotate(-2deg);
-}
-.perch-branch::after {
-  content: '';
-  position: absolute;
-  right: 14%;
-  bottom: -2px;
-  width: 16px;
-  border-bottom: 2px solid var(--on-bg-2);
-  transform: rotate(-30deg);
-  transform-origin: right;
-}
-.perch-owl {
-  position: absolute;
-  left: 50%;
-  bottom: -1px;
-  transform: translateX(-50%) rotate(2deg);
-}
-svg.perch-owl { width: 26px; height: 26px; color: var(--on-accent); }
-.perch-popover {
-  position: absolute;
-  z-index: 16;
-  top: calc(100% + 8px);
-  left: 0;
-  width: 220px;
-  padding: 10px 12px;
-  background-color: var(--surface);
-  border: var(--border) solid var(--line);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow);
-  color: var(--ink);
-}
-.perch-desk .perch-popover {
-  right: 0;
-  left: 0;
-  width: auto;
-}
-.perch-line {
-  display: block;
-  width: 100%;
-  margin: 0;
-  padding: 7px 2px;
-  color: var(--ink-2);
-  font-family: var(--body);
-  font-size: 12.5px;
-  line-height: 1.35;
-  text-align: left;
-}
-.perch-line + .perch-line { border-top: 1px dotted var(--line-soft); }
-.perch-letter-line {
-  cursor: pointer;
-  background: none;
-  border-right: 0;
-  border-bottom: 0;
-  border-left: 0;
-  color: var(--accent-ink);
-}
-/* The phone owl (2026-11-01 phone pass, D-owl): it sits in the page's top row,
-   the row .perch-clearance reserves under the status-bar inset, and scrolls
-   away with the page, so nothing ever passes under it. Absolute against .app
-   (the document scrolls; .app is the positioned ground). Its right edge is the
-   cards' right edge, and it is exactly the row's 44 px at the inset's foot, so
-   the 44px + env(safe-area-inset-top) every module already reads still holds.
-   The 16 px inset is the page gutter written as a literal: the impersonation
-   banner above reserves this footprint by its numbers. */
-.perch-touch {
-  position: absolute;
-  z-index: 16;
-  top: env(safe-area-inset-top);
-  right: 16px;
-  width: 70px;
-}
-.perch-touch .perch-trigger { min-height: 44px; padding: 2px 5px; }
-.perch-touch .perch-branch { height: 31px; }
-.perch-touch .perch-popover {
-  right: 0;
-  left: auto;
-  width: min(300px, calc(100vw - 2 * var(--page-gutter)));
-}
 @media (max-width: 1099px) {
-  /* The owl's row: the inset plus the owl's 44 px. Every page's head begins
-     directly under it. */
-  .perch-clearance { padding-top: calc(44px + env(safe-area-inset-top)); }
-
   /* B-17 (lane 2b, handed to the merge): the family bar sits in flow after the
      shell, 71 px plus the bottom inset tall, so a shell of 100dvh made every
      short page scroll by exactly that much. The shell leaves the bar its room. */
@@ -1176,7 +970,7 @@ svg.perch-owl { width: 26px; height: 26px; color: var(--on-accent); }
   .main { --shell-gutter: var(--page-gutter); }
   /* The shell's own page blocks that spelled the gutter as 16px read the
      token instead, so they sit on the root's edge too. */
-  .shell > .main :is(.masthead, .fc-ground-actions, .fc-profile-stack, .il-desk) {
+  .shell > .main :is(.masthead, .fc-ground-actions, .fc-profile-stack) {
     padding-inline: var(--page-gutter);
   }
   /* A page's stack (the house's *-stack wrapper under the root: bread, margins,
@@ -1206,14 +1000,6 @@ svg.perch-owl { width: 26px; height: 26px; color: var(--on-accent); }
      between the exit and its balance had 262, so it broke onto two lines.
      (0,3,0)+ so it outranks guided.css's (0,2,0) padding resets; the
      container's own top padding gives way to the inset row, as .main's does. */
-  .app .inner:has(> .review-masthead) { padding-top: 0; }
-  .app .inner > .review-masthead {
-    grid-template-rows: auto auto;
-    padding-top: env(safe-area-inset-top);
-  }
-  .app .inner > .review-masthead > .review-leave { grid-area: 1 / 1; margin-top: 0; }
-  .app .inner > .review-masthead > .review-masthead-balance { grid-area: 1 / 3; }
-  .app .inner > .review-masthead > .masthead { grid-area: 2 / 1 / 3 / -1; padding-inline: 0; }
 }
 
 .side-foot { flex: none; margin-top: auto; padding-top: var(--sp-4); }
@@ -1322,98 +1108,6 @@ body > .tasks-family-modal > .tasks-overlay {
 /* ---------------- authoring: the shelf, the browser, the editor ----------------
    Every colour is a token. These are work surfaces, so they follow the
    review-card rule: no ornament, nothing competing with what you are writing. */
-
-.rm-picker { overflow: hidden; }
-.rm-deck-list {
-  margin-top: 12px;
-  border-top: 1px solid var(--line-soft);
-}
-.rm-deck-row {
-  display: flex;
-  width: 100%;
-  min-height: 48px;
-  align-items: center;
-  justify-content: flex-start;
-  flex-wrap: wrap;
-  gap: 4px 6px;
-  padding: 9px 2px;
-  cursor: pointer;
-  background: none;
-  border: 0;
-  border-bottom: 1px dotted var(--line-soft);
-  color: var(--ink);
-  text-align: left;
-}
-.rm-deck-row:last-child { border-bottom: 0; }
-.rm-deck-row .meta { text-align: left; color: var(--ink-2); }
-.rm-deck-row:disabled { cursor: default; opacity: 1; background: var(--disabled-bg); color: var(--disabled-ink); border-style: dashed; }
-.rm-order-next {
-  margin-top: 4px;
-  color: var(--ink-2);
-  font-size: 12px;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-.rm-order-control { margin-top: 8px; }
-.rm-order-switch {
-  min-height: 44px;
-  padding: 8px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--ink);
-  font: 13px var(--display);
-  cursor: pointer;
-}
-.rm-order-switch[aria-pressed="true"] {
-  border-color: var(--accent-2);
-  background: var(--accent-2);
-  color: var(--on-bg);
-  border-style: double;
-  border-width: 3px;
-  font-weight: 600;
-  text-decoration: underline;
-}
-.rm-order-switch:disabled { opacity: 1; cursor: wait; background: var(--disabled-bg); color: var(--disabled-ink); border-color: var(--disabled-line); border-style: dashed; }
-.rm-order-control p {
-  margin: 4px 0 0;
-  color: var(--ink-2);
-  font-size: 12px;
-  line-height: 1.4;
-}
-.rm-growing-passages {
-  min-width: 0;
-  color: var(--ink);
-}
-.rm-growing-passages .label {
-  color: var(--ink-2);
-  font-size: 12px;
-}
-.rm-growing-passages > ul {
-  display: grid;
-  gap: 0;
-  margin: 8px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.rm-growing-passages li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px 12px;
-  padding: 8px 0;
-  border-top: 1px dotted var(--line-soft);
-  color: var(--ink);
-}
-.rm-growing-reference {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  font-family: var(--display);
-}
-.rm-growing-marker {
-  color: var(--ink-2);
-  font-size: 12px;
-  text-align: right;
-}
 
 .field.area { resize: vertical; line-height: 1.5; min-height: 90px; font-family: var(--body); }
 
@@ -1607,34 +1301,6 @@ body > .tasks-family-modal > .tasks-overlay {
 /* end note card preview */
 
 /* review session exit */
-.review-masthead {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) 44px;
-  align-items: start;
-  padding: 0 16px;
-}
-.review-leave {
-  min-width: 44px;
-  min-height: 44px;
-  margin-top: 11px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  font-family: var(--display);
-  font-size: 22px;
-  line-height: 1;
-  color: var(--on-bg);
-  border: 1px solid var(--on-bg-3);
-  border-radius: 50%;
-  background: transparent;
-}
-.review-leave:focus-visible {
-  outline: 2px solid var(--on-accent);
-  outline-offset: 2px;
-}
-.review-masthead .subline { text-wrap: balance; letter-spacing: .16em; }
-.review-masthead .rule { width: 100%; max-width: 100%; }
 /* end review session exit */
 
 /* Placeholders were inheriting full ink weight, so an empty field read as a
@@ -1739,19 +1405,8 @@ body > .tasks-family-modal > .tasks-overlay {
 .stats-legend .pill { display: inline-flex; align-items: center; gap: 6px; }
 .stats-legend .pill::before { content: ''; width: 12px; height: 12px; background: var(--accent); }
 .stats-legend .pill:not(.due)::before { background: repeating-linear-gradient(135deg, var(--gold-ink) 0 3px, var(--surface) 3px 4px); }
-.stats-page .num small { white-space: nowrap; }
-.stats-page .guided-settings { margin-top: var(--section-gap); }
-.scripture-page > .pad, .pk-desk > .pad { padding-top: var(--section-gap); }
-.rm-shelf-actions { display: grid; gap: var(--section-gap); }
-.rm-membership[aria-pressed='true'] { border-style: double; border-width: 3px; font-weight: 600; text-decoration: underline; }
-.rm-deck-choice { display: grid; gap: var(--sp-2); }
-.rm-deck-actions { display: flex; flex-wrap: wrap; align-items: start; gap: var(--sp-2); }
-.rm-deck-actions .rm-order-control { display: contents; }
-.rm-deck-actions .rm-order-control p { flex-basis: 100%; }
+.pk-desk > .pad { padding-top: var(--section-gap); }
 /* A study save's words, in the deck's own row on the cream card (smooth pass fix5): ink, never --on-*. */
-.rm-deck-actions .rm-study-note { flex-basis: 100%; margin: 0; color: var(--ink); font-size: 13px; font-weight: 600; line-height: 1.4; }
-.stats-page .card:last-child > .label { font-size: 16px; letter-spacing: .08em; }
-.db-page .card .divider { margin: var(--sp-2) 0; }
 
 /* The Remembrall at desk width (desk pass, 2026-10-31).
    - One label role: every card and section label is the shared 11 px spaced
@@ -1767,54 +1422,9 @@ body > .tasks-family-modal > .tasks-overlay {
    of the desk query at the desk's exact values (A-10, A-11, A-13), so the
    phone reads the same roles and the desk does not move; the two-column deck
    grid stays desk-only. */
-.stats-page .card:last-child > .label,
-.rm-growing-passages .label { font-size: 11px; letter-spacing: var(--track); }
-
-.rm-deck-actions :is(.rm-membership, .rm-order-switch) {
-  min-height: 44px;
-  padding: var(--sp-1) var(--sp-3);
-  border-radius: var(--radius-sm);
-  font-family: var(--display);
-  font-size: 11px;
-  line-height: 1.4;
-  letter-spacing: .14em;
-  text-transform: uppercase;
-}
-.rm-deck-actions .rm-membership { min-width: 132px; }
-.rm-deck-actions .rm-order-switch:not([aria-pressed="true"]):not(:disabled) { background-color: var(--surface-3); }
-
-.db-page .db-actions .cta {
-  min-height: 44px;
-  padding: var(--sp-3) var(--sp-4);
-  line-height: 1.3;
-}
 
 /* The phone's other Remembrall buttons on the same 44 px (A-11): Study
    everything, + New deck, + Add a card were 45 to 47. */
-@media (max-width: 1099px) {
-  .scripture-page .cta { min-height: 44px; padding: var(--sp-3) var(--sp-4); line-height: 1.3; }
-}
-
-@media (min-width: 1100px) {
-  .db-page > .pad.stack {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--section-gap);
-    align-items: stretch;
-  }
-  .db-page > .pad.stack > * { margin-top: 0; }
-  .db-page > .pad.stack > :not(.card) { grid-column: 1 / -1; }
-  .db-page > .pad.stack > .card:not(:has(.row)) { grid-column: 1 / -1; }
-  .db-page > .pad.stack > .card { display: flex; flex-direction: column; }
-  .db-page > .pad.stack > .card > .row:first-child { flex: 1 0 auto; align-items: flex-start; }
-  .db-page > .pad.stack > .back { justify-self: start; }
-  .db-page > .pad.stack > .field {
-    min-height: 44px;
-    padding: var(--sp-2) var(--sp-3);
-    border-width: 1px;
-    border-radius: var(--radius-sm);
-  }
-}
 
 .dial { margin-top: 16px; }
 .dial + .dial { padding-top: 14px; border-top: 1px dotted var(--line-soft); }
@@ -2653,356 +2263,10 @@ body > .tasks-family-modal > .tasks-overlay {
 }
 
 /* ── owlery: mailbox + first-visit foundation ───────────────── */
-
-.ow-mailbox {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 16px;
-  align-items: start;
-}
-.ow-column {
-  display: grid;
-  gap: 12px;
-  align-content: start;
-}
-
-.ow-owlrow {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  padding: 11px 14px;
-  background-color: var(--surface);
-  border: var(--border) solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  color: var(--ink);
-}
-.ow-owlrow > div { min-width: 0; }
-.ow-ring {
-  position: relative;
-  width: 56px;
-  height: 56px;
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background-color: var(--surface-2);
-  border: 2px solid var(--line);
-  border-radius: 50%;
-  box-shadow:
-    inset 0 0 0 3px var(--surface),
-    inset 0 0 0 4px var(--line-soft);
-  color: var(--gold-ink);
-}
-.ow-ring svg { width: 40px; height: 40px; }
-.ow-ring[data-care~="hungry"] { color: var(--accent-ink); }
-.ow-ring[data-care~="ruffled"] svg { transform: rotate(-6deg); }
-.ow-care-badge {
-  position: absolute;
-  right: -5px;
-  bottom: -4px;
-  display: grid;
-  min-width: 18px;
-  min-height: 18px;
-  padding: 2px;
-  place-items: center;
-  background-color: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  font-size: 12px;
-  line-height: 1;
-}
-.ow-name {
-  overflow-wrap: anywhere;
-  color: var(--ink);
-  font-family: var(--display);
-  font-size: 18px;
-}
-.ow-status { font-size: 12px; color: var(--ink-2); }
-.ow-status b { color: var(--gold-ink); font-weight: 400; }
-
-.ow-care {
-  display: grid;
-  min-width: 0;
-  gap: 10px;
-  color: var(--ink-2);
-  overflow-wrap: anywhere;
-}
-.ow-care-status {
-  margin: 0;
-  color: var(--ink-2);
-  font-family: var(--display);
-  font-size: 16px;
-  line-height: 1.35;
-}
-.ow-care .ow-error { margin: 0; color: var(--ink-2); }
-.ow-care-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-.ow-care-actions .cta {
-  min-width: 0;
-  min-height: 44px;
-}
-.ow-care-actions .cta:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-.ow-care-note,
-.ow-care-jar,
-.ow-care-first,
-.ow-care-flights {
-  margin: 0;
-  color: var(--ink-2);
-  font-size: 12px;
-  line-height: 1.45;
-}
-.ow-care-shelf { min-width: 0; }
-.ow-care-shelf .label { color: var(--ink-2); }
-.ow-trinkets {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.ow-trinkets li {
-  display: flex;
-  flex: 1 1 148px;
-  align-items: center;
-  min-width: 44px;
-  min-height: 44px;
-  max-width: 100%;
-  gap: 8px;
-  padding: 7px 9px;
-  border: 1px solid var(--line-soft);
-  color: var(--ink-2);
-  font-size: 12px;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-.ow-trinket-label {
-  color: var(--ink);
-  font-size: 19px;
-  font-weight: 700;
-}
-.ow-trinkets small {
-  display: block;
-  color: var(--ink-2);
-  font-size: 12px;
-  font-weight: 400;
-}
-.ow-trinket-next { opacity: .55; border-style: dashed; }
-
-.ow-flight {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  padding: 12px 14px;
-  border: 1px dashed var(--on-bg-3);
-  border-radius: var(--radius);
-  color: var(--on-bg-2);
-  font-size: 13.5px;
-  line-height: 1.45;
-}
-.ow-flight .ow-fly {
-  width: 62px;
-  flex: 0 0 auto;
-  color: var(--on-accent);
-  animation: ow-bob 2.8s ease-in-out infinite;
-}
-.ow-outbound-flight {
-  justify-content: center;
-  padding: 26px 14px;
-}
-.ow-outbound-flight .ow-fly { width: 84px; }
-.ow-flight span { display: block; color: var(--on-bg-3); font-size: 12px; }
 @keyframes ow-bob {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-5px); }
 }
-
-.ow-post {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  background-color: var(--surface);
-  border: var(--border) solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  color: var(--ink);
-}
-.ow-from { flex: 1 1 auto; min-width: 0; }
-.ow-when { color: var(--ink-2); font-size: 12px; }
-.ow-wax {
-  width: 36px;
-  height: 36px;
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background:
-    radial-gradient(circle at 34% 28%, var(--wax-hi), transparent 42%),
-    radial-gradient(circle at 70% 80%, var(--wax-lo), transparent 58%),
-    var(--accent);
-  border-radius: 47% 53% 50% 50% / 52% 46% 54% 48%;
-  box-shadow: 0 2px 3px var(--wax-lo), inset 0 0 0 2px var(--wax-lo);
-  color: var(--surface);
-  font-family: var(--display);
-  font-size: 15px;
-}
-.ow-seal-button {
-  flex: 0 0 auto;
-  padding: 7px 12px;
-  cursor: pointer;
-  background-color: transparent;
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-sm);
-  color: var(--accent-ink);
-  font-family: var(--display);
-  font-size: 11px;
-  letter-spacing: .14em;
-  text-transform: uppercase;
-}
-.ow-seal-button:focus-visible,
-.ow-pick:focus-visible,
-.ow-claim-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.ow-back:focus-visible { outline: 2px solid var(--on-accent); outline-offset: 2px; }
-
-.ow-bcast {
-  background-color: var(--surface-2);
-  background-image: none;
-  border-style: double;
-  border-width: 4px;
-}
-.ow-bcast-seal {
-  padding: 2px 0 9px;
-  color: var(--gold-ink);
-  font-family: var(--display);
-  font-size: 11px;
-  letter-spacing: var(--track);
-  text-align: center;
-  text-transform: uppercase;
-}
-.ow-bcast-letter {
-  position: relative;
-  min-height: 110px;
-  margin-bottom: 10px;
-  padding: 12px 14px;
-  overflow: hidden;
-  background-color: var(--surface);
-  background-image:
-    repeating-linear-gradient(to bottom, transparent 0 27px, var(--line-soft) 27px 28px);
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius-sm);
-  color: var(--ink);
-  font-family: var(--hand);
-}
-.ow-message {
-  position: relative;
-  z-index: 1;
-  margin: 0;
-  color: var(--ink-2);
-  font-family: var(--hand);
-  font-size: 18px;
-  line-height: 28px;
-  white-space: pre-wrap;
-}
-.ow-ink {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  width: 100%;
-  height: 100%;
-  color: var(--accent);
-  pointer-events: none;
-}
-.ow-ink polyline {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
-}
-.ow-pressed {
-  position: absolute;
-  z-index: 3;
-  width: 42px;
-  height: 42px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 2.4px solid var(--gold-ink);
-  border-radius: 50%;
-  color: var(--gold-ink);
-  font-size: 19px;
-  opacity: .72;
-  pointer-events: none;
-}
-.ow-slot-0 { top: 7px; right: 9px; transform: rotate(9deg); }
-.ow-slot-1 { right: 9px; bottom: 7px; transform: rotate(-7deg); }
-.ow-slot-2 { top: 7px; left: 9px; transform: rotate(-8deg); }
-.ow-slot-3 { bottom: 7px; left: 9px; transform: rotate(8deg); }
-.ow-voiceblock {
-  display: grid;
-  gap: 7px;
-  margin-bottom: 10px;
-}
-
-.ow-voicepill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  width: fit-content;
-  border: 1px solid var(--gold-ink);
-  border-radius: 999px;
-  padding: 7px 13px;
-  color: var(--gold-ink);
-  font-size: 12px;
-  letter-spacing: .05em;
-  white-space: nowrap;
-}
-.ow-voice {
-  width: 100%;
-  height: 34px;
-}
-.ow-postmark {
-  display: inline-block;
-  padding: 5px 11px;
-  transform: rotate(-4deg);
-  border: 3px double var(--gold-ink);
-  border-radius: 6px;
-  color: var(--gold-ink);
-  font-family: var(--display);
-  font-size: 11px;
-  letter-spacing: .18em;
-  text-transform: uppercase;
-  opacity: .85;
-}
-
-.ow-actions { display: grid; gap: 10px; }
-.ow-send {
-  border: var(--border) solid var(--accent);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-}
-.ow-chest-button {
-  background-color: transparent;
-  color: var(--on-bg-2);
-  border: var(--border) solid var(--on-bg-3);
-  box-shadow: none;
-}
-.ow-secondary-actions {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
-}
-.ow-inbox-empty { margin: 0; }
-.ow-inbox-empty .meta { margin: 0; text-align: center; }
 
 /* Desk pass (2026-10-31), lane 2c: the Owlery mailbox at desk width only. */
 @media (min-width: 1100px) {
@@ -3010,470 +2274,16 @@ body > .tasks-family-modal > .tasks-overlay {
      reading order (the owl, her corner, the sealed letters, the post desk),
      so neither column ends hundreds of pixels above the other. The left
      column's wrapper is a plain div; its pieces become the flow's items. */
-  .ow-mailbox { display: block; columns: 2; column-gap: 16px; }
-  .ow-mailbox > .ow-column:first-child { display: contents; }
-  .ow-mailbox > .ow-column:first-child > *,
-  .ow-mailbox > .ow-column:last-child { break-inside: avoid; margin: 0 0 12px; }
 
   /* D-30: the owl's row takes the house card padding. */
-  .ow-owlrow { padding: var(--card-padding); }
 
   /* D-23: every trinket row is one height. The next trinket's count stays in
      its 19 px bold name (the dimmed tile keeps large-text contrast, pinned by
      test/owlery-care.test.ts), so the rows share the tallest tile's height. */
-  .ow-trinkets { grid-auto-rows: 1fr; }
 }
 /* D-24: an empty mailbox reads as the house empty state (.card.empty): its
    label and its dash centred together, the card frame kept. At every width
    since the 2026-11-01 phone pass (D-09), with the desk's exact value. */
-.ow-inbox-empty { text-align: center; }
-.ow-quiet {
-  margin: 0;
-  padding: 4px 8px 2px;
-  color: var(--on-bg-3);
-  font-size: 12.5px;
-  line-height: 1.45;
-  text-align: center;
-}
-.ow-back {
-  padding: 9px 12px;
-  cursor: pointer;
-  background-color: transparent;
-  border: 1px solid var(--on-bg-3);
-  border-radius: var(--radius-sm);
-  color: var(--on-bg-2);
-  font-family: var(--display);
-  font-size: 11px;
-  letter-spacing: .18em;
-  text-transform: uppercase;
-}
-.ow-load-error { padding: 0 20px; text-align: center; }
-.ow-error { color: var(--on-accent); font-size: 12px; }
-
-.ow-claim {
-  padding: 18px;
-  background-color: var(--surface);
-  background-image: none;
-  color: var(--ink);
-}
-.ow-claim .label { color: var(--ink-2); }
-.ow-claim .field {
-  margin-top: 0;
-  padding: 11px 12px;
-  background-color: var(--surface-2);
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius-sm);
-  font-size: 15px;
-}
-.ow-fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
-.ow-fieldset .label { padding: 0; }
-.ow-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; }
-.ow-pick {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 7px;
-  padding: 11px 4px 9px;
-  cursor: pointer;
-  background-color: transparent;
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius-sm);
-}
-.ow-pick[aria-pressed='true'] {
-  padding: 10px 3px 8px;
-  background-color: var(--surface-2);
-  border: 2px solid var(--accent);
-}
-.ow-name-label { display: block; margin-top: 20px; }
-.ow-hint { margin: 9px 0 0; color: var(--ink-2); font-size: 12px; line-height: 1.45; }
-.ow-claim .ow-error { color: var(--accent-ink); }
-.ow-claim-button { margin-top: 18px; }
-
-.ow-compose {
-  display: grid;
-  gap: 14px;
-  margin-top: 14px;
-  padding: 18px;
-  background-color: var(--surface);
-  background-image: none;
-  color: var(--ink);
-}
-.ow-compose .label { color: var(--ink-2); }
-.ow-recipients {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.ow-recipient {
-  width: 54px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  padding: 7px 4px 5px;
-  cursor: pointer;
-  background-color: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  color: var(--ink-2);
-  font-family: var(--body);
-  font-size: 12px;
-  letter-spacing: .06em;
-}
-.ow-recipient[aria-pressed='true'] {
-  background-color: var(--surface-2);
-  border-color: var(--line);
-}
-.ow-recipient-glyph {
-  width: 23px;
-  height: 23px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background-color: var(--surface-2);
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  font-size: 12px;
-}
-
-.ow-parch {
-  position: relative;
-  min-height: 240px;
-  overflow: hidden;
-  background-color: var(--surface-2);
-  background-image:
-    repeating-linear-gradient(to bottom, transparent 0 27px, var(--line-soft) 27px 28px);
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius-sm);
-  color: var(--ink);
-}
-.ow-letter-text {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  width: 100%;
-  height: 100%;
-  padding: 13px 14px 15px;
-  resize: none;
-  overflow: hidden;
-  background-color: transparent;
-  border: 0;
-  border-radius: var(--radius-sm);
-  color: var(--ink);
-  font-family: var(--hand);
-  font-size: 18px;
-  line-height: 28px;
-}
-.ow-letter-text:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
-.ow-inkwrap {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  pointer-events: none;
-}
-.ow-inkwrap:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.ow-tool-draw .ow-inkwrap {
-  pointer-events: auto;
-  touch-action: none;
-  cursor: crosshair;
-}
-.ow-tool-draw .ow-letter-text,
-.ow-tool-stamp .ow-letter-text { pointer-events: none; }
-.ow-compose-stamp {
-  padding: 0;
-  cursor: pointer;
-  background-color: transparent;
-  font-family: var(--body);
-  pointer-events: auto;
-}
-
-.ow-tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.ow-tool {
-  flex: 1 1 auto;
-  padding: 8px 9px;
-  cursor: pointer;
-  background-color: transparent;
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius-sm);
-  color: var(--ink-2);
-  font-family: var(--display);
-  font-size: 11px;
-  letter-spacing: .09em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.ow-tool[aria-pressed='true'] {
-  background-color: var(--accent-2);
-  border-color: var(--accent-2);
-  color: var(--surface);
-}
-.ow-tool:disabled { cursor: default; opacity: .55; }
-.ow-undo {
-  width: fit-content;
-  padding: 6px 9px;
-  cursor: pointer;
-  background-color: transparent;
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius-sm);
-  color: var(--ink-2);
-  font-family: var(--display);
-  font-size: 11px;
-  letter-spacing: .1em;
-  text-transform: uppercase;
-}
-.ow-tray {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.ow-chip {
-  width: 42px;
-  height: 42px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  background-color: var(--surface-2);
-  border: 2px solid var(--line-soft);
-  border-radius: var(--radius-sm);
-  color: var(--gold-ink);
-  font-size: 19px;
-}
-.ow-chip:disabled { cursor: default; opacity: .55; }
-.ow-voice-discard {
-  padding: 0 0 0 4px;
-  cursor: pointer;
-  background-color: transparent;
-  border: 0;
-  color: var(--gold-ink);
-  font: inherit;
-}
-.ow-voicepill {
-  max-width: 100%;
-  flex-wrap: wrap;
-  white-space: normal;
-}
-.ow-voice-status {
-  margin: 0;
-  color: var(--ink-2);
-  font-size: 12px;
-}
-.ow-disclosure {
-  margin: 0;
-  color: var(--ink-2);
-  font-size: 12px;
-  line-height: 1.45;
-}
-.ow-disclosure b { color: var(--accent-ink); font-weight: 400; }
-.ow-compose .ow-error { margin: 0; color: var(--accent-ink); }
-.ow-compose-send {
-  border: var(--border) solid var(--accent);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-}
-.ow-recipient:focus-visible,
-.ow-tool:focus-visible,
-.ow-undo:focus-visible,
-.ow-chip:focus-visible,
-.ow-compose-stamp:focus-visible,
-.ow-voice-discard:focus-visible,
-.ow-compose-send:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-
-.ow-env {
-  margin-top: 14px;
-  padding: 0 16px 18px;
-  overflow: hidden;
-  background-color: var(--surface);
-  border: var(--border) solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  color: var(--ink);
-}
-.ow-flap {
-  position: relative;
-  height: 84px;
-  margin: 0 -16px;
-  background-color: var(--surface-2);
-  border-bottom: 1px solid var(--line-soft);
-}
-.ow-flap svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.ow-flap path {
-  fill: none;
-  stroke: var(--line-soft);
-  stroke-width: 1.4;
-  vector-effect: non-scaling-stroke;
-}
-.ow-flap .ow-wax {
-  position: absolute;
-  left: 50%;
-  bottom: -23px;
-  z-index: 2;
-  width: 46px;
-  height: 46px;
-  transform: translateX(-50%) rotate(-4deg);
-  font-size: 19px;
-}
-.ow-address { margin-top: 36px; text-align: center; }
-.ow-to { color: var(--ink); font-family: var(--display); font-size: 25px; }
-.ow-byline { margin: 5px 0 14px; color: var(--ink-2); font-size: 12px; }
-.ow-env .ow-error { margin: 0 0 10px; color: var(--accent-ink); text-align: center; }
-.ow-break-seal {
-  width: 100%;
-  padding: 14px;
-  background-color: var(--accent);
-  color: var(--surface);
-  font-size: 12px;
-}
-
-.ow-open-letter {
-  display: grid;
-  gap: 14px;
-  margin-top: 14px;
-  padding: 18px;
-  background-color: var(--surface);
-  background-image: none;
-  color: var(--ink);
-}
-.ow-open-parch,
-.ow-chest-parch {
-  position: relative;
-  min-height: 154px;
-  padding: 13px 14px 15px;
-  overflow: hidden;
-  background-color: var(--surface-2);
-  background-image:
-    repeating-linear-gradient(to bottom, transparent 0 27px, var(--line-soft) 27px 28px);
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius-sm);
-  color: var(--ink);
-  font-family: var(--hand);
-}
-.ow-open-letter .ow-voiceblock,
-.ow-chest-card .ow-voiceblock { margin: 0; }
-.ow-reply {
-  width: 100%;
-  padding: 14px;
-  background-color: var(--accent);
-  color: var(--surface);
-  font-size: 12px;
-}
-
-.ow-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-  margin: 14px 0;
-}
-.ow-filter {
-  padding: 8px 12px;
-  cursor: pointer;
-  background-color: transparent;
-  border: 1px solid var(--on-bg-3);
-  border-radius: var(--radius-sm);
-  color: var(--on-bg-2);
-  font-family: var(--display);
-  font-size: 11px;
-  letter-spacing: .14em;
-  text-transform: uppercase;
-}
-.ow-filter[aria-pressed='true'] {
-  background-color: var(--surface);
-  border-color: var(--line);
-  color: var(--accent-ink);
-}
-.ow-filter:disabled { cursor: default; opacity: .55; }
-.ow-chest {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 14px;
-  align-items: start;
-}
-.ow-chest-card {
-  display: grid;
-  gap: 11px;
-  padding: 15px 16px;
-  background-color: var(--surface);
-  border: var(--border) solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  color: var(--ink);
-}
-.ow-chest-route {
-  color: var(--ink-2);
-  font-family: var(--display);
-  font-size: 11px;
-  letter-spacing: .18em;
-  text-transform: uppercase;
-}
-.ow-outbox-status {
-  color: var(--ink-2);
-  font-family: var(--hand);
-  font-size: 17px;
-  line-height: 1.4;
-}
-.ow-chest-parch { min-height: 108px; }
-.ow-chest-card .ow-postmark { margin-bottom: 1px; }
-
-.ow-panel-post {
-  margin-top: 36px;
-  padding-top: 28px;
-  border-top: 1px solid var(--line-soft);
-  color: var(--on-bg-2);
-}
-.panel .ow-panel-post > .label {
-  margin-bottom: 18px;
-  color: var(--on-bg-3);
-  text-align: center;
-}
-.ow-panel-flights {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-.ow-panel-flight {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
-  border: 1px dashed var(--on-bg-3);
-  border-radius: var(--radius);
-  color: var(--on-bg-2);
-  font-size: 16px;
-}
-.ow-panel-flight .ow-fly {
-  width: 70px;
-  flex: 0 0 auto;
-  color: var(--on-accent);
-  animation: ow-bob 2.8s ease-in-out infinite;
-}
-.ow-panel-broadcasts {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 14px;
-}
-.ow-panel-broadcast {
-  min-width: 0;
-  margin: 0;
-  padding: 12px 14px;
-}
-.ow-panel-broadcast .ow-bcast-letter { min-height: 92px; }
-.ow-panel-broadcast .ow-message { font-size: 17px; line-height: 25px; }
-.ow-panel-quiet {
-  margin: 14px 0 0;
-  color: var(--on-bg-3);
-  font-size: 14px;
-  text-align: center;
-}
-.ow-filter:focus-visible,
-.ow-break-seal:focus-visible,
-.ow-reply:focus-visible { outline: 2px solid var(--on-accent); outline-offset: 2px; }
-.ow-env .ow-break-seal:focus-visible,
-.ow-open-letter .ow-reply:focus-visible { outline-color: var(--accent); }
 
 /* ── The Quill ─────────────────────────────────────────────────────────────
    The passage, copy surface, Home arrival and Keeper records paint cream, so
@@ -3600,12 +2410,6 @@ body > .tasks-family-modal > .tasks-overlay {
 .quill-rep { min-height: 48px; }
 .fc-quill-row dt,
 .fc-quill-row dd { color: var(--accent-ink); }
-.fc-owl-row dt,
-.fc-owl-row dd {
-  min-width: 0;
-  color: var(--ink-2);
-  overflow-wrap: anywhere;
-}
 .quill-panel {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3855,7 +2659,6 @@ header.ad-section-head { display: grid; justify-content: start; gap: var(--sp-1)
   color: var(--ink-2);
 }
 .ad-page .narration-cap input,
-.ad-page .guided-settings input,
 .ad-field input,
 .ad-field select,
 .ad-field textarea {
@@ -3901,8 +2704,7 @@ header.ad-section-head { display: grid; justify-content: start; gap: var(--sp-1)
   line-height: 1.3;
 }
 .ad-button-primary,
-.ad-page .ad-button-primary,
-.ad-page .guided-settings-button[type='submit'] {
+.ad-page .ad-button-primary {
   min-height: var(--tap-target);
   padding: var(--sp-3) var(--sp-4);
   border: 1px solid var(--accent);
@@ -3914,35 +2716,13 @@ header.ad-section-head { display: grid; justify-content: start; gap: var(--sp-1)
   text-transform: uppercase;
   text-align: center;
 }
-.ad-page .guided-settings { padding-top: var(--sp-4); margin: 0; }
-.ad-page .guided-settings-form { display: grid; grid-template-columns: minmax(0, 1fr); }
-.ad-page .guided-settings-form label { font: 11px/1.4 var(--display); letter-spacing: .13em; text-transform: uppercase; }
-.ad-page .guided-settings input { max-width: none; }
-.ad-page .guided-settings-button { width: auto; justify-self: start; }
-.ad-page .guided-settings-button[role='switch'] {
-  min-height: var(--tap-target);
-  padding: var(--sp-2) var(--sp-3);
-  background-color: var(--surface-2);
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius-sm);
-  color: var(--ink-2);
-  font: 12px/1.4 var(--body);
-  letter-spacing: normal;
-  text-transform: none;
-}
-.ad-page .guided-settings-button[aria-checked='true'] {
-  border-style: double;
-  border-width: 3px;
-  font-weight: 600;
-}
 .ad-dial .days { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-2); }
 .ad-dial .day { width: 100%; min-width: 0; }
 .ad-dial .day:last-child { grid-column: auto; }
 /* The dense Keeper desk keeps danger at quiet button weight; its underline remains the non-colour cue. */
 .ad-button.btn-danger, .ch-keeper-button.btn-danger { border: 1px solid var(--accent-ink); font-weight: 400; }
 .ad-session > .ad-button { flex: 0 0 auto; }
-.ad-button:disabled,
-.ad-page .guided-settings-button:disabled {
+.ad-button:disabled {
   cursor: default;
   opacity: 1;
   background-color: var(--disabled-bg);
@@ -4158,22 +2938,6 @@ header.ad-section-head { display: grid; justify-content: start; gap: var(--sp-1)
   font-weight: 400;
 }
 /* The painting ledger has two columns, so every value fits the cream card. */
-.ad-illuminator-table {
-  min-width: 0;
-  table-layout: fixed;
-}
-.ad-illuminator-table th,
-.ad-illuminator-table td {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.ad-illuminator-table th:first-child { width: 40%; }
-.ad-illuminator .ad-actions { margin-bottom: var(--sp-3); }
-.ad-illuminator .ad-button-primary:disabled {
-  border-style: solid;
-  font-style: italic;
-  font-weight: 400;
-}
 .ad-session-list,
 .ad-token-list,
 .ad-log {
@@ -4414,7 +3178,6 @@ header.ad-section-head { display: grid; justify-content: start; gap: var(--sp-1)
 }
 
 @media (min-width: 900px) {
-  .ow-mailbox, .ow-chest { grid-template-columns: 1fr 1fr; }
   .ad-areas { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); overflow-x: visible; }
   .ad-area { min-width: 0; }
   .ad-area:last-child { grid-column: 1 / -1; }
@@ -4440,10 +3203,8 @@ header.ad-section-head { display: grid; justify-content: start; gap: var(--sp-1)
     align-items: stretch;
     flex-direction: column;
   }
-  .rm-growing-passages li,
   .ad-ladder-rungs li { grid-template-columns: minmax(0, 1fr); }
   .ad-ladder-passage > header { display: grid; }
-  .rm-growing-marker,
   .ad-ladder-passage header > strong,
   .ad-ladder-rungs small { text-align: left; }
   .ad-quill-record-head { display: grid; }
@@ -4454,481 +3215,8 @@ header.ad-section-head { display: grid; justify-content: start; gap: var(--sp-1)
 /* ---------------- The Illuminator ----------------
    The section headings and summary sit directly on the jewel ground, so they
    use --on-*. Every review card paints cream and switches back to --ink*. */
-
-.db-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-.db-actions .cta {
-  display: grid;
-  place-items: center;
-  min-height: 47px;
-  text-decoration: none;
-}
-
-.il-page {
-  width: min(100%, 1040px);
-  margin: 0 auto;
-}
-.il-desk {
-  display: grid;
-  gap: 22px;
-  padding: 0 16px 48px;
-}
-.il-reference {
-  padding: var(--card-padding);
-}
-.il-cap {
-  display: block;
-  margin: 0 0 10px;
-  color: var(--ink-2);
-  font-family: var(--display);
-  font-size: 11px;
-  letter-spacing: var(--track);
-  text-transform: uppercase;
-}
-.il-reference-row {
-  display: flex;
-  align-items: stretch;
-  gap: 12px;
-}
-.il-reference-input {
-  min-width: 0;
-  flex: 1 1 280px;
-  padding: 11px 14px;
-  background-color: var(--surface-2);
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius-sm);
-  color: var(--ink);
-  font-family: var(--body);
-  font-size: 16px;
-}
-.il-reference-input::placeholder {
-  color: var(--ink-2);
-  opacity: 1;
-}
-.il-primary {
-  min-height: 46px;
-  padding: 12px 20px;
-  cursor: pointer;
-  background-color: var(--accent);
-  border: var(--border) solid var(--accent);
-  border-radius: var(--radius);
-  color: var(--surface);
-  font-family: var(--display);
-  font-size: 11px;
-  letter-spacing: .18em;
-  text-transform: uppercase;
-}
-.il-primary:disabled {
-  cursor: default;
-  opacity: 1;
-  background-color: var(--disabled-bg);
-  color: var(--disabled-ink);
-  border: 1px dashed var(--disabled-line);
-  font-weight: 400;
-}
-.il-passage {
-  margin: 17px 0 0;
-  color: var(--ink);
-  font-size: 15.5px;
-  line-height: 1.67;
-}
-.il-verse {
-  display: inline;
-}
-.il-vnum {
-  margin-right: 3px;
-  color: var(--gold-ink);
-  font-size: 12px;
-  line-height: 0;
-}
-.il-source {
-  margin: 12px 0 0;
-  color: var(--ink-2);
-  font-size: 11px;
-  letter-spacing: .12em;
-  text-transform: uppercase;
-}
-.il-passage-note {
-  margin: 13px 0 0;
-  padding: 2px 0 2px 12px;
-  border-left: 3px solid var(--gold);
-  color: var(--ink-2);
-  font-size: 13px;
-}
-.il-passage-note strong {
-  color: var(--ink);
-}
-.il-problem {
-  min-height: 18px;
-  margin: -6px 0 0;
-  color: var(--on-accent);
-  font-size: 13px;
-  text-align: center;
-}
-.il-summary {
-  display: grid;
-  grid-template-columns: auto minmax(220px, 1fr) auto;
-  align-items: center;
-  gap: 14px;
-}
-.il-summary p {
-  margin: 0;
-}
-.il-count {
-  color: var(--on-bg);
-  font-family: var(--display);
-  font-size: 18px;
-}
-.il-provenance {
-  color: var(--on-bg-3);
-  font-size: 12.5px;
-  line-height: 1.45;
-}
-.il-ground-action {
-  min-height: 40px;
-  padding: 9px 13px;
-  cursor: pointer;
-  background-color: transparent;
-  border: 1px solid var(--on-bg-3);
-  border-radius: var(--radius);
-  color: var(--on-bg-2);
-  font-family: var(--display);
-  font-size: 11px;
-  letter-spacing: .14em;
-  text-transform: uppercase;
-}
-.il-ground-action:disabled {
-  cursor: default;
-  opacity: .45;
-}
-.il-group {
-  display: grid;
-  gap: 12px;
-}
-.il-kindhead {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-}
-.il-kindhead::after {
-  height: 1px;
-  flex: 1;
-  background-color: var(--line-soft);
-  content: '';
-  opacity: .45;
-}
-.il-kindhead h2,
-.il-kindhead span {
-  margin: 0;
-  font-family: var(--display);
-  font-size: 11px;
-  font-weight: 400;
-  letter-spacing: .18em;
-  text-transform: uppercase;
-}
-.il-kindhead h2 {
-  color: var(--on-accent);
-}
-.il-kindhead span {
-  color: var(--on-bg-3);
-  letter-spacing: .1em;
-}
-.il-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  align-items: stretch;
-  gap: 14px;
-}
-.il-card {
-  position: relative;
-  min-width: 0;
-  padding: 16px 18px;
-  background-color: var(--surface);
-  background-image: linear-gradient(180deg, var(--surface), var(--surface-2));
-  border: var(--border) solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  color: var(--ink);
-}
-.il-card-aside {
-  opacity: .62;
-}
-.il-card-editing {
-  border-color: var(--accent);
-}
-.il-card-kind {
-  margin: 0 0 9px;
-  color: var(--gold-ink);
-  font-family: var(--display);
-  font-size: 11px;
-  letter-spacing: var(--track);
-  text-transform: uppercase;
-}
-.il-card-front {
-  margin: 0;
-  color: var(--ink);
-  font-size: 15px;
-  line-height: 1.55;
-  white-space: pre-line;
-}
-.il-card-back {
-  margin: 12px 0 0;
-  padding-top: 10px;
-  border-top: 1px solid var(--line-soft);
-  color: var(--ink-2);
-  font-size: 13px;
-  line-height: 1.5;
-  white-space: pre-line;
-}
-.il-card-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 13px;
-}
-.il-card-action {
-  min-height: 34px;
-  padding: 7px 11px;
-  cursor: pointer;
-  background-color: transparent;
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius-sm);
-  color: var(--ink-2);
-  font-family: var(--display);
-  font-size: 11px;
-  letter-spacing: .14em;
-  text-transform: uppercase;
-}
-.il-card-action:disabled {
-  cursor: default;
-  opacity: .45;
-}
 /* Custom painting subject — sits ON a cream card, so the --ink* scale. */
-.il-paint-prompt {
-  display: block;
-  flex: 1 1 100%;
-  margin: 2px 0 4px;
-}
-.il-paint-prompt-label {
-  display: block;
-  margin-bottom: 6px;
-  color: var(--ink-2);
-  font-family: var(--display);
-  font-size: 11px;
-  letter-spacing: var(--track);
-  text-transform: uppercase;
-}
-.il-paint-prompt input {
-  width: 100%;
-  padding: 8px 10px;
-  background-color: var(--surface-2);
-  border: 1px dashed var(--gold);
-  border-radius: var(--radius-sm);
-  color: var(--ink);
-  font-family: var(--body);
-  font-size: 15px;
-}
-.il-paint-prompt input:disabled {
-  opacity: .45;
-}
-.il-card-action.il-warn {
-  border-color: var(--accent);
-  color: var(--accent-ink);
-}
-.il-card-action.il-save {
-  background-color: var(--accent);
-  border-color: var(--accent);
-  color: var(--surface);
-}
-.il-edit-label {
-  display: grid;
-  gap: 5px;
-  margin-top: 9px;
-  color: var(--ink-2);
-  font-family: var(--display);
-  font-size: 11px;
-  letter-spacing: .14em;
-  text-transform: uppercase;
-}
-.il-editbox {
-  width: 100%;
-  padding: 9px 10px;
-  resize: vertical;
-  background-color: var(--surface-2);
-  border: 1px dashed var(--gold);
-  border-radius: var(--radius-sm);
-  color: var(--ink);
-  font-family: var(--body);
-  font-size: 14px;
-  letter-spacing: normal;
-  line-height: 1.45;
-  text-transform: none;
-}
-.il-plate {
-  display: grid;
-  min-height: 170px;
-  place-items: center;
-  gap: 10px;
-  padding: 12px;
-  overflow: hidden;
-  background-color: var(--surface-2);
-  background-image: radial-gradient(ellipse at 50% 38%, var(--glow) 0%, transparent 64%);
-  border: 3px double var(--gold);
-  border-radius: var(--radius-sm);
-}
-.il-plate img {
-  display: block;
-  width: 100%;
-  max-height: 320px;
-  object-fit: contain;
-  border-radius: var(--radius-sm);
-}
-.il-plate p {
-  margin: 0;
-  color: var(--ink-2);
-  font-size: 12px;
-  text-align: center;
-}
-.il-slips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.il-slip {
-  padding: 6px 9px;
-  background-color: var(--surface-2);
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius-sm);
-  color: var(--ink);
-  font-size: 13px;
-  box-shadow: 2px 2px 0 var(--line-soft);
-}
-.il-honest-note {
-  margin: 0;
-  color: var(--on-bg-2);
-  font-size: 13px;
-  line-height: 1.5;
-}
-.il-missing-card {
-  display: grid;
-  justify-items: start;
-  gap: 12px;
-}
-.il-missing-card .il-honest-note {
-  color: var(--ink-2);
-}
-.il-approval {
-  padding: var(--card-padding);
-}
-.il-learners {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: start;
-  gap: 9px;
-  margin: 11px 0 18px;
-}
-.il-learner-choice {
-  display: grid;
-  gap: 5px;
-}
-.il-learner {
-  min-height: 42px;
-  padding: 9px 14px;
-  cursor: pointer;
-  background-color: transparent;
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius-sm);
-  color: var(--ink-2);
-  font-family: var(--display);
-  font-size: 11px;
-  letter-spacing: .12em;
-  text-transform: uppercase;
-}
-.il-learner.on {
-  background-color: var(--accent);
-  border-color: var(--accent);
-  color: var(--surface);
-}
-.il-learner:disabled {
-  cursor: default;
-}
-.il-learner-nonmember {
-  border-style: dashed;
-  color: var(--ink-2);
-}
-.il-learner-note {
-  max-width: 180px;
-  color: var(--ink-2);
-  font-size: 12px;
-  line-height: 1.35;
-}
-.il-approve-row {
-  display: grid;
-  grid-template-columns: minmax(260px, 1fr) auto;
-  align-items: stretch;
-  gap: 12px;
-}
-.il-approval-note {
-  margin: 12px 0 0;
-  color: var(--ink-2);
-  font-size: 13px;
-  text-align: center;
-}
-.il-primary:not(:disabled):hover:not(:active),
-.il-ground-action:not(:disabled):hover:not(:active),
-.il-card-action:not(:disabled):hover:not(:active),
-.il-learner:not(:disabled):hover:not(:active) {
-  opacity: .82;
-}
 /* The Illuminator workshop and Remembrall deck shelf protect their paper-action focus ring. */
-.il-primary:focus-visible,
-.il-reference-input:focus-visible,
-.il-ground-action:focus-visible,
-.il-card-action:focus-visible,
-.il-editbox:focus-visible,
-.il-learner:focus-visible,
-.db-actions a:focus-visible,
-.db-actions button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-.il-ground-action:focus-visible {
-  outline-color: var(--on-accent);
-}
-
-@media (max-width: 760px) {
-  .db-actions,
-  .il-summary,
-  .il-approve-row {
-    grid-template-columns: 1fr;
-  }
-  .il-reference-row {
-    display: grid;
-    grid-template-columns: 1fr;
-  }
-  .il-reference-input {
-    width: 100%;
-    font-size: 18px;
-  }
-  .il-kindhead {
-    align-items: flex-start;
-    flex-wrap: wrap;
-  }
-  .il-kindhead::after {
-    flex-basis: 100%;
-  }
-  .il-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ow-flight .ow-fly,
-  .ow-panel-flight .ow-fly { animation: none; }
-}
 
 @media (min-width: 900px) {
   .ad-areas {
@@ -4969,8 +3257,7 @@ header.ad-section-head { display: grid; justify-content: start; gap: var(--sp-1)
   /* E-24: a field for a one-to-three digit number is sized for its number,
      not stretched across the card. */
   .ad-page .ad-field-wide input:is([type='number'], [inputmode='numeric']),
-  .ad-page .narration-cap .ad-field input[type='number'],
-  .ad-page .guided-settings input[type='number'] { max-width: 12rem; }
+  .ad-page .narration-cap .ad-field input[type='number'] { max-width: 12rem; }
 
   /* E-12: the deck reset button stands on the select's line at its height. */
   .ad-page .ad-bulk-deck { align-items: end; }
@@ -5016,7 +3303,6 @@ header.ad-section-head { display: grid; justify-content: start; gap: var(--sp-1)
 }
 /* E-23 (6): the Illuminator's waiting dial button wears the shared disabled
    look (dashed keyline, upright type) like every other waiting button. */
-.ad-page .ad-illuminator .ad-button-primary:disabled { border-style: dashed; font-style: normal; }
 /* E-26: one empty state: the house's (.empty) quiet centred 16 px line
    inside its card. */
 .ad-page .ad-roster-empty,
@@ -5181,20 +3467,12 @@ header.ad-section-head { display: grid; justify-content: start; gap: var(--sp-1)
   /* D-12: one red button. Send is the shared .cta, as Feed and Preen are (no
      keyline, the small radius, 45 px); the outlined chest buttons are the same
      45 px with the quiet 1 px keyline every outlined button wears. */
-  .ow-send,
-  .ow-compose-send { border: 0; border-radius: var(--radius-sm); box-shadow: none; }
-  .ow-chest-button { border-width: 1px; padding-block: 13px; }
   /* D-16: the compose tools, the chest's filters and the way back reach the
      44 px tap floor like every other control on the page. */
-  .ow-tool,
-  .ow-filter,
-  .ow-back { min-height: 44px; }
   /* D-17: the chest's filters are two equal columns, so no chip is left on a
      row of its own. */
-  .ow-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   /* D-10: the next trinket takes the shelf's full width, so its one line is
      not folded into a half-row three lines tall beside the earned ones. */
-  .ow-trinkets > .ow-trinket-next { grid-column: 1 / -1; }
 
   /* ── Family ── */
   /* A-14: the way back is the shared .back: 13 px display type in its quiet
@@ -5214,7 +3492,6 @@ header.ad-section-head { display: grid; justify-content: start; gap: var(--sp-1)
   .fc-facts div:last-child { border-bottom: 0; }
   /* A-18: inside the one letter frame a drawing draws no second keyline or
      paper of its own (its box and its strokes keep their exact geometry). */
-  .fc-letter-preview .fc-letter-art .fc-letter-body { border-color: transparent; background-color: transparent; }
   /* A-10: a person's sub-labels take the shared label tracking (11 px
      capitals at .26em, the .label role). */
   .fc-prayer-group h3,
@@ -5241,7 +3518,6 @@ header.ad-section-head { display: grid; justify-content: start; gap: var(--sp-1)
      share it, so stacked buttons end on one right edge (the house's phone
      form, as Assign, Save dial and Mint this key already are). */
   .ad-page .ad-actions > :is(button, a) { flex: 1 1 auto; }
-  .ad-page .guided-settings-button[type='submit'],
   .ad-page .ad-dial > .ad-button { justify-self: stretch; width: 100%; }
   /* E-11: the Guests roster's empty line is the card's own centred line,
      without a second padded block around it. */

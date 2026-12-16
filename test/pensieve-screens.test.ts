@@ -170,7 +170,7 @@ describe('C29 the home: a Pensieve row inside The house card (mockup A)', () => 
   test('the row draws one photo per year with its year, "+N more", and opens /pensieve', () => {
     const html = house(WIDGET);
     expect(html).toContain('<span class="home-hk">Pensieve</span>');
-    expect(html).toContain('class="home-hrow pv-hrow" type="button" data-href="/pensieve"');
+    expect(html).toContain('class="home-hrow pv-hrow" type="button" data-href="/photos"');
     expect(html.match(/<img /g)).toHaveLength(3);
     expect(html).toContain('alt="2019, seven years ago"');
     expect(html).toContain('src="/api/m/pensieve/asset/y2025/thumb"');
@@ -291,9 +291,9 @@ describe('C31 the page: search on top, chapters, faces, the year rail', () => {
 
   test('before anything answers, the page says it is looking — never blank, never an error', () => {
     const html = renderToStaticMarkup(createElement(Pensieve, { now: NOW }));
-    expect(html).toContain('<h1 class="pvisually-hidden">The Pensieve</h1>');
+    expect(html).toContain('<h1 class="pvisually-hidden">Photos</h1>');
     expect(html).toContain('placeholder="Find a photo… “crocodile”"');
-    expect(html).toContain('Looking in the Pensieve…');
+    expect(html).toContain('Looking in the photo library…');
     expect(html.indexOf('pv-find')).toBeLessThan(html.indexOf('On this day'));
   });
 
@@ -314,7 +314,7 @@ describe('C31 the page: search on top, chapters, faces, the year rail', () => {
 
   test('C33 on the page: words for every state', () => {
     const chapters = (t: PensieveToday | null, failed = false) => renderToStaticMarkup(createElement(PensieveChapters, { today: t, failed, years: t?.years ?? [], now: NOW, onOpen: NOOP }));
-    expect(chapters(null, true)).toContain('The Pensieve could not be reached just now.');
+    expect(chapters(null, true)).toContain('The photo library could not be reached just now.');
     expect(chapters({ ...today, status: 'not_connected', years: [] })).toContain('The Pensieve is not connected to the house photo server yet.');
     expect(chapters({ ...today, status: 'offline', years: [] })).toContain('The house photo server is not answering right now.');
     expect(chapters({ ...today, years: [] })).toContain('No photos from this day yet.');
@@ -350,7 +350,7 @@ describe('C31 the page: search on top, chapters, faces, the year rail', () => {
     expect(hit).toContain('Videos are in there too.');
     expect(hit).toContain('Play the video from 2012, fourteen years ago');
     expect(results({ query: 'crocodile', status: 'ok', items: [], failed: false })).toContain('Nothing found for “crocodile”.');
-    expect(results({ query: 'crocodile', status: 'offline', items: [], failed: true })).toContain('The Pensieve could not search just now.');
+    expect(results({ query: 'crocodile', status: 'offline', items: [], failed: true })).toContain('The photo library could not search just now.');
     expect(results({ query: 'crocodile', status: 'not_connected', items: [], failed: false })).toContain('not connected to the house photo server');
     // A stale answer to an older query never shows under a newer one.
     expect(results({ query: 'croc', status: 'ok', items: [CROC], failed: false })).toContain('Looking…');
@@ -453,7 +453,7 @@ describe('C34 and the house rules: tokens only, the right ink, no secrets in the
 
   test('the page is a family door: routed for anyone but a guest', () => {
     const app = source('client/src/App.tsx');
-    expect(app).toContain("path === '/pensieve' && me.role !== 'guest' ? (");
+    expect(app).toContain("path === '/photos' && me.role !== 'guest' ? (");
     expect(app).toContain('<Pensieve key={me.id} />');
   });
 });

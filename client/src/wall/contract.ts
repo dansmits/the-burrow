@@ -38,12 +38,10 @@ export const WALL_BLOCK_PLACES: Record<string, readonly WallView[]> = {
   pensieve: ['home', 'day'],
   // The home board carries tonight's dinner (grocery) once its lane is on (F10).
   grocery: ['home', 'day'],
-  // The Owlery's approved position is behind THE DAY (test/owlery.test.ts pins this line); the home board
-  // also carries the family's note from this block (F6, lane E), which moved that pin with this line.
-  owlery: ['home', 'day'],
+  // The note board (`owlery`) is pinned on the home board beside the photo (F6, lane E). THE DAY carried
+  // the post until letters and owls were retired (2026-12-16), so the note has no door of its own.
+  owlery: ['home'],
   tasks: ['home', 'family'],
-  // FAMILY's second page was the Remembrall's; it became TURNS · KOIN (approved mockup var/mockup-family-page.html).
-  scriptorium: ['home'],
   map: ['home', 'house'],
 };
 

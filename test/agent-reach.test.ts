@@ -105,7 +105,7 @@ describe('the core enumeration covers every route in server/app.ts', () => {
       ...source.matchAll(/path\.startsWith\('(\/api\/[^']*)'\)/g),
     ].map((match) => match[1]!);
     const distinct = [...new Set(literals)].sort();
-    expect(distinct.length).toBeGreaterThanOrEqual(15);
+    expect(distinct.length).toBeGreaterThanOrEqual(14);
     expect(distinct).toContain('/api/media/');
     expect(distinct).toContain('/api/panel/m/');
     expect(distinct).toContain('/api/session');
@@ -175,7 +175,7 @@ describe('the agent-reach audit', () => {
     expect(groups.has('core')).toBe(true);
     expect(groups.has('admin')).toBe(true);
     // The admin group covers the whole Keeper's-desk surface in `admin.ts`.
-    expect(ADMIN_ROUTES.length).toBeGreaterThanOrEqual(21);
+    expect(ADMIN_ROUTES.length).toBeGreaterThanOrEqual(19);
     expect(ADMIN_ROUTES.every((route) => route.path.startsWith('/api/admin/'))).toBe(true);
   });
 

@@ -1,5 +1,5 @@
 /**
- * The wall's tap sounds, set in Wall settings → Tap sounds (approved mockup
+ * The wall's tap sounds, set in Settings › The screen › Tap sounds (approved mockup
  * var/mockup-tap-sounds.html): whether the wall sounds at all, which sound it
  * makes, and whether it keeps quiet in the night hours. One row for the house,
  * carried to the wall on the Map's panel block, so the wall picks a change up

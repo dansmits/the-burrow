@@ -20,10 +20,10 @@ import { grocery } from '../server/modules/grocery/index.ts';
 import {
   addDays, DISH_MAX, dishText, houseDayOf, saidBack, setDinnerClock, spokenDay,
 } from '../server/modules/grocery/dinner.ts';
-import { DinnerSection, rolloverDinnerPage, setDinnerSectionClock } from '../client/src/screens/wall-settings/DinnerSection.tsx';
-import type { DinnerPage } from '../client/src/screens/wall-settings/dinner-days.ts';
+import { DinnerSection, rolloverDinnerPage, setDinnerSectionClock } from '../client/src/screens/settings/DinnerSection.tsx';
+import type { DinnerPage } from '../client/src/screens/settings/dinner-days.ts';
 import { contentDifferences, countOf, restore } from '../server/restore-drill.ts';
-import { seedContent, seedUsers, userId } from '../server/seed.ts';
+import { seedUsers, userId } from '../server/seed.ts';
 import { installTinyDom } from './fixtures/tiny-dom.ts';
 
 type App = ReturnType<typeof createApp>;
@@ -297,7 +297,7 @@ describe('ISC-94: dinner lines are the family\'s and durable', () => {
 
   test('the restore drill compares the dinner lines column by column: a changed dish or setter is named', () => {
     const live = populated();
-    seedContent(live);
+
     const dir = join(tmp, rid('dinner-drill'));
     writeExport(live, dir);
     const target = join(tmp, `${rid('dinner-drill-restored')}.sqlite`);

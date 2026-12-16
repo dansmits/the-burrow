@@ -1,52 +1,16 @@
 import { useEffect, useState } from 'react';
 import {
   api,
-  formatStudiedToday,
   isRefusal,
   type FamilyPerson,
-  type Mailbox,
-  type Owl,
   type Person,
   type PrayerWeek,
-  type Progress,
   type WellnessDay,
 } from '../api.ts';
 import { kept } from '../kept.ts';
 import { Masthead } from '../ui.tsx';
-import { owlCornerCopy } from './Owlery.tsx';
 
 const ORDINAL = ['the first', 'the second', 'the third', 'the fourth', 'the fifth', 'the littlest'];
-
-export type FamilyMailboxState =
-  | { kind: 'loading' }
-  | { kind: 'failed' }
-  | { kind: 'ready'; mailbox: Mailbox };
-
-export type FamilySendState =
-  | { kind: 'none' }
-  | { kind: 'send'; label: string }
-  | { kind: 'disabled'; label: string };
-
-export function familySendState(
-  meId: string,
-  personId: string,
-  state: FamilyMailboxState,
-): FamilySendState {
-  if (personId === meId) return { kind: 'none' };
-  if (state.kind === 'loading') {
-    return { kind: 'disabled', label: 'The Owlery is opening…' };
-  }
-  if (state.kind === 'failed') {
-    return { kind: 'disabled', label: 'The Owlery could not open — try again soon' };
-  }
-  if (state.mailbox.owl && state.mailbox.owl_away) {
-    return {
-      kind: 'disabled',
-      label: `${state.mailbox.owl.name} is out carrying a letter — back soon`,
-    };
-  }
-  return { kind: 'send', label: '✉ Send a letter' };
-}
 
 export function prayerCountWords(count: number): string {
   return `${count} ${count === 1 ? 'prayer' : 'prayers'}`;
@@ -62,17 +26,6 @@ export function familyLine(person: FamilyPerson, people: readonly FamilyPerson[]
   if (person.role === 'admin') return 'keeper of the burrow';
   const rank = people.filter((candidate) => candidate.role === 'member').indexOf(person);
   return ORDINAL[rank] ?? 'one of the kids';
-}
-
-export function familyOwlLine(owl: Owl & { care: NonNullable<Owl['care']> }): {
-  dt: string;
-  dd: string;
-} {
-  const status = owlCornerCopy(owl.care, owl.name).status;
-  return {
-    dt: owl.name,
-    dd: `${status.slice(owl.name.length + 1)} · ${owl.care.flights} letters flown`,
-  };
 }
 
 export type WellnessBaseline = {
@@ -220,7 +173,6 @@ export function FamilyWellness({ name, days }: { name: string; days: readonly We
  * A field we do not know is an em dash, never a guess.
  */
 export function Family({
-  me,
   go,
 }: {
   me: Person;
@@ -228,35 +180,18 @@ export function Family({
   seenAs?: boolean;
 }) {
   const [people, setPeople] = useState<FamilyPerson[]>(() => kept(() => api.people()) ?? []);
-  const [progress, setProgress] = useState<Progress[]>(() => kept(() => api.progress()) ?? []);
-  const [owls, setOwls] = useState<Owl[]>([]);
-  const [mailboxState, setMailboxState] = useState<FamilyMailboxState>(() => {
-    const box = kept(() => api.mailbox());
-    return box ? { kind: 'ready', mailbox: box } : { kind: 'loading' };
-  });
 
   useEffect(() => {
     const refused = (clear: () => void) => (error: unknown) => { if (isRefusal(error)) clear(); };
     api.people().then(setPeople).catch(refused(() => setPeople([])));
-    api.progress().then(setProgress).catch(refused(() => setProgress([])));
-    api.owls().then(({ owls }) => setOwls(owls)).catch(() => {});
-    api.mailbox()
-      .then((mailbox) => setMailboxState({ kind: 'ready', mailbox }))
-      .catch((error: unknown) => setMailboxState((now) => (now.kind === 'ready' && !isRefusal(error) ? now : { kind: 'failed' })));
   }, []);
-
-  const byId = new Map(progress.map((p) => [p.id, p]));
 
   return (
     <div className="touch wide">
       <Masthead title="Family Cards" sub="one for everybody" />
       <div className="fcards">
         {people.map((p) => {
-          const prog = byId.get(p.id);
           const profilePath = `/family/${encodeURIComponent(p.slug)}`;
-          const sendState = familySendState(me.id, p.id, mailboxState);
-          const owl = owls.find((candidate) => candidate.user_id === p.id);
-          const owlLine = owl?.care ? familyOwlLine({ ...owl, care: owl.care }) : null;
           return (
             <article className="fcard fc-card-hit" key={p.id}>
               <a
@@ -275,36 +210,8 @@ export function Family({
               <p className="yr">{familyLine(p, people)}</p>
               <dl>
                 <div><dt>Birthday</dt><dd>{formatBirthday(p.birthday)}</dd></div>
-                <div><dt>Verses known</dt><dd>{prog ? prog.mastered : '—'}</dd></div>
-                <div><dt>Due today</dt><dd>{prog ? prog.due : '—'}</dd></div>
-                <div>
-                  <dt>Studied today</dt>
-                  <dd>{prog ? formatStudiedToday(prog.studied_today).replace(' · ', ' reviews · ') : '—'}</dd>
-                </div>
-                {owlLine ? (
-                  <div className="fc-owl-row">
-                    <dt>{owlLine.dt.replace(/(\S)\(/g, '$1 (')}</dt>
-                    <dd>{owlLine.dd}</dd>
-                  </div>
-                ) : null}
               </dl>
               <FamilyWellness name={p.name} days={p.wellness ?? []} />
-              {sendState.kind === 'disabled' ? (
-                  <button className="fc-send fc-waiting" type="button" disabled>
-                    {sendState.label}
-                  </button>
-              ) : sendState.kind === 'send' ? (
-                  <button
-                    className="fc-send"
-                    type="button"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      go(`/owlery?to=${encodeURIComponent(p.id)}`);
-                    }}
-                  >
-                    {sendState.label}
-                  </button>
-              ) : null}
             </article>
           );
         })}

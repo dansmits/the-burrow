@@ -1,5 +1,5 @@
 /**
- * Wall settings → Tap sounds (approved mockup var/mockup-tap-sounds.html):
+ * Settings › The screen › Tap sounds (approved mockup var/mockup-tap-sounds.html):
  * the house's choice on the server, its trip to the wall on the Map's panel
  * block, and how the wall turns it into the sound for one press.
  */
@@ -10,8 +10,8 @@ import { sha256 } from '../server/lib/ids.ts';
 import { DEFAULT_TAP_SOUNDS, exportSounds, readSounds, restoreSounds, SOUNDS_EXPORT_PATH } from '../server/modules/map/sounds.ts';
 import { seedUsers, userId } from '../server/seed.ts';
 import { wallVoice, type TapSettings } from '../client/src/wall/sound.ts';
-import { matchWords, SOUND_NAMES } from '../client/src/screens/wall-settings/TapSoundsSection.tsx';
-import { WALL_SETTINGS_SECTIONS } from '../client/src/screens/wall-settings/sections.ts';
+import { matchWords, SOUND_NAMES } from '../client/src/screens/settings/TapSoundsSection.tsx';
+import { SETTINGS_SECTIONS } from '../client/src/screens/settings/sections.tsx';
 
 function cookieFor(app: ReturnType<typeof createApp>, name: string): string {
   const raw = `sounds_${name.toLowerCase()}_${crypto.randomUUID().replaceAll('-', '')}`;
@@ -114,11 +114,11 @@ describe('the wall turns the choice into one press\'s sound', () => {
   });
 });
 
-describe('Wall settings → Tap sounds', () => {
-  test('it sits under "The wall itself", right after Theme', () => {
-    const itself = WALL_SETTINGS_SECTIONS.filter((section) => section.group === 'itself').map((section) => section.id);
-    expect(itself.indexOf('sounds')).toBe(itself.indexOf('theme') + 1);
-    expect(WALL_SETTINGS_SECTIONS.find((section) => section.id === 'sounds')).toMatchObject({ label: 'Tap sounds', hint: 'A sound when a wall button is pressed', ready: true });
+describe('Settings › The screen › Tap sounds', () => {
+  test('it sits under "The screen", right after Theme', () => {
+    const screen = SETTINGS_SECTIONS.filter((section) => section.group === 'screen').map((section) => section.id);
+    expect(screen.indexOf('sounds')).toBe(screen.indexOf('theme') + 1);
+    expect(SETTINGS_SECTIONS.find((section) => section.id === 'sounds')).toMatchObject({ label: 'Tap sounds', hint: 'A sound when a wall button is pressed', ready: true });
   });
 
   test('Match the look says what it sounds like in today\'s look', () => {

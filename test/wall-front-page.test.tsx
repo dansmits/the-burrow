@@ -34,8 +34,8 @@ import {
 import { withFailure } from '../client/src/wall/home/photo.ts';
 import { REST_DEFAULT as SERVER_REST, restHours as serverRest } from '../server/modules/pensieve/front.ts';
 import { wallPeople } from '../server/modules/pensieve/view.ts';
-import * as night from '../client/src/screens/wall-settings/NightHoursSection.tsx';
-import { WALL_SETTINGS_SECTIONS, wallSettingsPage } from '../client/src/screens/wall-settings/sections.ts';
+import * as night from '../client/src/screens/settings/NightHoursSection.tsx';
+import { SETTINGS_SECTIONS, settingsPage } from '../client/src/screens/settings/sections.tsx';
 
 const ROOT = join(import.meta.dir, '..');
 const source = (path: string) => readFileSync(join(ROOT, path), 'utf8');
@@ -172,9 +172,9 @@ describe('when it is up', () => {
     expect(night.restLength({ from: '21:00', to: '06:00' })).toBe('9 hours');
     expect(night.restLength({ from: '21:30', to: '06:00' })).toBe('8 hours 30 minutes');
     expect(() => serverRest('21:00', '21:00')).toThrow();
-    expect(WALL_SETTINGS_SECTIONS.find((section) => section.id === 'night')?.ready).toBe(true);
-    expect(wallSettingsPage('/wall-settings/night', 'admin')).toBe('night');
-    expect(wallSettingsPage('/wall-settings/night', 'member')).toBeNull();
+    expect(SETTINGS_SECTIONS.find((section) => section.id === 'night-hours')?.ready).toBe(true);
+    expect(settingsPage('/settings/night-hours', 'admin')).toBe('night-hours');
+    expect(settingsPage('/settings/night-hours', 'member')).toBeNull();
     const page = renderToStaticMarkup(createElement(night.NightHoursView, { page: { rest: { from: '21:00', to: '06:00' }, set: false }, problem: '', busy: false, onStep: () => {}, onBack: () => {} }));
     for (const words of ['Night hours', 'Rests from', '9:00 PM', 'Wakes at', '6:00 AM', 'The newspaper never opens at night.', 'Timers, Pat and the board still work.', '9 hours']) expect(text(page)).toContain(words);
     expect(page.match(/<button/g)?.length).toBe(5);
@@ -651,14 +651,14 @@ describe('what it says', () => {
 
 describe('the wall\'s rules on the page', () => {
   test('no text under 20 px, no colour literal, no colour transition, and the guards\' words kept out', () => {
-    const css = source(`${FRONT_DIR}/wall-ambient.css`) + source('client/src/screens/wall-settings/night-hours.css');
+    const css = source(`${FRONT_DIR}/wall-ambient.css`) + source('client/src/screens/settings/night-hours.css');
     const sizes = [...css.matchAll(/font-size:\s*(\d+(?:\.\d+)?)px/g)].map((m) => Number(m[1]));
     expect(sizes.length, 'the corpus has sizes').toBeGreaterThan(20);
     expect(sizes.filter((size) => size < 20)).toEqual([]);
     expect(css.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i);
     expect(css).not.toMatch(/transition:[^;]*(background|color|border|fill|stroke)/);
     expect(css).not.toMatch(/cycle|period|pms/i);
-    for (const file of [...frontFiles(), 'client/src/screens/wall-settings/NightHoursSection.tsx']) {
+    for (const file of [...frontFiles(), 'client/src/screens/settings/NightHoursSection.tsx']) {
       expect(source(file), file).not.toMatch(/\bcycle\b|PMS|\.style\.visibility = /);
     }
   });

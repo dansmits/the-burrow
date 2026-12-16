@@ -14,8 +14,6 @@ import {
   beginVisit, kept, keepable, keptPage, keptStats, landed, onEarlierCopy, onRefusedCopy, ticket, type EarlierCopy,
 } from '../client/src/kept.ts';
 import { STAMP, UNRESOLVED, freshDocument, json, openAs } from './fixtures/smooth-document.ts';
-import { makeLatestDeckLoader, makeLatestLadderLoader, makeLatestStudyLoader } from '../client/src/screens/Shelf.tsx';
-import type { Deck, LadderPassage, ScriptoriumWidget } from '../client/src/api.ts';
 
 const ROOT = join(import.meta.dir, '..');
 
@@ -191,7 +189,7 @@ describe('routed never-stale', () => {
       }
     }
     console.log(`never-kept spellings checked: ${checked}`);
-    expect(checked).toBeGreaterThan(150);
+    expect(checked).toBeGreaterThan(130);
   });
 
   test("Telly time left under a trailing slash is never kept, its answer delivered whole (audit P1-3)", async () => {
@@ -236,16 +234,16 @@ describe('routed never-stale', () => {
 describe('on screen, opened cold', () => {
   test('a page opened cold: its 403 re-read reaches the mounted screen (audit P1-4)', async () => {
     openAs(STAMP.a);
-    beginVisit('/shelf');
+    beginVisit('/grocery');
     globalThis.fetch = (async () => json([{ id: 'deck' }])) as unknown as typeof fetch;
-    expect(await call<unknown>('/api/m/scriptorium/decks')).toEqual([{ id: 'deck' }]);
+    expect(await call<unknown>('/api/m/grocery/items')).toEqual([{ id: 'deck' }]);
     let remounts = 0;
     const stop = onRefusedCopy(() => { remounts += 1; });
     try {
       globalThis.fetch = (async () => json({ message: 'no' }, 403)) as unknown as typeof fetch;
-      await expect(call('/api/m/scriptorium/decks')).rejects.toBeInstanceOf(ApiError);
+      await expect(call('/api/m/grocery/items')).rejects.toBeInstanceOf(ApiError);
       expect(remounts).toBe(1);
-      expect(copyOf('/api/m/scriptorium/decks')).toBeUndefined();
+      expect(copyOf('/api/m/grocery/items')).toBeUndefined();
     } finally { stop(); }
   });
 
@@ -253,16 +251,16 @@ describe('on screen, opened cold', () => {
     let clock = Date.parse('2026-11-12T15:00:00Z');
     freshDocument(() => clock);
     openAs(STAMP.a);
-    beginVisit('/shelf');
+    beginVisit('/grocery');
     globalThis.fetch = (async () => json([{ id: 'deck' }])) as unknown as typeof fetch;
-    await call<unknown>('/api/m/scriptorium/decks');
+    await call<unknown>('/api/m/grocery/items');
     const answeredAt = clock;
     clock += 90_000;
     const heard: Array<EarlierCopy | null> = [];
     const stop = onEarlierCopy((copy) => heard.push(copy));
     try {
       globalThis.fetch = (async () => json({ message: 'down' }, 500)) as unknown as typeof fetch;
-      await expect(call('/api/m/scriptorium/decks')).rejects.toBeInstanceOf(ApiError);
+      await expect(call('/api/m/grocery/items')).rejects.toBeInstanceOf(ApiError);
       expect(heard).toEqual([{ since: answeredAt, why: 'failed' }]);
     } finally { stop(); }
   });
@@ -290,40 +288,6 @@ describe('on screen, opened cold', () => {
 });
 
 describe("the pilots' own catches keep content only for a failure that is not 401 or 403", () => {
-  const decks = [{ id: 'deck_syn', name: 'Synthetic deck' }] as unknown as Deck[];
-  const ladder = [{ note_id: 'n', passage_key: 'p' }] as unknown as LadderPassage[];
-  const study = { due: 4 } as unknown as ScriptoriumWidget;
-  const refusedWith = (status: 401 | 403) => (): Promise<never> => Promise.reject(new ApiError(status, 'no'));
-  const failed = (): Promise<never> => Promise.reject(new ApiError(500, 'down'));
-
-  for (const status of [401, 403] as const) {
-    test(`Shelf: a ${status} takes the decks, the ladder and the counts down`, async () => {
-      const screen: { decks: Deck[] | null } = { decks };
-      const setDecks = (u: Deck[] | null | ((was: Deck[] | null) => Deck[] | null)) => { screen.decks = typeof u === 'function' ? u(screen.decks) : u; };
-      await makeLatestDeckLoader(refusedWith(status), setDecks).load();
-      expect(screen.decks).toEqual([]);
-      let shownLadder: LadderPassage[] = ladder;
-      await makeLatestLadderLoader(refusedWith(status), (next) => { shownLadder = next; })();
-      expect(shownLadder).toEqual([]);
-      let shownStudy: ScriptoriumWidget | null = study;
-      await makeLatestStudyLoader(refusedWith(status), (next) => { shownStudy = next; })();
-      expect(shownStudy).toBeNull();
-    });
-  }
-
-  test('Shelf: a 500 keeps all three', async () => {
-    const screen: { decks: Deck[] | null } = { decks };
-    const setDecks = (u: Deck[] | null | ((was: Deck[] | null) => Deck[] | null)) => { screen.decks = typeof u === 'function' ? u(screen.decks) : u; };
-    await makeLatestDeckLoader(failed, setDecks).load();
-    expect(screen.decks).toEqual(decks);
-    let shownLadder: LadderPassage[] = ladder;
-    await makeLatestLadderLoader(failed, (next) => { shownLadder = next; })();
-    expect(shownLadder).toEqual(ladder);
-    let shownStudy: ScriptoriumWidget | null = study;
-    await makeLatestStudyLoader(failed, (next) => { shownStudy = next; })();
-    expect(shownStudy).toEqual(study);
-  });
-
   test('Grocery and Calendar, mounted with a kept copy: a 403 re-read takes the content down, a 500 keeps it', () => {
     const script = `
       import { mock } from 'bun:test';
