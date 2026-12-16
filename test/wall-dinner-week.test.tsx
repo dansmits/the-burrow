@@ -1,12 +1,12 @@
 import { describe, expect, test } from 'bun:test';
-import { installTinyDom, type TinyElement } from './fixtures/tiny-dom.ts';
+import { installTinyDom, TinyElement } from './fixtures/tiny-dom.ts';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { DinnerNeed, WallDinnerState } from '../client/src/api.ts';
-import { DinnerWeek } from '../client/src/wall/dinner/DinnerWeek.tsx';
+import { DinnerWeek, NeedsRow } from '../client/src/wall/dinner/DinnerWeek.tsx';
 import {
   PICKS_MAX, SUGGEST_MAX, WEEK_DAYS, addedWords, boardList, boardShopping, cookWords, dayShopping, dayTitle, dinnerPicks, dishDraft, editorTitle, needState,
-  needsNewestFirst, suggestNeeds, weekColumns,
+  MORE_PX, PICK_GAP, needPages, needsNewestFirst, suggestNeeds, weekColumns,
 } from '../client/src/wall/dinner/week.ts';
 
 const STATE: WallDinnerState = {
@@ -254,6 +254,75 @@ describe('suggestions on the item keyboard (approved mockup dinner-suggest)', ()
       expect(asked.at(-1)).toEqual(['need', '2026-12-16', 'Zq']);
       await act(async () => { root.unmount(); });
     } finally {
+      dom.restore();
+    }
+  });
+});
+
+describe('long need lists on the item keyboard (approved mockup dinner-more)', () => {
+  test('all on one turn when they fit whole; else as many as fit beside the more chip, every chip on exactly one turn', () => {
+    expect(needPages([], 1720)).toEqual([[0, 0]]);
+    expect(needPages([200, 200, 200], 1720)).toEqual([[0, 3]]);
+    // Nine chips of 180 with gaps of 12 take 1716: they fit whole, no more chip.
+    expect(needPages(Array(9).fill(180), 1716)).toEqual([[0, 9]]);
+    // Ten take 1908. Beside the more chip there is 1720 - 288 - 12 = 1420: seven of 180 (1332) fit, an eighth (1524) does not.
+    expect(MORE_PX).toBe(288);
+    expect(PICK_GAP).toBe(12);
+    expect(needPages(Array(10).fill(180), 1720)).toEqual([[0, 7], [7, 10]]);
+    // A row not laid out yet has no width: one turn until it is measured.
+    expect(needPages(Array(10).fill(180), 0)).toEqual([[0, 10]]);
+    const eighteen = needPages(Array(18).fill(180), 1720);
+    expect(eighteen).toEqual([[0, 7], [7, 14], [14, 18]]);
+    // A chip wider than the room is still a turn of its own.
+    expect(needPages([2000, 100], 1720)).toEqual([[0, 1], [1, 2]]);
+  });
+
+  test('the row shows what fits and "+N more", turns to the rest, then back; the chips off the turn cannot be tapped', async () => {
+    const dom = installTinyDom();
+    const proto = TinyElement.prototype as unknown as object;
+    const sizes = { offsetWidth: Object.getOwnPropertyDescriptor(proto, 'offsetWidth')!, clientWidth: Object.getOwnPropertyDescriptor(proto, 'clientWidth')! };
+    // Each chip 20 px a letter and 60 px of padding; the row the wall's 1720.
+    Object.defineProperty(proto, 'offsetWidth', { configurable: true, get(this: TinyElement) { return this.textContent.length * 20 + 60; } });
+    Object.defineProperty(proto, 'clientWidth', { configurable: true, get(this: TinyElement) { return this.attributes.get('class') === 'wall-dinner-picks' ? 1720 : 0; } });
+    try {
+      const { createRoot } = await import('react-dom/client');
+      const { act } = await import('react');
+      const forgot: string[] = [];
+      const names = ['Basil', 'Breadcrumbs', 'Onion', 'Eggs', 'Garlic bread', 'Marinara sauce', 'Parmesan', 'Ground beef', 'Spaghetti'];
+      const root = createRoot(dom.container as unknown as HTMLElement);
+      await act(async () => {
+        root.render(createElement(NeedsRow, { needs: names.map((name) => need(name)), fresh: '', busy: false, onForget: (name: string) => { forgot.push(name); } }));
+      });
+      const shown = () => dom.container.querySelectorAll('[data-dinner="forget"]').filter((chip) => !chip.attributes.has('data-off')).map((chip) => chip.attributes.get('aria-label'));
+      const more = () => dom.container.querySelector('[data-dinner="more"]');
+      const tap = async (element: TinyElement | null) => {
+        expect(element).not.toBeNull();
+        const props = Object.entries(element!).find(([key]) => key.startsWith('__reactProps$'))![1] as { onClick: () => void };
+        await act(async () => { props.onClick(); });
+      };
+      // A chip's text is its name and " ✕": Basil 200, Breadcrumbs 320, Onion 200, Eggs 180, Garlic bread 340 take 1288
+      // of the 1420 beside the more chip; Marinara sauce (380) does not fit after them.
+      expect(shown()).toEqual(['Forget Basil', 'Forget Breadcrumbs', 'Forget Onion', 'Forget Eggs', 'Forget Garlic bread']);
+      expect(more()!.textContent).toBe('+4 more');
+      const off = dom.container.querySelectorAll('[data-off="true"]');
+      expect(off.map((chip) => [chip.attributes.get('aria-hidden'), chip.attributes.get('tabindex')])).toEqual(Array(4).fill(['true', '-1']));
+      await tap(more());
+      expect(shown()).toEqual(['Forget Marinara sauce', 'Forget Parmesan', 'Forget Ground beef', 'Forget Spaghetti']);
+      expect(more()!.textContent).toBe('‹ Back to the first');
+      await tap(dom.container.querySelector('[aria-label="Forget Spaghetti"]'));
+      expect(forgot).toEqual(['Spaghetti']);
+      await tap(more());
+      expect(shown()[0]).toBe('Forget Basil');
+      // Few enough to fit: no more chip at all.
+      await act(async () => {
+        root.render(createElement(NeedsRow, { needs: names.slice(0, 3).map((name) => need(name)), fresh: '', busy: false, onForget: () => {} }));
+      });
+      expect(more()).toBeNull();
+      expect(shown()).toHaveLength(3);
+      await act(async () => { root.unmount(); });
+    } finally {
+      Object.defineProperty(proto, 'offsetWidth', sizes.offsetWidth);
+      Object.defineProperty(proto, 'clientWidth', sizes.clientWidth);
       dom.restore();
     }
   });

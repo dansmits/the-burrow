@@ -177,3 +177,33 @@ export function suggestNeeds(bought: readonly string[], typed: string, needs: re
 export function needsNewestFirst(needs: readonly DinnerNeed[]): DinnerNeed[] {
   return [...needs].reverse();
 }
+
+// ---------------------------------------------------------------- long need lists (approved mockup var/mockup-dinner-more.html, 2026-12-15)
+
+/** The "+N more" chip's own width, in px: room for its longest words, "‹ Back to the first". */
+export const MORE_PX = 288;
+/** The gap between the row's chips (wall-dinner.css .wall-dinner-picks). */
+export const PICK_GAP = 12;
+
+/**
+ * The keyboard row's turns: which chips (by their widths, in order) each turn
+ * shows, as [first, past-last). All on one turn when they fit whole; else as
+ * many as fit beside the more chip, each turn at least one.
+ */
+export function needPages(widths: readonly number[], room: number, more = MORE_PX, gap = PICK_GAP): [number, number][] {
+  const n = widths.length;
+  const all = widths.reduce((sum, width) => sum + width, 0) + gap * Math.max(0, n - 1);
+  // A row not laid out yet (no width) shows everything on one turn until it is measured.
+  if (n === 0 || room <= 0 || all <= room) return [[0, n]];
+  const space = room - more - gap;
+  const pages: [number, number][] = [];
+  let start = 0;
+  while (start < n) {
+    let end = start + 1;
+    let used = widths[start]!;
+    while (end < n && used + gap + widths[end]! <= space) { used += gap + widths[end]!; end += 1; }
+    pages.push([start, end]);
+    start = end;
+  }
+  return pages;
+}
