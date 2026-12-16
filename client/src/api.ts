@@ -5,6 +5,7 @@
  */
 
 import type { PackListing, WornPack } from '../../shared/look-packs.ts';
+import type { TapSettings } from './wall/sound.ts';
 import { musicFailure, MusicRequestError } from './music-errors.ts';
 import { ANSWERED_AS_HEADER } from '../../shared/answered-as.ts';
 import {
@@ -458,7 +459,7 @@ export type WallDinnerState = {
   bought?: string[];
 };
 /** The House module's wall block: the header weather (lane D3), and the look pack the house wears, if any. */
-export type MapPanelBlock = { weather?: MapWeather; look_pack?: WornPack };
+export type MapPanelBlock = { weather?: MapWeather; look_pack?: WornPack; tap_sounds?: TapSettings };
 export type TrainingMeal = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 export type TrainingTrackerSet = {
   id: string;

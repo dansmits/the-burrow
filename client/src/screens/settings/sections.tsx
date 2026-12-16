@@ -22,6 +22,7 @@ import * as note from './NoteSection.tsx';
 import * as theme from './ThemeSection.tsx';
 import * as house from './HouseSection.tsx';
 import * as intercom from './IntercomSection.tsx';
+import * as sounds from './TapSoundsSection.tsx';
 import { FamilyNameSection } from './FamilyNameSection.tsx';
 import { ActivityStatsArea, AgentKeysArea, PeopleArea, SessionsLogArea } from '../Admin.tsx';
 import { CalendarKeeper } from '../CalendarKeeper.tsx';
@@ -73,6 +74,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   { id: 'house', label: 'Devices on the wall', hint: 'Cameras, lights and controls', group: 'house', ready: house.READY, Section: house.HouseSection },
   { id: 'intercom', label: 'Intercom', hint: 'Which Echos the wall can call', group: 'house', ready: intercom.READY, Section: intercom.IntercomSection },
   { id: 'theme', label: 'Theme', hint: 'Colours and seasonal look', group: 'screen', ready: theme.READY, Section: theme.ThemeSection },
+  { id: 'sounds', label: 'Tap sounds', hint: 'A sound when a wall button is pressed', group: 'screen', ready: sounds.READY, Section: sounds.TapSoundsSection },
   { id: 'night-hours', label: 'Night hours', hint: 'When the wall dims', group: 'screen', ready: night.READY, Section: night.NightHoursSection },
   { id: 'family-name', label: 'Family name', hint: 'The name at the top of every page', group: 'household', ready: always, Section: FamilyNameSection },
   { id: 'people', label: 'People', hint: 'Who lives here, guests, passwords and PINs', group: 'household', ready: always, Section: () => <PeopleArea />, framed: true },
