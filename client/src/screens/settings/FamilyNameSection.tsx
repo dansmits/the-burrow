@@ -17,7 +17,7 @@ export const FAMILY_NAME_MAX = 30;
 export type FamilyNamePage = { surname: string | null; from_env: boolean };
 
 /**
- * The words at the top of every page: "The Smits" once the family's surname is
+ * The words at the top of every page: "The Rivera" once the family's surname is
  * set (a name already starting "The" is kept as typed), the house name until then.
  */
 export function wordmarkName(branding: Pick<HouseBranding, 'houseName' | 'familyName'> | undefined): string {
@@ -64,7 +64,7 @@ function FamilyNameForm({ initial, onSaved, submitLabel }: { initial: string; on
     <form className="family-name-form" onSubmit={(event) => void submit(event)}>
       <label className="family-name-label" htmlFor="family-name-input">Family surname</label>
       <input id="family-name-input" className="field" value={value} maxLength={FAMILY_NAME_MAX + 10} autoComplete="family-name"
-        placeholder="Smits" disabled={saving} onChange={(event) => { const next = event.target.value; setValue(next); setMessage(''); }} />
+        placeholder="Rivera" disabled={saving} onChange={(event) => { const next = event.target.value; setValue(next); setMessage(''); }} />
       <p className="family-name-preview">{preview ? <>The top of every page will read <b>{preview}</b>.</> : 'This is the name at the top of every page.'}</p>
       <div className="family-name-actions">
         <button type="submit" className="btn" disabled={saving}>{saving ? 'Saving…' : submitLabel}</button>

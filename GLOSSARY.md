@@ -35,7 +35,7 @@ The one page where a parent sets everything (`/settings`), grouped the way the w
 _Avoid_: Keeper's Desk, admin page, wall settings
 
 **Family name**:
-The family's surname, shown at the top of every page ("The Smits"). Set by `BURROW_FAMILY_NAME` or by the first parent to sign in.
+The family's surname, shown at the top of every page ("The Rivera"). Set by `BURROW_FAMILY_NAME` or by the first parent to sign in.
 
 ### Tasks & Burrow Koin (`tasks`)
 

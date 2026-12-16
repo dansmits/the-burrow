@@ -83,12 +83,12 @@ test('the wall in miniature opens real sections or groups, and stays on the wall
 });
 
 test('the top of every page says the family surname once set, the house name until then', () => {
-  expect(wordmarkName({ houseName: 'The Burrow', familyName: 'Smits' })).toBe('The Smits');
-  expect(wordmarkName({ houseName: 'The Burrow', familyName: 'The Smits' })).toBe('The Smits');
+  expect(wordmarkName({ houseName: 'The Burrow', familyName: 'Rivera' })).toBe('The Rivera');
+  expect(wordmarkName({ houseName: 'The Burrow', familyName: 'The Rivera' })).toBe('The Rivera');
   expect(wordmarkName({ houseName: 'The Burrow', familyName: null })).toBe('The Burrow');
   expect(wordmarkName({ houseName: 'The Burrow' })).toBe('The Burrow');
   expect(wordmarkName(undefined)).toBe('The Burrow');
-  expect(familyNameProblem('Smits')).toBeNull();
+  expect(familyNameProblem('Rivera')).toBeNull();
   expect(familyNameProblem("O'Neill-Ramírez")).toBeNull();
   expect(familyNameProblem('   ')).not.toBeNull();
   expect(familyNameProblem('<b>')).not.toBeNull();
