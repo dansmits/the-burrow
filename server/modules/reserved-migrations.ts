@@ -23,6 +23,7 @@ export const RESERVED_MIGRATIONS = {
   'grocery/004_dinner_wall.sql': 'feat/dinner-week: dinner written at the kitchen wall',
   'map/016_look_packs.sql': 'feat/look-packs: a household\'s own look packs (015 went to retiring the Map)',
   'map/017_intercom.sql': 'feat/intercom-discovery: which found Echos the wall can call, and their room names',
+  'map/018_tap_sounds.sql': 'feat/tap-sound-settings: whether the wall sounds on a press, which sound, and quiet at night',
   'owlery/004_note.sql': 'lane E: the note board (F6)',
   'tasks/004_pin_wait.sql': 'held: the PIN wait (ISC-125), until Alex decides how it behaves',
   'tasks/005_koin.sql': 'lane G: Burrow Koin (F9)',
