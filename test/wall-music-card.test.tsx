@@ -25,7 +25,7 @@ const idleHouse = () => house([
   room(kids_2, 'Kids 2', { state: 'Offline', playable: false, reason: "Not answering · check it's plugged in" }),
 ]);
 const live = (state: WallMusicState | null, extra: Partial<WallMusic> = {}): WallMusic => ({ state, busy: false, problem: '', question: null, starting: false, run: () => {}, ...extra });
-const card = (state: WallMusicState | null) => renderToStaticMarkup(createElement(MusicCard, { map: null, busy: false, problem: '', onMedia: () => {}, music: live(state) }));
+const card = (state: WallMusicState | null) => renderToStaticMarkup(createElement(MusicCard, { music: live(state) }));
 
 test('now playing: a group shows once by its leader with its title, and the card reads the speakers every 4 s', () => {
   expect(WALL_MUSIC_POLL_MS).toBeLessThan(5_000);
@@ -157,7 +157,7 @@ test('controls: with two rooms playing, Pause keeps the card on the room it paus
 
 test('starting: while a play is on its way the card says where it is starting, with the bars, instead of a problem', () => {
   const state = { connected: true, rooms: [], lists: [], home: 'media_player.kitchen' } as WallMusicState;
-  const html = renderToStaticMarkup(createElement(MusicCard, { map: null, busy: false, problem: '', onMedia: () => {}, music: live(state, { starting: true, problem: 'The command was sent; the speaker result is unknown.' }) }));
+  const html = renderToStaticMarkup(createElement(MusicCard, { music: live(state, { starting: true, problem: 'The command was sent; the speaker result is unknown.' }) }));
   expect(html).toContain('data-music="starting"');
   expect(html).toContain('Starting in the Kitchen…');
   expect(html).toContain('class="wall-eq"');

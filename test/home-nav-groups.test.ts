@@ -36,7 +36,7 @@ describe('ISC-18 the desk sidebar, grouped', () => {
     expect(groups.map((group) => group.title)).toEqual([null, 'Memory', 'The house', 'Together']);
     expect(groups[0]!.items.map(navLabel)).toEqual(['Today']);
     expect(groups[1]!.items.map(({ href }) => href)).toEqual(['/remembrall']);
-    expect(groups[2]!.items.map(({ href }) => href)).toEqual(['/calendar', '/map', '/music', '/tasks', '/grocery', '/wall-settings']);
+    expect(groups[2]!.items.map(({ href }) => href)).toEqual(['/calendar', '/music', '/tasks', '/grocery', '/wall-settings']);
     expect(groups[3]!.items.map(({ href }) => href)).toEqual(['/owlery', '/pensieve', '/family']);
     expect(keeper?.href).toBe(KEEPER_HREF);
     expect(groups.flatMap((group) => group.items).some(({ href }) => href === KEEPER_HREF)).toBe(false);
@@ -127,6 +127,7 @@ describe('ISC-20 every module in the registry keeps a door', () => {
       nav: ADMIN_NAV, path: '/', open: true, onOpenChange: () => undefined, onNavigate: () => undefined,
     }));
     for (const module of MODULES) {
+      if (!module.nav) continue;
       expect(deskHrefs.has(module.nav.href), `${module.id} has a sidebar door`).toBe(true);
       expect(sheet, `${module.id} has a More-sheet door`).toContain(`href="${module.nav.href}"`);
     }
@@ -144,6 +145,6 @@ describe('ISC-20 every module in the registry keeps a door', () => {
   test('the grouping names each registry door exactly once', () => {
     const named = NAV_GROUPS.flatMap((group) => group.hrefs);
     expect(new Set(named).size).toBe(named.length);
-    for (const module of MODULES) expect(named, module.id).toContain(module.nav.href);
+    for (const module of MODULES) if (module.nav) expect(named, module.id).toContain(module.nav.href);
   });
 });

@@ -587,9 +587,5 @@ describe('ISC-2 behind FAMILY: whole rows, the rest counted in words or paged', 
     expect(VIEWS_CSS).toMatch(/\.tasks-wall-hosted \.tasks-list-more\.btn \{[^}]*min-height: 72px;/);
   });
 
-  test('ISC-4 behind THE HOUSE: the floor switch and the spells keep 64 px at any zoom', () => {
-    const rule = VIEWS_CSS.match(/\.wall-view \.wall-house \.map-floor-switch button,\s*\n\.wall-view \.wall-house \.map-spell-button \{([^}]*)\}/)?.[1] ?? '';
-    expect(rule).toContain('min-width: calc(64px / var(--wall-pane-zoom, 1));');
-    expect(rule).toContain('min-height: calc(64px / var(--wall-pane-zoom, 1));');
-  });
+
 });

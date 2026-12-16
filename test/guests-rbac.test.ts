@@ -24,7 +24,6 @@ const MEMBER_NAV = [
   { label: 'The Calendar', glyph: '🗓', href: '/calendar', order: 18 },
   { label: 'Remembrall', glyph: '📖', href: '/remembrall', order: 20 },
   { label: 'The Owlery', glyph: '✉', href: '/owlery', order: 40 },
-  { label: "Marauder's Map", glyph: '🗺', href: '/map', order: 60 },
   { label: 'Music', glyph: '♫', href: '/music', order: 61 },
   { label: 'Tasks', glyph: '✅', href: '/tasks', order: 72 },
   { label: 'Groceries', glyph: '🧺', href: '/grocery', order: 74 },
@@ -51,7 +50,7 @@ const MEMBER_WIDGETS = {
     verses: 0,
   },
   owlery: { sealed: 0 },
-  map: { candles: 0, quiet: true },
+  map: { quiet: true },
   music: { room: null },
   pensieve: { status: 'not_connected', asOf: null, total: 0, dayYears: [], years: [] },
   tasks: { day: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), current_part: expect.stringMatching(/^(morning|afternoon|evening)$/), user_id: userId('Nora'), read_aloud: false, items: expect.any(Array) },
@@ -181,11 +180,6 @@ async function connectMap(app: App): Promise<void> {
   });
   await client.start();
   configureMapHomeAssistant(client);
-  app.db.query(
-    `INSERT INTO map_entities
-       (entity_id, room, floor, x, y, kind, display_name, hidden, updated_at)
-     VALUES (?, 'kitchen', 1, 18, 25, 'light', 'Guest candle', 0, ?)`,
-  ).run(MAP_ENTITY, '2026-08-05T12:00:00.000Z');
 }
 
 beforeAll(() => {
@@ -246,9 +240,9 @@ describe('guest RBAC and Keeper API', () => {
         role: 'guest',
         slug: 'nana',
       },
+      // The House (`map`) has no door of its own, so the grant adds none to the menu.
       nav: [
         { label: 'Home', glyph: '🏠', href: '/', order: 10 },
-        { label: "Marauder's Map", glyph: '🗺', href: '/map', order: 60 },
       ],
       season: EVERYDAY_SEASON,
       branding: BRANDING,
@@ -259,29 +253,18 @@ describe('guest RBAC and Keeper API', () => {
     expect(await home.json()).toEqual({
       nav: [
         { label: 'Home', glyph: '🏠', href: '/', order: 10 },
-        { label: "Marauder's Map", glyph: '🗺', href: '/map', order: 60 },
       ],
-      widgets: { map: { candles: 0, quiet: true } },
+      widgets: { map: { quiet: true } },
     });
 
+    // The House's one read a guest may make answers, and tells a guest nothing about dinner.
     for (let visit = 0; visit < 2; visit++) {
-      const response = await app.fetch(request('/api/m/map/state', { cookie: guestCookie }));
+      const response = await app.fetch(request('/api/m/map/dinner', { cookie: guestCookie }));
       expect(response.status).toBe(200);
-      const state = await response.json() as Record<string, unknown>;
-      expect(state).not.toHaveProperty('oathSworn');
-      expect((state.floors as unknown[]).length).toBe(2);
-      expect((state.devices as unknown[]).length).toBeGreaterThan(0);
+      expect(await response.json()).toEqual({ dinner: null });
     }
-    const toggle = await app.fetch(request('/api/m/map/toggle', {
-      method: 'POST',
-      cookie: guestCookie,
-      body: { entity_id: MAP_ENTITY },
-    }));
-    expect(toggle.status).toBe(200);
-    expect(await toggle.json()).toMatchObject({
-      ok: true,
-      entity: { entity_id: MAP_ENTITY, state: 'off' },
-    });
+    // Its writes are a parent's.
+    expect((await app.fetch(request('/api/m/map/dinner', { method: 'POST', cookie: guestCookie, body: {} }))).status).toBe(403);
 
     for (const path of [
       '/api/m/owlery/mailbox',
@@ -345,7 +328,7 @@ describe('guest RBAC and Keeper API', () => {
       glyph: '🕯',
     });
     const guestCookie = sessionFor(app, guest.id, 'zero-guest');
-    expect((await app.fetch(request('/api/m/map/state', { cookie: guestCookie }))).status).toBe(403);
+    expect((await app.fetch(request('/api/m/map/dinner', { cookie: guestCookie }))).status).toBe(403);
 
     app.db.query("UPDATE users SET role = 'member' WHERE id = ?").run(userId('Sam'));
     const demote = await adminCall(app, keeper, `/people/${userId('Alex')}`, {

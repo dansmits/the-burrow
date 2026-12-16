@@ -182,13 +182,8 @@ function populateTasks(db: DB): void {
 }
 
 function populateMap(db: DB): void {
+  // The House module (id `map`): one House dashboard row; its look is left to the house-themes tests.
   db.query(
-    `INSERT INTO map_entities
-       (entity_id, room, floor, x, y, kind, display_name, hidden, placed_by, updated_at, hero, room_x, room_y)
-     VALUES ('light.zz_fixture_light', 'kitchen', 1, 18.25, 24.75, 'light', 'Zz Fixture Light', 0, ?, ?, 1, 73.5, 21.25)`,
-  ).run(alex(), AT);
-  db.query(
-    `INSERT INTO map_spells (entity_id, display_name, glyph, sort, cast_by) VALUES (?, ?, ?, ?, ?)`,
-  ).run('scene.zz_fixture_spell', 'Zz Fixture Spell', '✦', 0, 'all');
-  db.query('INSERT INTO map_dog_sightings (room, at) VALUES (?, ?)').run('kitchen', '2026-08-03T18:30:00.000Z');
+    `INSERT INTO map_house (entity_id, section, label, sort, updated_at) VALUES (?, ?, ?, ?, ?)`,
+  ).run('light.zz_fixture_light', 'lights', 'Zz Fixture Light', 0, AT);
 }

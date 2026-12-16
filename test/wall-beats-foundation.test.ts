@@ -292,8 +292,7 @@ describe('the Pensieve and Map seams, while their lanes are off', () => {
     const app = freshApp();
     const blocks = (await (await app.fetch(new Request('http://burrow.local/api/panel'), '192.0.2.42')).json()).blocks;
     expect(Object.keys(blocks.pensieve).sort()).toEqual(['asOf', 'slides', 'status', ...(faces.READY ? ['people'] : []), ...(front.READY ? ['front'] : [])].sort());
-    expect(Object.keys(blocks.map).length).toBeGreaterThan(3);
-    // Lane D3 is on, and dormant here: no house client and no BURROW_WEATHER_ENTITY, so the Map block still carries no weather key.
+    // Lane D3 is on, and dormant here: no house client and no BURROW_WEATHER_ENTITY, so the House block carries no weather key.
     expect(weather.READY).toBe(true);
     expect(Object.keys(blocks.map)).not.toContain('weather');
     const wall = (path: string, method = 'GET') =>

@@ -16,7 +16,8 @@ type ModuleParts = {
   /** URL and table namespace. Lowercase, no spaces. */
   id: string;
   title: string;
-  nav: NavEntry;
+  /** The module's door in the menu. Omit for a module with no screen of its own. */
+  nav?: NavEntry;
   /** Navigation requires an explicitly identified parent; unknown viewers fail closed. */
   parentsOnly?: boolean;
   /** Applied after core migrations, named `<id>/<name>` in `_migrations`. */

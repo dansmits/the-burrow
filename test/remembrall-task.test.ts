@@ -151,7 +151,7 @@ describe('ISC-77 · tapping the task opens the Remembrall', () => {
   test('tapping the task opens the Remembrall: its box and its Up next button go to the deck list', async () => {
     const h = launch();
     const item: TaskItem = await h.habit('Maya');
-    expect(item.href).toBe(scriptorium.nav.href);
+    expect(item.href).toBe(scriptorium.nav!.href);
     expect(item.href).toBe('/remembrall');
     const today: TasksToday = { day: item.day, current_part: 'morning', user_id: MAYA, read_aloud: false, items: [item] };
     const html = renderToStaticMarkup(createElement(TasksListView, { today, actions: { onMark: noop, onHear: noop } }));

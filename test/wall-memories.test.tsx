@@ -150,12 +150,11 @@ describe('F1 · opening (ISC-1 to ISC-4)', () => {
     const NOT_MEMORIES: Record<string, string> = {
       'wall/people/PersonMark.tsx': 'a family member\'s face, a crop a parent picked, served by the faces read; never a Pensieve memory',
       'wall/kit/KitPicture.tsx': 'painted pictures the Burrow serves from /wall/kit/; no photo at all',
-      'wall/views/WallHouse.tsx': 'a house camera\'s still from the Map\'s snapshot read (the card PanelMapView drew before the new Map); never a Pensieve memory',
+      'wall/views/WallHouse.tsx': 'a house camera\'s still from the House dashboard\'s camera read; never a Pensieve memory',
       'wall/home/MusicBrowse.tsx': 'music cover art and station logos from Spotify or Music Assistant\'s image proxy, read through /api/panel/m/music/art; never a Pensieve memory',
       'wall/look/LookGlyph.tsx': 'a worn look pack\'s own picture for a button, served by the Map\'s look-pack read (docs/LOOK-PACKS.md); never a Pensieve memory',
       'wall/look/PackCharacters.tsx': 'a worn look pack\'s two character pictures, served by the Map\'s look-pack read; never a Pensieve memory',
       'wall/pat/Pat.tsx': 'a worn look pack\'s pictures on the assistant\'s fairy orb, served by the Map\'s look-pack read; never a Pensieve memory',
-      'wall/map/WallMapFloor.tsx': 'the Map floor\'s own drawing, /map/ink-f1.webp and ink-f2.webp, the house plan traced into flat ink (wall-map run ISA ISC-17); no photo at all',
     };
     expect(drawing).toEqual([...MEMORIES, ...Object.keys(NOT_MEMORIES)].sort());
     // A file that is not a memory never draws one: it holds no Pensieve photo address and does not import the viewer's model.

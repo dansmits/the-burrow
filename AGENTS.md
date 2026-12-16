@@ -4,7 +4,7 @@ Welcome! When you open **Claude Code**, **OpenAI Codex**, **Cursor**, or **Antig
 
 The Burrow is a local-first, self-hosted family command center and 1920×1080 kitchen wall dashboard built with **Bun + TypeScript**, **React + Vite**, and **SQLite (`bun:sqlite`)**. It runs on any computer, NAS, Docker host, VM, or Raspberry Pi and opens on any iPad, tablet, browser, or touchscreen monitor.
 
-Follow the six sections below whenever you customize this repository for a family, draw their house floorplan, swap integrations, or build new modules.
+Follow the six sections below whenever you customize this repository for a family, swap integrations, or build new modules.
 
 ---
 
@@ -18,7 +18,7 @@ The one load-bearing idea across the entire database is: **shared household cont
 - **Groceries & Tonight's Dinner (`grocery`)**: shared shopping list items (`grocery_items`) plus one shared dinner line per house day (`grocery_dinners`).
 - **The Calendar (`calendar`)**: shared household schedule (`calendar_events`) and durable countdowns (`calendar_countdowns`, `calendar_countdown_hidden`), with automatic 60-day birthday and holiday countdowns.
 - **Pensieve & The Daily Burrow (`pensieve`)**: On-This-Day family photo memories, face rings (`pensieve_faces`), and the Harry Potter–style moving-photo front page (`The Daily Burrow`).
-- **The Marauder's Map (`map`)**: two-floor interactive SVG house floorplan (`server/modules/map/rooms.ts`, `server/modules/map/plan-v2.ts`, `client/public/map/plan/rooms/<id>.svg`), room candles (lights), house spells (`map_spells`), timers, and header weather.
+- **The House (`map`)**: the house's look/theme (`map_look`), the wall's House dashboard of Home Assistant entities a parent picks in Wall settings (`map_house`, `server/modules/map/house.ts`, `client/src/wall/views/WallHouse.tsx`), the parents' dinner call (on Groceries), wall timers, and header weather. It keeps the id `map` (routes `/api/m/map/*`, scopes `map:*`, export folder `map/`) from when it was the Marauder's Map; that floor plan, its placed devices, spells and dog sightings were retired in `map/015_retire_map.sql`, and older exports carrying `map/entities.json`, `map/spells.json` or `map/dog-sightings.json` still restore (those files are skipped). It has no nav entry (a module's `nav` is optional).
 - **Music (`music`)**: shared household favorites (`music_hearts`) and per-person default speakers (`music_home_speakers`).
 
 ### Configurable Family Profile & Zero-Key Demo Mode
@@ -118,7 +118,7 @@ Read these carefully before writing a single line of CSS or React in `client/src
 Never claim a customization or feature is complete without running these verification commands and reading their output:
 
 ```bash
-# 1. Validate family.json / family.local.json, Map ROOMS/MAP_PLAN/SVG parity, CSS token rules, AGENTS.md, and TypeScript types:
+# 1. Validate family.json / family.local.json, CSS token rules, AGENTS.md, and TypeScript types:
 bun run verify-custom
 
 # 2. Run the TypeScript compiler check directly (must exit 0 with zero output):

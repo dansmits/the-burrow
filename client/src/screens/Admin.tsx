@@ -29,11 +29,10 @@ import { kept } from '../kept.ts';
 import { Masthead, plural } from '../ui.tsx';
 import { Icon } from '../icons.tsx';
 import { GuidedSettings } from '../GuidedSettings.tsx';
-import { KeeperMapArea } from './KeeperMap.tsx';
 import { TasksKeeperArea } from './TasksKeeper.tsx';
 import { MusicKeeperArea } from './Music.tsx';
 
-type AdminView = 'people' | 'memory' | 'map' | 'tasks' | 'stats' | 'history' | 'keys' | 'music';
+type AdminView = 'people' | 'memory' | 'tasks' | 'stats' | 'history' | 'keys' | 'music';
 type PersonForm = {
   name: string;
   username: string;
@@ -58,7 +57,6 @@ export type GuestModuleOption = { id: string; label: string };
 const AREAS: { id: AdminView; label: string; note: string }[] = [
   { id: 'people', label: 'People & secrets', note: 'who lives here' },
   { id: 'memory', label: 'The Remembrall', note: 'schedules & shelves' },
-  { id: 'map', label: 'The Map', note: 'rooms & live marks' },
   { id: 'music', label: 'Music', note: 'home speakers' },
   { id: 'tasks', label: 'Tasks', note: 'family lists and habits' },
   { id: 'stats', label: 'Family activity', note: 'counts & recent work' },
@@ -369,7 +367,6 @@ export function Admin({ remembrall }: { remembrall?: Person['remembrall'] } = {}
       <div className="ad-work">
         <div hidden={view !== 'people'}><PeopleArea /></div>
         <div hidden={view !== 'memory'}>{remembrall === 'decks' ? <RemembrallMoved /> : <RemembrallArea />}</div>
-        <div hidden={view !== 'map'}><KeeperMapArea /></div>
         <div hidden={view !== 'music'}><MusicKeeperArea /></div>
         <div hidden={view !== 'tasks'}><TasksKeeperArea /></div>
         <div hidden={view !== 'stats'}><ActivityStatsArea /></div>

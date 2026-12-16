@@ -211,19 +211,10 @@ test('ISC-377: registry GET route walk hides an active guest from family people 
           ['/api/m/tasks/tasks/task_seed_bed/narration', {}],
         ] as const) await call(guest.id,path,body,'POST',403);
       },
-      map: async () => {
-        await call(guest.id, '/api/m/map/dinner', {}, 'POST', 403);
-        for (const route of moduleRoutes().filter((route) => route.group === 'map' && !route.admin && route.method !== 'GET')) {
-          const response = await app.fetch(new Request(`http://burrow.local${route.path}`, {
-            method: route.method, headers: { host: 'burrow.local', cookie: cookie(guest.id), 'content-type': 'application/json' }, body: '{}',
-          }));
-          expect([200, 400, 404, 409, 503], route.path).toContain(response.status);
-          recordWrite(route.method, route.path);
-        }
-      },
     };
     const writableModules = MODULES.filter((module) => module.routes.some((route) => !route.admin && !['GET', 'HEAD'].includes(route.method)));
-    expect(writableModules.length).toBe(7);
+    // The House (`map`) has no write a non-parent may try: its look, dashboard and dinner call are parents' (admin) routes.
+    expect(writableModules.length).toBe(6);
     expect(Object.keys(fixtures).sort()).toEqual(writableModules.map((module) => module.id).sort());
     for (const module of writableModules) await fixtures[module.id]!();
     expect([...writes].sort(), 'every guest write route has a fixture action or an explicit refusal').toEqual(writeRoutes.map((route) => `${route.method} ${route.path}`).sort());
