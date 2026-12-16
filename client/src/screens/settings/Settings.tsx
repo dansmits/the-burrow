@@ -9,8 +9,23 @@
 import { useEffect, useState } from 'react';
 import type { Person } from '../../api.ts';
 import { readKoinFamily } from './koin/koin-client.ts';
+import { newEchos, readIntercom } from './IntercomSection.tsx';
 import { SETTINGS_GROUPS, SETTINGS_PATH, SETTINGS_SECTIONS, hubLabel, type SettingsGroup, type SettingsSection } from './sections.tsx';
 import './settings.css';
+
+/** How many Echos Home Assistant gained since a parent last looked, or 0 when it cannot be read (a hint, never a blocker). */
+function useNewEchos(enabled: boolean): number {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    if (!enabled) return;
+    let live = true;
+    readIntercom()
+      .then((page) => { if (live) setCount(newEchos(page)); })
+      .catch(() => { if (live) setCount(0); });
+    return () => { live = false; };
+  }, [enabled]);
+  return count;
+}
 
 /** How many coin requests wait for a parent, or null until known (the badge is a hint, never a blocker). */
 function useWaitingAsks(enabled: boolean): number | null {
@@ -105,6 +120,7 @@ export function Settings({ me, page, go, coinName }: { me: Person; page: string;
   const on = SETTINGS_SECTIONS.filter((section) => section.ready);
   const open = page === 'hub' ? null : on.find((section) => section.id === page);
   const waiting = useWaitingAsks(!open && on.some((section) => section.id === 'coin-requests'));
+  const echos = useNewEchos(!open && on.some((section) => section.id === 'intercom'));
   if (open) return <SectionPage section={open} me={me} go={go} />;
   const coin = coinName?.trim() || 'Coin';
   return (
@@ -125,7 +141,8 @@ export function Settings({ me, page, go, coinName }: { me: Person; page: string;
                 <h2>{group.heading} <small>{group.sub}</small></h2>
                 <ul className="settings-list">
                   {rows.map((section) => {
-                    const badge = section.id === 'coin-requests' && waiting ? waiting : 0;
+                    const badge = section.id === 'coin-requests' && waiting ? waiting : section.id === 'intercom' ? echos : 0;
+                    const said = section.id === 'intercom' ? 'new' : 'waiting';
                     return (
                       <li key={section.id}>
                         <a href={`${SETTINGS_PATH}/${section.id}`} data-setting={section.id}>
@@ -133,7 +150,7 @@ export function Settings({ me, page, go, coinName }: { me: Person; page: string;
                             <b>{hubLabel(section, coin)}</b>
                             <span>{section.hint}</span>
                           </span>
-                          {badge ? <span className="settings-badge" aria-label={`${badge} waiting`}>{badge}</span> : null}
+                          {badge ? <span className="settings-badge" aria-label={`${badge} ${said}`}>{badge}</span> : null}
                           <span className="settings-go" aria-hidden="true">›</span>
                         </a>
                       </li>

@@ -33,13 +33,16 @@ export function lineDraft(text: string): string {
   return [...text.replace(/\s+/g, ' ').trim()].slice(0, INTERCOM_MAX).join('');
 }
 
+/** How often the wall asks again: Echos a parent ticks, or Home Assistant coming back, reach the wall within this. */
+export const INTERCOM_REREAD_MS = 60_000;
+
 let rooms: Promise<WallIntercom | null> | null = null;
-/** The intercom's rooms, read once a page; null while it is off, or away from the wall. */
+/** The intercom's rooms, shared by everything that asks until forgotten; null while it is off, or away from the wall. */
 export function intercomRooms(read: () => Promise<WallIntercom> = api.panelIntercom): Promise<WallIntercom | null> {
   rooms ??= read().then((answer) => (answer.rooms.length ? answer : null)).catch(() => null);
   return rooms;
 }
-/** Tests only: forget the read. */
+/** Forget the read, so the next ask reads again (the wall's minute, and tests). */
 export function forgetIntercomRooms(): void {
   rooms = null;
 }

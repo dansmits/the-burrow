@@ -21,6 +21,7 @@ import * as calendar from './CalendarSection.tsx';
 import * as note from './NoteSection.tsx';
 import * as theme from './ThemeSection.tsx';
 import * as house from './HouseSection.tsx';
+import * as intercom from './IntercomSection.tsx';
 import { FamilyNameSection } from './FamilyNameSection.tsx';
 import { ActivityStatsArea, AgentKeysArea, PeopleArea, SessionsLogArea } from '../Admin.tsx';
 import { CalendarKeeper } from '../CalendarKeeper.tsx';
@@ -70,6 +71,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   { id: 'coin-requests', label: 'Coin requests', hint: 'Rewards the kids asked for at the wall', group: 'family', ready: asks.READY, Section: asks.AsksSection },
   { id: 'coins', label: 'Coins', hint: 'What jobs pay, the shop, who earns, give or take', group: 'family', ready: always, Section: CoinsSection },
   { id: 'house', label: 'Devices on the wall', hint: 'Cameras, lights and controls', group: 'house', ready: house.READY, Section: house.HouseSection },
+  { id: 'intercom', label: 'Intercom', hint: 'Which Echos the wall can call', group: 'house', ready: intercom.READY, Section: intercom.IntercomSection },
   { id: 'theme', label: 'Theme', hint: 'Colours and seasonal look', group: 'screen', ready: theme.READY, Section: theme.ThemeSection },
   { id: 'night-hours', label: 'Night hours', hint: 'When the wall dims', group: 'screen', ready: night.READY, Section: night.NightHoursSection },
   { id: 'family-name', label: 'Family name', hint: 'The name at the top of every page', group: 'household', ready: always, Section: FamilyNameSection },

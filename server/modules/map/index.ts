@@ -18,7 +18,7 @@ import * as timerStart from './timer-start.ts';
 import * as weather from './weather.ts';
 import { exportHouse, HOUSE_MIGRATION, housePanelApi, houseRoutes, restoreHouse } from './house.ts';
 import { dinnerControl, dinnerRoute } from './dinner.ts';
-import { intercomPanelApi } from './intercom.ts';
+import { exportIntercom, INTERCOM_MIGRATION, intercomPanelApi, intercomRoutes, restoreIntercom } from './intercom.ts';
 
 /**
  * THE HOUSE: the module that holds what the household shares about its home,
@@ -69,7 +69,7 @@ DROP TABLE IF EXISTS map_oath;`,
 };
 
 function exportHouseModule(db: DB): ExportFile[] {
-  return [...exportLook(db), ...exportFamilyName(db), ...exportPacks(db), ...exportHouse(db)];
+  return [...exportLook(db), ...exportFamilyName(db), ...exportPacks(db), ...exportHouse(db), ...exportIntercom(db)];
 }
 
 function restoreHouseModule(db: DB, files: readonly ExportFile[]): void {
@@ -77,6 +77,7 @@ function restoreHouseModule(db: DB, files: readonly ExportFile[]): void {
   restoreFamilyName(db, files);
   restorePacks(db, files);
   restoreHouse(db, files);
+  restoreIntercom(db, files);
 }
 
 async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
@@ -86,7 +87,7 @@ async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
     panelActor: PANEL_ACTOR,
   });
   if (house) return house;
-  // The intercom (intercom.ts): the wall's own addresses only, and only while BURROW_INTERCOM_ROOMS names rooms.
+  // The intercom (intercom.ts): the wall's own addresses only, and only while a found Echo is on it.
   const intercom = await intercomPanelApi(ctx, {
     homeAssistant,
     wallAllowed: (c) => inNets(c.ip || '127.0.0.1', wallNets() ?? '127.0.0.1,::1'),
@@ -103,8 +104,8 @@ async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
 export const map: BurrowModule = {
   id: 'map',
   title: 'The House',
-  // No door of its own: the look and the House dashboard are set in Wall
-  // settings, the dinner call is on Groceries.
+  // No door of its own: the look, the House dashboard, the intercom and the
+  // family name are set in Settings, the dinner call is on Groceries.
 
   migrations: [
     {
@@ -117,9 +118,10 @@ export const map: BurrowModule = {
       name: 'map/016_look_packs.sql',
       sql: readFileSync(join(import.meta.dir, 'migrations', '016_look_packs.sql'), 'utf8'),
     },
+    INTERCOM_MIGRATION,
     {
-      name: 'map/017_family_name.sql',
-      sql: readFileSync(join(import.meta.dir, 'migrations', '017_family_name.sql'), 'utf8'),
+      name: 'map/018_family_name.sql',
+      sql: readFileSync(join(import.meta.dir, 'migrations', '018_family_name.sql'), 'utf8'),
     },
   ],
 
@@ -139,6 +141,7 @@ export const map: BurrowModule = {
     ...familyNameRoutes,
     ...lookPackRoutes,
     ...houseRoutes({ homeAssistant }),
+    ...intercomRoutes({ homeAssistant }),
   ],
 
   widget: (_ctx: ViewCtx) => ({ quiet: true }),
