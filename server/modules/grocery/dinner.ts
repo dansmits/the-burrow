@@ -57,6 +57,8 @@ export type DinnerNeed = { name: string; norm: string; listed: boolean };
 export const BOARD_DAYS = 7;
 /** The most a dish may remember. */
 export const NEEDS_MAX = 18;
+/** How many names bought before the board hands the wall's keyboard to suggest from (approved mockup dinner-suggest). */
+export const BOUGHT_MAX = 400;
 export type GroceryDinner = { day: string; dish: string; cook?: DinnerCook | null };
 
 // ---------------------------------------------------------------- the house day
@@ -240,6 +242,36 @@ export function dishNeeds(db: DB, dish: string): NeedRow[] {
     .all(dishKey(dish));
 }
 
+/**
+ * The names the house has bought before, for the wall keyboard's suggestions
+ * (approved mockup var/mockup-dinner-suggest.html): every grocery item ever
+ * listed, bought or not, and every dish's needs, each name once, most used
+ * first. A name keeps its latest spelling.
+ */
+export function boughtBefore(db: DB, max = BOUGHT_MAX): string[] {
+  const rows = db
+    .query<{ norm_name: string; name: string; at: string }, []>(
+      `SELECT norm_name, name, created_at AS at FROM grocery_items
+       UNION ALL
+       SELECT norm_name, name, created_at AS at FROM grocery_dish_needs`,
+    )
+    .all();
+  const tally = new Map<string, { name: string; at: string; uses: number }>();
+  for (const { norm_name, name, at } of rows) {
+    if (!norm_name || !name.trim()) continue;
+    const held = tally.get(norm_name);
+    if (!held) tally.set(norm_name, { name: name.trim(), at, uses: 1 });
+    else {
+      held.uses += 1;
+      if (at > held.at) { held.at = at; held.name = name.trim(); }
+    }
+  }
+  return [...tally.values()]
+    .sort((a, b) => b.uses - a.uses || a.name.localeCompare(b.name))
+    .slice(0, max)
+    .map(({ name }) => name);
+}
+
 /** The phone's view: the window, each day with its line or none, and the dishes had before. */
 function dinnerState(db: DB, today: string, viewer = '') {
   type Held = { day: string; dish: string; via: DinnerVia | null; cook: CookKind | null; cook_id: string | null; cook_name: string | null };
@@ -289,6 +321,7 @@ function dinnerState(db: DB, today: string, viewer = '') {
       return { day, dish: row?.dish ?? null, via: row?.via ?? null, cook: cookOf(row), needs: row ? needsOf(row.dish) : [] };
     }),
     recent,
+    bought: boughtBefore(db),
   };
 }
 

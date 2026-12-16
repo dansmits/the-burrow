@@ -213,7 +213,7 @@ Scopes `grocery:read` / `grocery:write`. One list for the house. Every call carr
 | `GET /state` | — |
 | `POST /items` | `{ name, qty_note? }` — an existing active name BUMPS that row |
 | `POST /items/:id/done` | resolves it for everybody |
-| `GET /dinner` | `{ today, people, days: [{ day, dish \| null, via: phone\|voice\|wall\|null, cook, needs: [{ name, norm, listed }] }] (today and the next 7), recent }` |
+| `GET /dinner` | `{ today, people, days: [{ day, dish \| null, via: phone\|voice\|wall\|null, cook, needs: [{ name, norm, listed }] }] (today and the next 7), recent, bought: [names bought before, most used first, at most 400] }` |
 | `PUT /dinner/:day` [admin] | `{ dish }` — one line, 1–60 letters, no emoji; today to 7 days ahead; needs `grocery:keeper` |
 | `DELETE /dinner/:day` [admin] | clears that day's dinner |
 | `PUT /dinner/:day/cook` [admin] | `{ cook: null\|together\|out\|person, person? }` — who cooks a day's dinner; `person` is a family member's id; the day needs its dinner first |

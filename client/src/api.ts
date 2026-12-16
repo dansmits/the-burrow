@@ -825,6 +825,8 @@ export type WallDinnerState = {
   people: { id: string; name: string }[];
   /** After "Add to groceries": how many it put on the list. */
   added?: number;
+  /** Names bought before, most used first: the item keyboard's suggestions (approved mockup dinner-suggest). */
+  bought?: string[];
 };
 export type TrainingMeal = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 export type TrainingTrackerSet = {

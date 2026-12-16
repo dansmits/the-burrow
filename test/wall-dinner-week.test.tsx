@@ -5,7 +5,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { DinnerNeed, WallDinnerState } from '../client/src/api.ts';
 import { DinnerWeek } from '../client/src/wall/dinner/DinnerWeek.tsx';
 import {
-  PICKS_MAX, WEEK_DAYS, addedWords, boardList, boardShopping, cookWords, dayShopping, dayTitle, dinnerPicks, dishDraft, editorTitle, needState, weekColumns,
+  PICKS_MAX, SUGGEST_MAX, WEEK_DAYS, addedWords, boardList, boardShopping, cookWords, dayShopping, dayTitle, dinnerPicks, dishDraft, editorTitle, needState,
+  needsNewestFirst, suggestNeeds, weekColumns,
 } from '../client/src/wall/dinner/week.ts';
 
 const STATE: WallDinnerState = {
@@ -164,6 +165,93 @@ describe('the dinner board sheet, driven', () => {
       // A day with no dinner opens the keyboard first.
       await tap(dom.container.querySelectorAll('.wall-dinner-day')[2]!);
       expect(sheet().attributes.get('data-view')).toBe('dish');
+      await act(async () => { root.unmount(); });
+    } finally {
+      dom.restore();
+    }
+  });
+});
+
+describe('suggestions on the item keyboard (approved mockup dinner-suggest)', () => {
+  const BOUGHT = ['Bananas', 'Bacon', 'Basil', 'Black beans', 'Baking soda', 'Milk', 'Bagels', 'Baby spinach', 'Bay leaves', 'Kidney  beans'];
+
+  test('names that start with what is typed come first, most used first, then a later word that does; the typed letters are marked', () => {
+    expect(suggestNeeds(BOUGHT, 'ba', []).map(({ name }) => name)).toEqual(['Bananas', 'Bacon', 'Basil', 'Baking soda', 'Bagels', 'Baby spinach']);
+    expect(SUGGEST_MAX).toBe(6);
+    expect(suggestNeeds(BOUGHT, ' BE', [])).toEqual([
+      { name: 'Black beans', at: 6, length: 2 },
+      { name: 'Kidney beans', at: 7, length: 2 },
+    ]);
+    expect(suggestNeeds(BOUGHT, 'Mi', [])).toEqual([{ name: 'Milk', at: 0, length: 2 }]);
+  });
+
+  test('what the dinner needs already is left out; nothing typed or nothing like it suggests nothing', () => {
+    expect(suggestNeeds(BOUGHT, 'Ba', [need('Basil'), need('Bacon', true)]).map(({ name }) => name)).toEqual(['Bananas', 'Baking soda', 'Bagels', 'Baby spinach', 'Bay leaves']);
+    expect(suggestNeeds(BOUGHT, '   ', [])).toEqual([]);
+    expect(suggestNeeds(BOUGHT, 'Za', [])).toEqual([]);
+    expect(suggestNeeds(['Eggs', 'eggs', 'EGGS'], 'e', [])).toEqual([{ name: 'Eggs', at: 0, length: 1 }]);
+  });
+
+  test('the keyboard row shows what it needs newest first, so the thing just added is never cut off', () => {
+    expect(needsNewestFirst([need('Spaghetti'), need('Basil')]).map(({ name }) => name)).toEqual(['Basil', 'Spaghetti']);
+  });
+
+  test('typing turns the row into names bought before; one tap adds one, clears the keyboard, and rings it first in the row', async () => {
+    const dom = installTinyDom();
+    try {
+      const { createRoot } = await import('react-dom/client');
+      const { act } = await import('react');
+      const asked: unknown[][] = [];
+      const board: WallDinnerState = { ...BOARD, bought: BOUGHT };
+      const calls = {
+        read: async () => board,
+        set: async () => board,
+        clear: async () => board,
+        cook: async () => board,
+        need: async (day: string, name: string) => {
+          asked.push(['need', day, name]);
+          return { ...board, days: board.days.map((entry) => entry.day === day ? { ...entry, needs: [...(entry.needs ?? []), need(name)] } : entry) };
+        },
+        forget: async () => board,
+        shop: async () => board,
+        shopAll: async () => board,
+      };
+      const tap = async (element: TinyElement | null) => {
+        expect(element).not.toBeNull();
+        const props = Object.entries(element!).find(([key]) => key.startsWith('__reactProps$'))![1] as { onClick: () => void };
+        await act(async () => { props.onClick(); });
+        await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+      };
+      const root = createRoot(dom.container as unknown as HTMLElement);
+      await act(async () => { root.render(createElement(DinnerWeek, { onClose: () => {}, calls })); });
+      await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+      const row = () => dom.container.querySelector('.wall-dinner-picks')!;
+      const chips = () => row().querySelectorAll('.wall-dinner-pick');
+
+      // Wednesday's Spaghetti, then its item keyboard: nothing typed, the row is what it needs, newest first.
+      await tap(dom.container.querySelectorAll('.wall-dinner-day')[1]!);
+      await tap(dom.container.querySelector('[data-dinner="new-item"]'));
+      expect(chips().map((chip) => chip.attributes.get('aria-label'))).toEqual(['Forget Garlic bread', 'Forget Marinara sauce', 'Forget Parmesan', 'Forget Spaghetti']);
+
+      // "Ba": names bought before.
+      await tap(dom.container.querySelector('[data-key="b"]'));
+      await tap(dom.container.querySelector('[data-key="a"]'));
+      expect(row().attributes.get('aria-label')).toBe('Bought before: tap one to add it');
+      expect(chips().map((chip) => chip.attributes.get('aria-label'))).toEqual(['Add Bananas', 'Add Bacon', 'Add Basil', 'Add Baking soda', 'Add Bagels', 'Add Baby spinach']);
+      expect(chips()[1]!.querySelector('b')!.textContent).toBe('Ba');
+
+      await tap(chips()[1]!);
+      expect(asked).toEqual([['need', '2026-12-16', 'Bacon']]);
+      expect(dom.container.querySelector('.wall-dinner-field')!.textContent).toBe('Type one thing it needs');
+      expect(chips()[0]!.attributes.get('aria-label')).toBe('Forget Bacon');
+      expect(chips()[0]!.attributes.get('data-fresh')).toBe('true');
+
+      // Nothing like "Zq": the row says so, and Add still takes it.
+      await tap(dom.container.querySelector('[data-key="z"]'));
+      await tap(dom.container.querySelector('[data-key="q"]'));
+      expect(dom.container.querySelector('[data-dinner="no-suggestion"]')!.textContent).toContain('Nothing bought before starts with “Zq”');
+      await tap(dom.container.querySelector('[data-dinner="add-item"]'));
+      expect(asked.at(-1)).toEqual(['need', '2026-12-16', 'Zq']);
       await act(async () => { root.unmount(); });
     } finally {
       dom.restore();

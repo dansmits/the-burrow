@@ -195,6 +195,13 @@
 .wall-dinner-picks-none { align-self: center; font-size: 22px; }
 .wall-dinner-pick[data-dinner="forget"] > span { margin-left: 6px; color: var(--accent-ink); }
 
+/* ---------- suggestions on the item keyboard (approved mockup dinner-suggest, 2026-12-15) ---------- */
+.wall-dinner-picks-lead { flex: none; align-self: center; margin-right: 4px; font-size: 24px; white-space: nowrap; }
+.wall-dinner-pick[data-dinner="suggest"] { border-style: dashed; }
+.wall-dinner-pick[data-dinner="suggest"] b { font-weight: 700; }
+.wall-dinner-pick-plus { margin-right: 8px; color: var(--accent); font-weight: 700; }
+.wall-dinner-pick[data-fresh="true"] { background: var(--surface); box-shadow: inset 0 0 0 3px var(--gold); }
+
 .wall-dinner-list { flex: 1; min-height: 0; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 14px; overflow: clip; }
 .wall-dinner-list > li {
   display: grid; grid-template-columns: 300px 420px minmax(0, 1fr); align-items: center; gap: 20px; min-height: 76px; padding: 10px 24px;

@@ -25,8 +25,8 @@ import { useWallPerson } from '../people/faces.tsx';
 import { PersonMark } from '../people/PersonMark.tsx';
 import { WALL_IDLE_MS } from '../views/auto-view.ts';
 import {
-  ADDED_MS, DISH_MAX, NEEDS_MAX, addedWords, boardList, boardShopping, cookWords, dayShopping, dayTitle,
-  dinnerPicks, dishDraft, editorTitle, needState, weekColumns,
+  ADDED_MS, DISH_MAX, FRESH_MS, NEEDS_MAX, addedWords, boardList, boardShopping, cookWords, dayShopping, dayTitle,
+  dinnerPicks, dishDraft, editorTitle, needState, needsNewestFirst, suggestNeeds, weekColumns,
 } from './week.ts';
 import '../people/people.css';
 
@@ -79,6 +79,8 @@ export function DinnerWeek({ onClose, onChanged, calls = HOUSE }: { onClose: () 
   const [touched, setTouched] = useState(0);
   const [have, setHave] = useState<ReadonlySet<string>>(() => new Set());
   const [added, setAdded] = useState<string | null>(null);
+  /** The thing just added on the item keyboard, ringed in the row for a moment (folded, as the server's norm). */
+  const [fresh, setFresh] = useState('');
   useWallHold(true, 'dinner week', touched);
   const close = useRef(onClose);
   close.current = onClose;
@@ -99,6 +101,11 @@ export function DinnerWeek({ onClose, onChanged, calls = HOUSE }: { onClose: () 
     const id = setTimeout(() => setAdded(null), ADDED_MS);
     return () => clearTimeout(id);
   }, [added]);
+  useEffect(() => {
+    if (!fresh) return undefined;
+    const id = setTimeout(() => setFresh(''), FRESH_MS);
+    return () => clearTimeout(id);
+  }, [fresh]);
 
   const dayOf = (day: string) => state?.days.find((entry) => entry.day === day) ?? null;
   // "Have it" marks last while a day stays open (through its keyboards), and start over when another day is opened (openDay).
@@ -169,25 +176,46 @@ export function DinnerWeek({ onClose, onChanged, calls = HOUSE }: { onClose: () 
       const name = dishDraft(draft);
       const needs = entry?.needs ?? [];
       const full = needs.length >= NEEDS_MAX && !needs.some((need) => need.norm === name.toLowerCase());
+      // Every value the taps need is read here, at render; the adds clear the keyboard and ring what they put in.
+      const add = (thing: string) => send(() => calls.need(day, thing), () => { setDraft(''); setFresh(thing.toLowerCase()); });
+      const suggestions = name ? suggestNeeds(state.bought ?? [], name, needs) : null;
       return (
         <>
           <div className="wall-dinner-head">
             <button type="button" className="wall-dinner-button" data-dinner="back" onClick={() => go({ kind: 'day', day })}>‹ Back</button>
             <span className="wall-dinner-title">What {entry?.dish ?? 'it'} needs</span>
-            <button type="button" className="wall-dinner-button is-go" data-dinner="add-item" disabled={busy || !name || full} onClick={() => send(() => calls.need(day, name), () => setDraft(''))}>Add</button>
+            <button type="button" className="wall-dinner-button is-go" data-dinner="add-item" disabled={busy || !name || full} onClick={() => add(name)}>Add</button>
           </div>
           <p className="wall-dinner-field" aria-live="polite">
             {draft ? <span>{draft}</span> : <span className="wall-dinner-hint">{full ? `A dinner remembers ${NEEDS_MAX} things at most` : 'Type one thing it needs'}</span>}
             <i aria-hidden="true" />
           </p>
-          <div className="wall-dinner-picks" role="group" aria-label="What it needs now: tap one to forget it">
-            {needs.length === 0 ? <span className="wall-dinner-hint wall-dinner-picks-none">Each thing you add is remembered for this dinner.</span> : null}
-            {needs.map((need) => (
-              <button key={need.norm} type="button" className="wall-dinner-pick" data-dinner="forget" aria-label={`Forget ${need.name}`} disabled={busy} onClick={() => send(() => calls.forget(day, need.name))}>
-                {need.name} <span aria-hidden="true">✕</span>
-              </button>
-            ))}
-          </div>
+          {suggestions === null ? (
+            <div className="wall-dinner-picks" role="group" aria-label="What it needs now: tap one to forget it">
+              {needs.length === 0 ? <span className="wall-dinner-hint wall-dinner-picks-none">Each thing you add is remembered for this dinner.</span> : null}
+              {needsNewestFirst(needs).map((need) => (
+                <button key={need.norm} type="button" className="wall-dinner-pick" data-dinner="forget" data-fresh={need.norm === fresh ? 'true' : undefined} aria-label={`Forget ${need.name}`} disabled={busy} onClick={() => send(() => calls.forget(day, need.name))}>
+                  {need.name} <span aria-hidden="true">✕</span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="wall-dinner-picks" role="group" aria-label="Bought before: tap one to add it">
+              {suggestions.length === 0 ? (
+                <span className="wall-dinner-hint wall-dinner-picks-lead" data-dinner="no-suggestion">Nothing bought before starts with “{name}”. Keep typing, then tap Add.</span>
+              ) : (
+                <>
+                  <span className="wall-dinner-hint wall-dinner-picks-lead" aria-hidden="true">Bought before</span>
+                  {suggestions.map(({ name: thing, at, length }) => (
+                    <button key={thing} type="button" className="wall-dinner-pick" data-dinner="suggest" aria-label={`Add ${thing}`} disabled={busy || full} onClick={() => add(thing)}>
+                      <span className="wall-dinner-pick-plus" aria-hidden="true">+</span>
+                      {thing.slice(0, at)}<b>{thing.slice(at, at + length)}</b>{thing.slice(at + length)}
+                    </button>
+                  ))}
+                </>
+              )}
+            </div>
+          )}
           {problem ? <p className="wall-dinner-problem" role="alert">{problem}</p> : null}
           <Keyboard value={draft} onChange={setDraft} max={DISH_MAX} label="Keyboard for what the dinner needs" />
         </>

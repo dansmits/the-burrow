@@ -16,7 +16,7 @@ import { rid, sha256 } from '../server/lib/ids.ts';
 import { COOKIE } from '../server/auth.ts';
 import { allMigrations } from '../server/modules/index.ts';
 import { grocery } from '../server/modules/grocery/index.ts';
-import { addDays, readDinners, setDinnerClock } from '../server/modules/grocery/dinner.ts';
+import { addDays, boughtBefore, readDinners, setDinnerClock } from '../server/modules/grocery/dinner.ts';
 import { restore } from '../server/restore-drill.ts';
 import { seedUsers } from '../server/seed.ts';
 
@@ -284,5 +284,32 @@ describe('the board on a parent\'s phone (approved mockup dinner-phone v1)', () 
     expect(none.status).toBe(400);
     expect(JSON.stringify(none.body)).toContain('save one first');
     expect((await send(app, `${P}/${addDays(TODAY, -1)}/cook`, { method: 'PUT', body: { cook: 'out' }, cookie: parent })).status).toBe(400);
+  });
+});
+
+describe('names bought before, for the wall keyboard (approved mockup dinner-suggest)', () => {
+  test('every item ever listed and every dish\'s needs, each name once in its latest spelling, most used first', async () => {
+    const app = freshApp();
+    const item = (name: string, state: 'active' | 'done', at: string) => app.db
+      .query('INSERT INTO grocery_items (id, name, norm_name, state, created_at) VALUES (?, ?, ?, ?, ?)')
+      .run(rid('item'), name, name.toLowerCase().trim().replace(/\s+/g, ' '), state, at);
+    item('bananas', 'done', '2026-10-01T10:00:00Z');
+    item('Bananas', 'done', '2026-11-01T10:00:00Z');
+    item('Bananas', 'active', '2026-11-20T10:00:00Z');
+    item('Bacon', 'done', '2026-10-02T10:00:00Z');
+    item('Baking soda', 'done', '2026-10-03T10:00:00Z');
+    await dinner(app, TODAY, 'Tacos');
+    for (const name of ['Bacon', 'Basil']) {
+      expect((await send(app, `${W}/${TODAY}/needs`, { method: 'POST', body: { name } })).status).toBe(200);
+    }
+    expect(boughtBefore(app.db)).toEqual(['Bananas', 'Bacon', 'Baking soda', 'Basil']);
+    expect(boughtBefore(app.db, 2)).toEqual(['Bananas', 'Bacon']);
+    // The board's answer carries them, on the wall and the phone alike.
+    expect((await send(app, W)).body.bought).toEqual(['Bananas', 'Bacon', 'Baking soda', 'Basil']);
+  });
+
+  test('a house that has bought nothing yet suggests nothing', async () => {
+    const app = freshApp();
+    expect((await send(app, W)).body.bought).toEqual([]);
   });
 });

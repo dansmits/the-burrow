@@ -132,3 +132,48 @@ export function boardList(state: WallDinnerState): { day: string; title: string;
 export function addedWords(added: number): string {
   return added === 0 ? 'All of it was on the grocery list already' : `Added ${added} to the grocery list`;
 }
+
+// ---------------------------------------------------------------- suggestions on the item keyboard (approved mockup var/mockup-dinner-suggest.html, 2026-12-15)
+
+/** How many suggestions the item keyboard's row offers. */
+export const SUGGEST_MAX = 6;
+/** How long a thing just added keeps its ring in the row. */
+export const FRESH_MS = 2500;
+
+const fold = (text: string) => text.replace(/\s+/g, ' ').trim().toLowerCase();
+
+/** A name the row offers, and where in it the typed letters sit (to set them bold). */
+export type NeedSuggestion = { name: string; at: number; length: number };
+
+/**
+ * What the item keyboard suggests for what has been typed: names bought
+ * before (`bought`, most used first) that start with it, then names with a
+ * word that starts with it, leaving out what the dinner needs already.
+ * Nothing typed suggests nothing: the row shows the dinner's needs then.
+ */
+export function suggestNeeds(bought: readonly string[], typed: string, needs: readonly DinnerNeed[], max = SUGGEST_MAX): NeedSuggestion[] {
+  const want = fold(typed);
+  if (!want) return [];
+  const have = new Set(needs.map((need) => need.norm));
+  const seen = new Set<string>();
+  const first: NeedSuggestion[] = [];
+  const later: NeedSuggestion[] = [];
+  for (const raw of bought) {
+    const name = raw.replace(/\s+/g, ' ').trim();
+    const key = name.toLowerCase();
+    if (!name || have.has(key) || seen.has(key)) continue;
+    seen.add(key);
+    if (key.startsWith(want)) first.push({ name, at: 0, length: want.length });
+    else {
+      const word = key.indexOf(` ${want}`);
+      if (word >= 0) later.push({ name, at: word + 1, length: want.length });
+    }
+    if (first.length >= max) break;
+  }
+  return [...first, ...later].slice(0, max);
+}
+
+/** The keyboard row's needs: newest first, so the thing just added is never the one cut off at the edge. */
+export function needsNewestFirst(needs: readonly DinnerNeed[]): DinnerNeed[] {
+  return [...needs].reverse();
+}
