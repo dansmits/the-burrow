@@ -41,27 +41,32 @@
   border-top: 1.5px solid var(--surface-3);
 }
 
-/* ---------- Tasks: each child's Burrow Koin, the countdown at the foot ---------- */
-/* With her balance under her name the ring is a little smaller and her count rides on a ribbon over its foot. */
-.wall-tasks[data-koin="true"] { padding: 24px 22px 20px; }
-.wall-tasks[data-koin="true"] .wall-label { padding: 0 10px; }
-.wall-tasks[data-koin="true"] .wall-girls { gap: 16px 0; margin-top: 16px; }
-.wall-tasks[data-koin="true"] .wall-ring { width: 132px; height: 132px; margin-bottom: 0; }
-.wall-tasks[data-koin="true"] .wall-ring::before { inset: 9px; }
+/* ---------- Tasks: each child's Burrow Koin (one row only); the countdown, now on UPCOMING EVENTS ---------- */
+/* With her balance under her name her count rides on a ribbon over the ring's foot (home/places.ts TASKS_COMPACT). */
+.wall-tasks[data-koin="true"] .wall-girls { margin-top: 8px; }
+.wall-tasks[data-koin="true"] .wall-ring { margin-bottom: 0; }
 .wall-tasks[data-koin="true"] .wall-girl-count {
-  order: 1; position: relative; z-index: 1; display: flex; align-items: center; height: 34px; margin-top: -22px; padding: 0 14px;
-  border-radius: 6px; background: var(--surface); box-shadow: 0 0 0 2px var(--gold); font-size: 22px; line-height: 1; white-space: nowrap;
+  order: 1; position: relative; z-index: 1; display: flex; align-items: center; height: 30px; margin-top: -18px; padding: 0 12px;
+  border-radius: 6px; background: var(--surface); box-shadow: 0 0 0 2px var(--gold); font-size: 20px; line-height: 1; white-space: nowrap;
 }
-.wall-tasks[data-koin="true"] .wall-girl b { order: 2; margin-top: 6px; line-height: 1.1; }
+.wall-tasks[data-koin="true"] .wall-girl b { order: 2; margin-top: 4px; }
 .wall-tasks[data-koin="true"] .wall-girl > .wall-place[data-place="koin"] {
-  order: 3; display: flex; justify-content: center; align-items: center; width: 160px; height: 52px; margin-top: 6px;
+  order: 3; display: flex; justify-content: center; align-items: center; width: 120px; height: 46px; margin-top: 2px;
 }
-/* While her coins arrive they fall from over her ring, as the approved mockup draws them (the lead's call,
-   2026-11-22 15:41): for the arrival alone her Koin place stops clipping and sits above the ring. Outside an
-   arrival it clips as every place does, and nothing else is unclipped. */
+/* Her place's top is 100 + 12 + 4 + 35.2 + 2 = 153.2 px below her ring's, so the "+N" pill sits 30 px down the ring. */
+.wall-tasks[data-koin="true"] .wall-koin-plus { top: -123.2px; font-size: 34px; }
+/* Five to eight: her count is plain text beside her ring, and her balance closes the row. */
+.wall-tasks[data-layout="list2"][data-koin="true"] .wall-girl-count {
+  order: 0; height: auto; margin: 0; padding: 0; border-radius: 0; background: transparent; box-shadow: none; font-size: 20px; line-height: 1.1;
+}
+.wall-tasks[data-layout="list2"][data-koin="true"] .wall-girl b { order: 0; margin: 0; }
+.wall-tasks[data-layout="list2"][data-koin="true"] .wall-girl > .wall-place[data-place="koin"] {
+  grid-column: 3; grid-row: 1 / 3; width: 96px; height: 46px; margin: 0;
+}
+.wall-tasks[data-layout="list2"][data-koin="true"] .wall-koin-plus { top: -40px; font-size: 28px; }
 .wall-tasks[data-koin="true"] .wall-girl > .wall-place[data-place="koin"]:has(.wall-koin-arrive) { overflow: visible; position: relative; z-index: 2; }
-.wall-tasks > .wall-place[data-place="countdown"] {
-  flex: none; display: flex; align-items: center; height: 62px; margin-top: auto; padding-top: 14px;
+.wall-upcoming > .wall-place[data-place="countdown"] {
+  flex: none; display: flex; align-items: center; height: 74px; padding-top: 12px;
   border-top: 1.5px solid var(--surface-3);
 }
 

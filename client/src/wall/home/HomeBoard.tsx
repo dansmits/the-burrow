@@ -6,7 +6,7 @@ import { TodayCard } from './TodayCard.tsx';
 import { MusicCard } from './MusicCard.tsx';
 import { TasksCard } from './TasksCard.tsx';
 import { PhotoCard } from './PhotoCard.tsx';
-import { VerseCard } from './VerseCard.tsx';
+import { UpcomingCard } from './UpcomingCard.tsx';
 import { Dock } from './Dock.tsx';
 import { wallPlacesOn, wallPlacesToday, WallPlacesShown, type WallPlaceId } from './places.ts';
 import { NoteSlip } from '../note/NoteSlip.tsx';
@@ -17,8 +17,8 @@ import '../wall-places.css';
 
 /**
  * The home board: the approved mockup (design/wall-home-mockup.html) carrying
- * the family's live GET /api/panel answer. Header, Today, Music, Tasks, the
- * photo, This week, and the dock, each in the mockup's
+ * the family's live GET /api/panel answer. Header, Today, Music, Upcoming
+ * events, the photo, Tasks (moved from the middle on 2026-12-15), and the dock, each in the mockup's
  * place and size on the 1920 by 1080 stage. Nothing on it scrolls.
  *
  * The board's new places (places.ts, run ISA wall-kit): the
@@ -41,6 +41,7 @@ export function HomeBoard({
   under = false,
   pat,
   places = wallPlacesOn(),
+  onChanged,
 }: {
   panel: WallPanel | null;
   now: Date;
@@ -56,22 +57,26 @@ export function HomeBoard({
   pat: ReactNode;
   /** The places that are on: every lane's switch, unless a test names them. */
   places?: readonly WallPlaceId[];
+  /** Something on the board wrote to the house (a dinner): read the panel again now. */
+  onChanged?: () => void;
 }) {
   const blocks = panel?.blocks;
   const turn = usePensieveTurn(wallSlides(blocks?.pensieve).length);
   const day = houseDay(now);
-  const shown = wallPlacesToday(places, blocks?.grocery?.dinner, day, blocks?.map?.weather, now, blocks?.pensieve?.people, blocks?.calendar?.countdowns);
+  // While the grocery lane is on its dinner line is drawn, set or not (the dinner week, 2026-12-15).
+  const dinner = blocks?.grocery ? blocks.grocery.dinner ?? [] : undefined;
+  const shown = wallPlacesToday(places, dinner, day, blocks?.map?.weather, now, blocks?.pensieve?.people, blocks?.calendar?.countdowns);
   return (
     <WallPlacesShown.Provider value={shown}>
     <div className="wall-home" inert={under}>
       <WallHeader now={now} lost={lost} weather={blocks?.map?.weather} places={shown} title={wallTitleFor(panel)} />
       <TodayCard calendar={blocks?.calendar} now={now} />
-      {shown.includes('dinner') ? <div className="wall-place" data-place="dinner"><DinnerLine dinner={blocks?.grocery?.dinner} day={day} /></div> : null}
+      {shown.includes('dinner') ? <div className="wall-place" data-place="dinner"><DinnerLine dinner={dinner} day={day} onChanged={onChanged} /></div> : null}
       <MusicCard />
-      <TasksCard board={blocks?.tasks} onRing={onRing} countdowns={blocks?.calendar?.countdowns} now={now} places={shown} />
+      <UpcomingCard calendar={blocks?.calendar} countdowns={blocks?.calendar?.countdowns} now={now} places={shown} onWeek={() => onDoor('day')} />
+      <TasksCard board={blocks?.tasks} onRing={onRing} places={shown} />
       {shown.includes('note') ? <div className="wall-place" data-place="note"><NoteSlip note={blocks?.owlery?.note} onOpen={() => onNote?.()} /></div> : null}
       <PhotoCard block={blocks?.pensieve} index={turn} onOpen={onMemories} />
-      <VerseCard verse={blocks?.scriptorium?.verse} bread={blocks?.devotions} />
       <Dock onDoor={onDoor} pat={pat} />
     </div>
     </WallPlacesShown.Provider>

@@ -44,8 +44,8 @@ test('a house that stops naming its assistant is forgotten, so the next boot say
 
 test('before the first panel the wall title is the remembered one; once a panel arrives, the panel decides', () => {
   expect(wallTitleFor(null)).toBeUndefined();
-  rememberHouseWord('wallTitle', 'The Smits');
-  expect(wallTitleFor(null)).toBe('The Smits');
+  rememberHouseWord('wallTitle', 'The Wrens');
+  expect(wallTitleFor(null)).toBe('The Wrens');
   expect(wallTitleFor({ branding: { wallTitle: 'The Smiths' } })).toBe('The Smiths');
   // A panel without a title means the house wants the default, whatever was remembered.
   expect(wallTitleFor({ branding: {} })).toBeUndefined();

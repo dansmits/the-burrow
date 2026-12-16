@@ -4,6 +4,7 @@
  * header the UI gets and a token holder does not.
  */
 
+import type { PackListing, WornPack } from '../../shared/look-packs.ts';
 import { musicFailure, MusicRequestError } from './music-errors.ts';
 import { ANSWERED_AS_HEADER } from '../../shared/answered-as.ts';
 import {
@@ -614,16 +615,48 @@ export type CopyworkWidget = {
 };
 export type MapWidget = { quiet: boolean };
 /** One day ahead on the wall (run ISA wall-kit F3, ISC-31): the sky in a word, the high and the low. */
-export type MapWeatherDay = { day: string; condition: string; high: number | null; low: number | null };
+export type MapWeatherDay = { day: string; condition: string; high: number | null; low: number | null; rain?: number };
+/** One hour ahead, for the weather sheet (2026-12-15). */
+export type MapWeatherHour = { at: string; condition: string; temperature: number | null; rain?: number };
+/** The rest of the reading now, for the weather sheet: each only when the house gives it. */
+export type MapWeatherDetail = {
+  feels_like?: number; humidity?: number; wind?: number; wind_unit?: string; uv?: number; sunrise?: string; sunset?: string;
+};
 /** The wall's weather (F3, ISC-30 to ISC-33): now, with its age, and the days ahead. Lane D3 fills it. */
 export type MapWeather = {
   now: { condition: string; temperature: number | null; unit: string | null; observed_at: string | null; stale: boolean } | null;
   forecast: MapWeatherDay[];
   /** When the house gave the forecast, or null with none; the wall withholds a forecast held over two hours (ISC-32). */
   forecast_at: string | null;
+  hours?: MapWeatherHour[];
+  detail?: MapWeatherDetail;
 };
-/** The House module's wall block: the header weather (lane D3). */
-export type MapPanelBlock = { weather?: MapWeather };
+/** The intercom's rooms: each an Echo's announce entity and the room's name. */
+export type WallIntercomRoom = { id: string; name: string };
+export type WallIntercom = { rooms: WallIntercomRoom[]; max: number };
+/** The dinner week as the wall reads it: today and the next seven days, and the dishes had before. */
+export type WallDinnerDay = {
+  day: string; dish: string | null; via: 'phone' | 'voice' | 'wall' | null;
+  /** The dinner board (approved mockup dinner-board v1): who cooks, and what the dish needs, each marked if on the grocery list. */
+  cook: DinnerCook | null;
+  needs: DinnerNeed[];
+};
+/** Who cooks a dinner: one of the family, everyone, or no one at home. */
+export type DinnerCook = { kind: 'person'; id: string; name: string } | { kind: 'together' } | { kind: 'out' };
+export type DinnerNeed = { name: string; norm: string; listed: boolean };
+/** The cook a wall tap asks for. */
+export type DinnerCookChoice = null | 'together' | 'out' | { person: string };
+export type WallDinnerState = {
+  today: string; days: WallDinnerDay[]; recent: string[];
+  /** The family, in family order: who may cook. */
+  people: { id: string; name: string }[];
+  /** After "Add to groceries": how many it put on the list. */
+  added?: number;
+  /** Names bought before, most used first: the item keyboard's suggestions (approved mockup dinner-suggest). */
+  bought?: string[];
+};
+/** The House module's wall block: the header weather (lane D3), and the look pack the house wears, if any. */
+export type MapPanelBlock = { weather?: MapWeather; look_pack?: WornPack };
 export type TrainingMeal = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 export type TrainingTrackerSet = {
   id: string;
@@ -950,6 +983,11 @@ export type CalendarEvent = {
    * on an event the wall did not add (run ISA wall-kit, ISC-62).
    */
   added_by?: { name: string } | null;
+  /**
+   * The extra calendar it came from (a calendar the Keeper ticked, e.g. a
+   * spouse's shared calendar); absent on the feed's own calendar.
+   */
+  calendar?: { id: string; name: string; color: string | null };
 };
 /** One countdown on the wall (run ISA wall-kit F4). */
 export type CalendarCountdown = {
@@ -1005,6 +1043,19 @@ export type CalendarDayView = {
   adds?: CalendarWallAdds;
   /** The wall panel only: Pat's newest add while it can be undone, or null. */
   voice_add?: CalendarVoiceAdd | null;
+  /** The wall panel only: the events of the days after today (tomorrow through 7 days ahead), for UPCOMING EVENTS. */
+  upcoming?: { from: string; to: string; events: CalendarEvent[] };
+};
+/** One calendar a feed's Google account can see, for the Keeper's check boxes. */
+export type CalendarSource = {
+  feed: CalendarFeedId;
+  calendar_id: string;
+  name: string;
+  color: string | null;
+  access: string | null;
+  visible: boolean;
+  listed: boolean;
+  last_error: string | null;
 };
 export type CalendarState = {
   feeds: CalendarFeed[];
@@ -1551,7 +1602,7 @@ export type GroceryPanelItem = {
   qty_note: string | null;
 };
 /** One day's dinner, one line (run ISA wall-kit F10, ISC-91 to ISC-93). */
-export type GroceryDinner = { day: string; dish: string };
+export type GroceryDinner = { day: string; dish: string; cook?: DinnerCook | null };
 export type GroceryPanelBlock = {
   needs: number;
   /** Lane D10's: the dinners set for today and the next 7 days, by day; a day with none is absent. */
@@ -3136,6 +3187,9 @@ export const api = {
   calendarToday: () => call<CalendarDayView>('/api/m/calendar/today'),
   /** Keeper only. */
   calendarKeeper: () => call<CalendarState>('/api/m/calendar/keeper'),
+  calendarSources: () => call<{ sources: CalendarSource[] }>('/api/m/calendar/sources'),
+  calendarSourceVisible: (feed: CalendarFeedId, calendarId: string, visible: boolean) =>
+    call<CalendarSource>(`/api/m/calendar/sources/${feed}/visible`, { method: 'POST', body: JSON.stringify({ calendar_id: calendarId, visible }) }),
   /** Keeper only: pause clears the feed's events and stops syncing; resume syncs at once. */
   calendarFeedAction: (id: CalendarFeedId, action: 'pause' | 'resume' | 'sync') =>
     call<CalendarFeed>(`/api/m/calendar/feeds/${id}/${action}`, { method: 'POST' }),
@@ -3429,6 +3483,29 @@ export const api = {
   openTasksWall: (user_id: string, pin: string) => call<TaskWallOpen>('/api/panel/m/tasks/open', {method:'POST',body:JSON.stringify({user_id,pin})}),
   // Callers hold the session only in page memory. This helper never persists it.
   tasksWall: <T,>(path: string, wall_session: string, method='GET', body?: unknown) => call<T>(`/api/panel/m/tasks${path}`, {method,headers:{...(body === undefined ? {} : {'content-type':'application/json'}),'X-Burrow-Wall-Session':wall_session},...(body === undefined ? {} : {body:JSON.stringify(body)})}),
+  /** The wall's intercom (approved mockup wall-next, frame D): the rooms, or a 404 while it is off or away from the wall. */
+  panelIntercom: () => call<WallIntercom>('/api/panel/m/map/intercom'),
+  panelIntercomSay: (rooms: string[], message: string) =>
+    call<{ ok: true }>('/api/panel/m/map/intercom', { method: 'POST', body: JSON.stringify({ rooms, message }) }),
+  /** The wall's dinner week (approved mockup wall-next, frame C): the house network only, anywhere else a 404. */
+  panelDinner: () => call<WallDinnerState>('/api/panel/m/grocery/dinner'),
+  panelDinnerSet: (day: string, dish: string) =>
+    call<WallDinnerState>(`/api/panel/m/grocery/dinner/${encodeURIComponent(day)}`, { method: 'PUT', body: JSON.stringify({ dish }) }),
+  panelDinnerClear: (day: string) =>
+    call<WallDinnerState>(`/api/panel/m/grocery/dinner/${encodeURIComponent(day)}`, { method: 'DELETE' }),
+  /** The dinner board (approved mockup dinner-board v1): who cooks, what a dish needs, and shopping for it. */
+  panelDinnerCook: (day: string, cook: DinnerCookChoice) =>
+    call<WallDinnerState>(`/api/panel/m/grocery/dinner/${encodeURIComponent(day)}/cook`, {
+      method: 'PUT',
+      body: JSON.stringify(cook && typeof cook === 'object' ? { cook: 'person', person: cook.person } : { cook }),
+    }),
+  panelDinnerNeed: (day: string, name: string) =>
+    call<WallDinnerState>(`/api/panel/m/grocery/dinner/${encodeURIComponent(day)}/needs`, { method: 'POST', body: JSON.stringify({ name }) }),
+  panelDinnerForget: (day: string, name: string) =>
+    call<WallDinnerState>(`/api/panel/m/grocery/dinner/${encodeURIComponent(day)}/needs/remove`, { method: 'POST', body: JSON.stringify({ name }) }),
+  panelDinnerShop: (day: string, have: string[]) =>
+    call<WallDinnerState>(`/api/panel/m/grocery/dinner/${encodeURIComponent(day)}/shop`, { method: 'POST', body: JSON.stringify({ have }) }),
+  panelDinnerShopAll: () => call<WallDinnerState>('/api/panel/m/grocery/dinner/shop', { method: 'POST' }),
   panelAddGroceryItem: (name: string, qty_note?: string) =>
     call<GroceryPanelItem>('/api/panel/m/grocery/items', {
       method: 'POST',
@@ -3808,6 +3885,30 @@ export const api = {
         body: JSON.stringify({ user_ids: userIds }),
       },
     ),
+
+  /** Look packs (docs/LOOK-PACKS.md), a parent's: the list, wearing one or none, and removing one. */
+  lookPacks: () => call<{ packs: PackListing[] }>('/api/m/map/look/packs'),
+  wearLookPack: (pack: string | null) => call<{ packs: PackListing[] }>('/api/m/map/look/pack', { method: 'PUT', body: JSON.stringify({ pack }) }),
+  removeLookPack: (id: string) => call<{ packs: PackListing[] }>(`/api/m/map/look/packs/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  /** A look pack's zip, sent as its own bytes, so it deliberately does not go through `call` (which sends JSON). */
+  async installLookPack(file: File): Promise<{ packs: PackListing[] }> {
+    const path = '/api/m/map/look/packs';
+    let ok = false;
+    try {
+      const sent = sending(path, 'POST');                                    // the same gate as `call`
+      if (!sent) return never<{ packs: PackListing[] }>();
+      const res = await fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/zip' }, body: file });
+      if (!admitted(sent, res)) return never<{ packs: PackListing[] }>();
+      ok = res.ok;
+      const body = await res.json().catch(() => null);
+      if (documentRetired()) return never<{ packs: PackListing[] }>();
+      if (!res.ok) throw new ApiError(res.status, body?.message ?? 'that pack did not install');
+      return body as { packs: PackListing[] };
+    } finally {
+      reportWrite(path, 'POST', ok);
+    }
+  },
 
   /** Multipart, so it deliberately does not go through `call`. */
   async uploadMedia(file: File): Promise<MediaRow> {

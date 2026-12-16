@@ -28,7 +28,6 @@ import { TODAY_BUDGET, TODAY_ROW_PX, type TodayRowKind } from './today.ts';
 import { createContext } from 'react';
 import type { CalendarCountdown, GroceryDinner, MapWeather, WallPerson } from '../../api.ts';
 import { comingCountdowns } from '../countdowns/countdowns.ts';
-import { dinnerOn } from '../dinner/dinner.ts';
 import { currentWeather } from '../weather/sky.ts';
 
 export const WALL_PLACE_IDS = ['weather', 'timer', 'note', 'dinner', 'countdown', 'koin', 'people'] as const;
@@ -72,7 +71,8 @@ export function wallPlacesToday(
   countdowns?: readonly CalendarCountdown[] | null,
 ): WallPlaceId[] {
   return on.filter((id) => {
-    if (id === 'dinner') return dinnerOn(dinner, day) !== null;
+    // Since the dinner week (2026-12-15) the line is always drawn while the grocery lane is on: it asks for a dinner when none is set.
+    if (id === 'dinner') return Array.isArray(dinner);
     if (id === 'countdown') return comingCountdowns(countdowns, day).length > 0;
     if (id === 'weather') return now !== undefined && currentWeather(weather, now) !== null;
     if (id === 'people') return facesChosen(people);
@@ -104,15 +104,15 @@ export const WALL_PLACES = {
   note: { lane: 'E', in: 'stage', left: 1342, top: 182, width: 228, height: 270, rotate: -2.4 },
   /** Over the Today card's foot, inside its padding: the dinner mark, DINNER and tonight's dish (ISC-92). */
   dinner: { lane: 'D10', in: 'today', left: 76, top: 460, width: 636, height: 66 },
-  /** The Tasks card's foot, in place of "Tap your name": the nearest countdown (ISC-37). */
-  countdown: { lane: 'D4', in: 'tasks', width: 496, height: 62 },
+  /** UPCOMING EVENTS' foot, in place of its hint: the nearest countdown (ISC-37; moved off Tasks 2026-12-15). */
+  countdown: { lane: 'D4', in: 'upcoming', width: 496, height: 62 },
   /** Under each girl's name: her balance (ISC-79). */
-  koin: { lane: 'G', in: 'tasks', width: 160, height: 52 },
+  koin: { lane: 'G', in: 'tasks', width: 120, height: 46 },
   /** Each Today row, between the time and the title: the event's faces (ISC-12); `pastHeight` on a struck row. */
   people: { lane: 'C', in: 'today', width: 120, height: 54, pastHeight: 48 },
 } as const satisfies Record<WallPlaceId, {
   lane: string;
-  in: 'header' | 'today' | 'tasks' | 'stage';
+  in: 'header' | 'today' | 'tasks' | 'upcoming' | 'stage';
   width: number;
   height: number;
   minWidth?: number;
@@ -127,9 +127,9 @@ export const WALL_CARDS = {
   header: { left: 44, top: 26, width: 1832, height: 104 },
   today: { left: 44, top: 152, width: 700, height: 400 },
   music: { left: 44, top: 580, width: 700, height: 260 },
-  tasks: { left: 772, top: 152, width: 540, height: 688 },
+  upcoming: { left: 772, top: 152, width: 540, height: 688 },
   photo: { left: 1340, top: 152, width: 536, height: 380, rotate: 1.1 },
-  verse: { left: 1340, top: 560, width: 536, height: 280 },
+  tasks: { left: 1340, top: 560, width: 536, height: 280 },
   dock: { left: 44, top: 868, width: 1832, height: 172 },
 } as const satisfies Record<string, WallBox>;
 
@@ -151,14 +151,28 @@ export const TODAY_ROW_PX_WITH_PEOPLE: Readonly<Record<TodayRowKind, number>> = 
 };
 
 /**
- * A girl's column on the Tasks card with her balance under her name (the
- * mockup's): the ring a little smaller, the count on a ribbon over the ring's
- * foot, then her name and her balance. Two rows of three fit with the
- * countdown at the foot; seven or more lists have no Koin place yet.
+ * The Tasks card in the bottom-right box (approved mockup var/mockup-wall-next.html,
+ * frame A). Up to four children stand in one row, ring over name (names 32 px,
+ * ISC-3), each balance under her name. Five to eight lie in two columns of
+ * rows, ring beside name and count, her balance at the row's end. Nine to
+ * twelve lie in three columns, without balances. wall.css and
+ * wall-places.css draw these numbers; test/wall-shell.test.ts adds them up.
  */
-export const TASKS_WITH_KOIN = {
-  padTop: 24, padBottom: 20, label: 27.5, girlsTop: 16, rowGap: 16,
-  ring: 132, ribbon: 34, ribbonOverlap: 22, nameGap: 6, name: 37.4, koinGap: 6,
-  /** The most rows of three the Koin place is laid out for. */
-  rows: 2,
+export const TASKS_COMPACT = {
+  /** One row: label 28 + gap 8 + ring 100 + ribbon 12 + gap 4 + name 35.2 + koin 46 + gap 2 = 235.2 of the 240 inside. */
+  row: { most: 4, ring: 100, name: 32 },
+  /** Two columns: label 28 + gap 8 + 4 rows x 48 + 3 gaps x 4 = 240. */
+  list2: { most: 8, columns: 2, row: 48, gap: 4, ring: 46, name: 24, koinWidth: 96 },
+  /** Three columns: the same rows, no balances. */
+  list3: { most: 12, columns: 3, row: 48, gap: 4, ring: 40, name: 22 },
 } as const;
+
+export type TasksLayout = { kind: 'row' | 'list2' | 'list3'; rows: number; across: number };
+
+/** How the Tasks card lays out this many lists. */
+export function tasksLayout(count: number): TasksLayout {
+  const n = Math.max(1, count);
+  if (n <= TASKS_COMPACT.row.most) return { kind: 'row', rows: 1, across: n };
+  if (n <= TASKS_COMPACT.list2.most) return { kind: 'list2', rows: Math.ceil(n / 2), across: 2 };
+  return { kind: 'list3', rows: Math.ceil(n / 3), across: 3 };
+}

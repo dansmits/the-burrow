@@ -1,10 +1,9 @@
 import type { CSSProperties } from 'react';
-import type { CalendarCountdown, TasksBoard } from '../../api.ts';
+import type { TasksBoard } from '../../api.ts';
 import { taskRings, tasksPartLine } from './tasks.ts';
-import { TASKS_WITH_KOIN, type WallPlaceId } from './places.ts';
+import { tasksLayout, type WallPlaceId } from './places.ts';
 import { PersonMark } from '../people/PersonMark.tsx';
 import { KoinBadge } from '../koin/KoinBadge.tsx';
-import { CountdownLine } from '../countdowns/CountdownLine.tsx';
 
 /**
  * TASKS on the home board: one ring per child, filled to how much she has done,
@@ -12,28 +11,25 @@ import { CountdownLine } from '../countdowns/CountdownLine.tsx';
  * ISC-18). A ring is a button: it opens her list behind her PIN (ISC-21).
  * No hooks here, so the card renders the same on the server and in a test.
  *
- * Two places wait on it (places.ts): each child's Burrow Koin under her name
- * (lane G, laid out for up to two rows of three), and the nearest countdown in
- * place of the foot's "Tap your name" line (lane D4). While their lanes are
- * off neither is drawn and the card is as it was. With lane G on, the balances
- * take their room only while some girl on the board earns (her list carries
- * `koin`): a house where nobody is switched on to earn keeps the card as it was.
+ * Since the approved mockup var/mockup-wall-next.html (frame A, 2026-12-15)
+ * the card sits in the bottom-right box: one row of up to four rings with each
+ * child's Burrow Koin under her name (lane G), or two rows of four smaller
+ * rings without them. The countdown moved to UPCOMING EVENTS. With lane G on,
+ * the balances take their room only while some girl on the board earns.
  */
-export function TasksCard({ board, onRing, countdowns, now, places = [] }: {
+export function TasksCard({ board, onRing, places = [] }: {
   board: TasksBoard | null | undefined;
   onRing: (id: string) => void;
-  /** The calendar block's countdowns, for the countdown place. */
-  countdowns?: CalendarCountdown[];
-  now?: Date;
   /** The board's places that are on. */
   places?: readonly WallPlaceId[];
 }) {
   const rings = board ? taskRings(board) : [];
-  const rows = Math.max(1, Math.ceil(rings.length / 3));
-  const koin = places.includes('koin') && rows <= TASKS_WITH_KOIN.rows && Boolean(board?.lists.some((list) => list.koin));
-  const countdown = places.includes('countdown');
+  // The bottom-right box (approved mockup var/mockup-wall-next.html, frame A): one row of up to four
+  // with each child's coins under her name, or two rows of four smaller rings without them.
+  const layout = tasksLayout(rings.length);
+  const koin = places.includes('koin') && layout.kind !== 'list3' && Boolean(board?.lists.some((list) => list.koin));
   return (
-    <section className="wall-card wall-tasks" data-wall-card="tasks" data-rows={rows} data-koin={koin ? 'true' : undefined} aria-label="Tasks">
+    <section className="wall-card wall-tasks" data-wall-card="tasks" data-layout={layout.kind} data-rows={layout.rows} data-across={layout.across} data-koin={koin ? 'true' : undefined} aria-label="Tasks">
       <h2 className="wall-label">Tasks {board ? <em>{tasksPartLine(board)}</em> : null}</h2>
       {/* No board is not an empty board: the wall does not have today's (ISC-178), in FAMILY's words. */}
       {!board ? <p className="wall-tasks-none">No task lists are on the wall today</p> : rings.length === 0 ? <p className="wall-tasks-none">No task lists today</p> : (
@@ -56,9 +52,6 @@ export function TasksCard({ board, onRing, countdowns, now, places = [] }: {
           ))}
         </div>
       )}
-      {countdown
-        ? <div className="wall-place" data-place="countdown"><CountdownLine countdowns={countdowns} now={now ?? new Date()} /></div>
-        : <p className="wall-tasks-foot">Tap your name to tick your tasks</p>}
     </section>
   );
 }

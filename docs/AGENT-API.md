@@ -213,9 +213,14 @@ Scopes `grocery:read` / `grocery:write`. One list for the house. Every call carr
 | `GET /state` | — |
 | `POST /items` | `{ name, qty_note? }` — an existing active name BUMPS that row |
 | `POST /items/:id/done` | resolves it for everybody |
-| `GET /dinner` | `{ today, days: [{ day, dish \| null, via: phone\|voice\|null }] (today and the next 7), recent }` |
+| `GET /dinner` | `{ today, people, days: [{ day, dish \| null, via: phone\|voice\|wall\|null, cook, needs: [{ name, norm, listed }] }] (today and the next 7), recent, bought: [names bought before, most used first, at most 400] }` |
 | `PUT /dinner/:day` [admin] | `{ dish }` — one line, 1–60 letters, no emoji; today to 7 days ahead; needs `grocery:keeper` |
 | `DELETE /dinner/:day` [admin] | clears that day's dinner |
+| `PUT /dinner/:day/cook` [admin] | `{ cook: null\|together\|out\|person, person? }` — who cooks a day's dinner; `person` is a family member's id; the day needs its dinner first |
+| `POST /dinner/:day/needs` [admin] | `{ name }` — remember one thing the day's dish needs (18 at most a dish) |
+| `POST /dinner/:day/needs/remove` [admin] | `{ name }` — forget one |
+| `POST /dinner/:day/shop` [admin] | `{ have? }` — put what the dish still needs on the grocery list, less `have`; answers the days with `added` |
+| `POST /dinner/shop` [admin] | the same for every dinner of the next 7 days, each thing once |
 | `POST /dinner/voice` | `{ dish, day? }` — Pat's door: `day` is `today`, `tomorrow`, a weekday's name or YYYY-MM-DD (default today); answers `{ day, dish, said }` |
 
 Dinner is one line a day for the whole house. `POST /dinner/voice` is one of Pat's
@@ -223,7 +228,9 @@ voice doors and answers only Pat's own named house token (`BURROW_PAT_TOKEN_ID`,
 bound to the guest `BURROW_PAT_USERNAME`, its scopes in `PAT_HOUSE_SCOPES` in
 `server/lib/pat.ts`), from inside `BURROW_WALL_NETS`, never through a public proxy
 (404); either setting unset closes it. A parent's own agent sets dinner with
-`PUT /dinner/:day`. The audit row names the day and how it was set, never the dish.
+`PUT /dinner/:day`, and the cook and what each dish needs with the board routes
+above; things it puts on the grocery list are that parent's. The audit row names
+the day and how it was set, never the dish or a thing.
 
 ---
 

@@ -9,37 +9,49 @@
  * temperature only beside how old it is, in words; over a day old it says
  * nothing. With no weather on the panel (dormant) it draws nothing.
  *
- * The mark is a fixed 64 px box holding the kit's painted `wx/<mark>` for the
- * jewel ground, drawn by KitPicture; a kit without it leaves the box empty,
- * never a glyph, and the word always names the sky. Everything here comes from
- * the panel the wall already read and the Burrow's own kit files; the
- * component asks nothing of anyone.
+ * The mark is a fixed box holding the look's own drawing of the sky
+ * (WeatherMark, approved weather-marks v2) for the jewel ground; the word
+ * always names the sky. Everything here comes from the panel the wall already
+ * read; the component asks nothing of anyone.
  */
+import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { MapWeather } from '../../api.ts';
-import { KitPicture } from '../kit/KitPicture.tsx';
-import type { KitLists } from '../kit/kit.ts';
+import { WeatherMark } from './WeatherMark.tsx';
 import { currentWeather } from './sky.ts';
+import { WeatherSheet } from './WeatherSheet.tsx';
 import './wall-weather.css';
 
 export const READY: boolean = true;
 
-/** `kit` is the kit's lists: the wall's own, or a test's. */
-export type HeaderWeatherProps = { weather: MapWeather | undefined; now: Date; kit?: KitLists };
+export type HeaderWeatherProps = { weather: MapWeather | undefined; now: Date };
 
-export function HeaderWeather({ weather, now, kit }: HeaderWeatherProps) {
+export function HeaderWeather({ weather, now }: HeaderWeatherProps) {
+  const [stage, setStage] = useState<HTMLElement | null>(null);
   const sky = currentWeather(weather, now);
   if (!sky) return null;
   const said = sky.kind === 'current'
     ? `${sky.word}${sky.temperature ? `, ${sky.temperature.slice(0, -1)} degrees` : ''}`
     : `Weather ${sky.age}: ${sky.word}${sky.temperature ? `, ${sky.temperature.slice(0, -1)} degrees` : ''}`;
+  // A tap opens the weather sheet over the stage (approved mockup wall-next, frame B, 2026-12-15).
   return (
-    <div className="wall-wx" data-wx={sky.kind} role="img" aria-label={said}>
-      <span className="wall-wx-mark" data-mark={sky.mark} aria-hidden="true"><KitPicture place="wx" name={sky.mark} on="ground" size={64} kit={kit} /></span>
-      {sky.temperature ? <b className="wall-wx-temp" aria-hidden="true">{sky.temperature}</b> : null}
-      <span className="wall-wx-words" aria-hidden="true">
-        <span>{sky.word}</span>
-        {sky.kind === 'old' ? <span className="wall-wx-age">{sky.age}</span> : null}
-      </span>
-    </div>
+    <>
+      <button
+        type="button"
+        className="wall-wx"
+        data-wx={sky.kind}
+        aria-label={`${said}. Open the forecast`}
+        aria-haspopup="dialog"
+        onClick={(event) => setStage(event.currentTarget.closest<HTMLElement>('[data-wall="stage"]'))}
+      >
+        <span className="wall-wx-mark" data-mark={sky.mark} aria-hidden="true"><WeatherMark mark={sky.mark} on="ground" size={56} /></span>
+        {sky.temperature ? <b className="wall-wx-temp" aria-hidden="true">{sky.temperature}</b> : null}
+        <span className="wall-wx-words" aria-hidden="true">
+          <span>{sky.word}</span>
+          {sky.kind === 'old' ? <span className="wall-wx-age">{sky.age}</span> : <span className="wall-wx-more">Forecast ▸</span>}
+        </span>
+      </button>
+      {stage ? createPortal(<WeatherSheet weather={weather} now={now} onClose={() => setStage(null)} />, stage) : null}
+    </>
   );
 }

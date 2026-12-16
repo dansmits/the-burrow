@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { LookPackContext, useWornPack } from './look/pack.ts';
+import { PackCharacters } from './look/PackCharacters.tsx';
+import { LookThemeContext } from './look/LookGlyph.tsx';
 import { api, call, type PensievePanelBlock, type PensieveSlide } from '../api.ts';
 import { pensieveSrc } from '../pensieve.ts';
 import { wallSlides } from '../screens/PensieveWall.tsx';
@@ -26,6 +29,7 @@ import './wall.css';
 import './wall-themes.css';
 import { setAssistantFrom, setHouseTheme } from '../assistant.ts';
 import { rememberHouseWord } from '../house-memory.ts';
+import { installTapSounds } from './sound.ts';
 
 /** A view the stage shows under everything: the home board or a door, never the memories viewer. */
 type WallBaseView = Exclude<WallView, 'memories'>;
@@ -82,6 +86,9 @@ function useWallDocument() {
   }, []);
 }
 
+
+/** No pack, no pictures: one empty object, so the context does not change on every read. */
+const NO_PICTURES = {};
 /** Every slide the wall's memories viewer can open: the board's slides plus any extra Daily Burrow Live Photo slides. */
 export function wallOpenableSlides(pensieve: PensievePanelBlock | null | undefined): PensieveSlide[] {
   const base = wallSlides(pensieve);
@@ -178,6 +185,9 @@ function WallStage() {
     patWasActive.current = pat.active;
   }, [pat.active, reader]);
 
+  // Every press on the wall answers in the look's own tap sound (sound.ts).
+  useEffect(() => installTapSounds(), []);
+
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), CLOCK_TICK_MS);
     return () => window.clearInterval(timer);
@@ -260,7 +270,14 @@ function WallStage() {
   // and the board draws these.
   const placesOn = wallPlacesToday(wallPlacesOn(), panel?.blocks.grocery?.dinner, houseDay(now), panel?.blocks.map?.weather, now, panel?.blocks.pensieve?.people, panel?.blocks.calendar?.countdowns);
 
+  // The look pack the house wears, if any (docs/LOOK-PACKS.md): its colours and assistant go on here,
+  // its pictures reach their places through LookPackContext.
+  const pack = panel?.blocks.map?.look_pack ?? null;
+  useWornPack(pack);
+  const packWall = pack?.pictures['background.wall'];
   return (
+      <LookThemeContext.Provider value={season.theme}>
+      <LookPackContext.Provider value={pack?.pictures ?? NO_PICTURES}>
       <WallHoldContext.Provider value={hold}>
       <WallFacesProvider people={panel?.blocks.pensieve?.people}>
       <div
@@ -271,7 +288,11 @@ function WallStage() {
         data-wall-pat={pat.phase}
         data-places={placesOn.length ? placesOn.join(' ') : undefined}
         data-season={season.name}
-        style={{ transform: `translate(-50%, -50%) scale(${scale})` }}
+        data-pack={pack ? pack.id : undefined}
+        style={{
+          transform: `translate(-50%, -50%) scale(${scale})`,
+          ...(packWall ? { backgroundImage: `url("${packWall}")`, backgroundSize: 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' } : {}),
+        }}
       >
         {view === 'home'
           ? (
@@ -286,6 +307,7 @@ function WallStage() {
               under={memories !== null}
               pat={<PatButton />}
               places={placesOn}
+              onChanged={reload}
             />
           )
           : (
@@ -296,6 +318,7 @@ function WallStage() {
               under={memories !== null}
             />
           )}
+        {view === 'home' ? <PackCharacters /> : null}
         {/* The Daily Burrow (lane F): a layer over the home board, only on home with the viewer closed, under Pat and the timers. */}
         {FRONT_PAGE_READY && view === 'home' && !memories
           ? <FrontPage panel={panel} now={now} lost={lost} patActive={pat.active} openPhoto={openMemories} />
@@ -309,5 +332,7 @@ function WallStage() {
       </div>
       </WallFacesProvider>
       </WallHoldContext.Provider>
+      </LookPackContext.Provider>
+      </LookThemeContext.Provider>
   );
 }

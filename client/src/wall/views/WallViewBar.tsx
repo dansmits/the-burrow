@@ -5,6 +5,7 @@
  * is at least 96 px tall and 64 px wide (ISC-4), and the page shown is told by
  * a word mark ("showing") and a shape (the underline), never by colour alone.
  */
+import { LookGlyph } from '../look/LookGlyph.tsx';
 import type { ReactNode } from 'react';
 import type { WallDoor } from '../contract.ts';
 
@@ -15,12 +16,10 @@ export const WALL_VIEW_TITLE: Record<WallDoor, { title: string; sub: string }> =
 };
 
 export function WallDoorIcon({ door }: { door: WallDoor | 'home' }) {
+  if (door !== 'home') return <LookGlyph name={door} on="ground" size={56} className="wall-door-icon" />;
   return (
     <svg className="wall-door-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
-      {door === 'day' ? <><rect x="7" y="10" width="34" height="31" rx="4" /><path d="M7 19h34M16 6v8M32 6v8M15 27h6M27 27h6M15 34h6" /></>
-        : door === 'family' ? <><path d="M24 40S7 30 7 18a9 9 0 0 1 17-4 9 9 0 0 1 17 4c0 12-17 22-17 22z" /><path d="M17 22l5 5 9-10" /></>
-        : door === 'house' ? <><path d="M6 23L24 8l18 15M11 20v20h26V20M20 40V29h8v11" /><path d="M33 12V8" /></>
-        : <><path d="M30 10L16 24l14 14" /><path d="M17 24h24" /></>}
+      <path d="M30 10L16 24l14 14" /><path d="M17 24h24" />
     </svg>
   );
 }

@@ -117,6 +117,16 @@
   --pat-hud-line-3:    rgba(111,224,255,.18);
   --pat-hud-amber:     #f5b83d;
   --pat-hud-glow:      rgba(57,198,240,.55);
+  /* The three-fairy orb (Briar Rose): a gold core and three lights, rose, leaf and sky, that circle it. */
+  --pat-fae-core-1:    #fff8e6;
+  --pat-fae-core-2:    #ffd98a;
+  --pat-fae-core-3:    rgba(201,154,46,.4);
+  --pat-fae-glow:      rgba(255,217,138,.55);
+  --pat-fae-orbit:     rgba(255,217,138,.35);
+  --pat-fae-wing:      rgba(255,255,255,.7);
+  --pat-fae-rose:      #ff7fb3;
+  --pat-fae-leaf:      #7de39a;
+  --pat-fae-sky:       #7fc0ff;
 
   /* The wall's kit (run ISA wall-kit, approved mockups beats-1 and beats-4).
      The same in every look: the note is written on cream paper and Burrow Koin is gold in
@@ -157,6 +167,44 @@
      parchment paints its own background); --map-ink also letters the room names. */
   --map-ink:      #3a2213;                 /* walls, doors, stairs, the ribbons and the names */
   --map-ink-fine: #6a4528;                 /* furniture and fine detail; decoration, never text */
+  /* The look's graphics beside a button's words (approved mockup icons v3, 2026-12-15): a solid
+     shape filled from a light stop to a dark one, never a badge behind it. Every look but the
+     three below draws in its own accent on a card and its own gold on the ground. */
+  --glyph-card-hi:   var(--accent);
+  --glyph-card-lo:   var(--ink);
+  --glyph-ground-hi: var(--on-accent);
+  --glyph-ground-lo: var(--gold);
+  /* Workshop: the Jarvis orb's hologram, a translucent cyan with a lit edge and a glow. */
+  --glyph-holo-1: rgba(191,244,255,.95);
+  --glyph-holo-2: rgba(63,207,255,.55);
+  --glyph-holo-3: rgba(26,127,176,.35);
+  --glyph-holo-edge: #7fe6ff;
+  --glyph-holo-glow: #3fcfff;
+  /* Backyard: sunshine yellow inside a navy outline, a cartoon's bold line. */
+  --glyph-yard-fill: #ffc53d;
+  --glyph-yard-edge: #1b2d4d;
+  --glyph-yard-cloud: #fbfdff;  /* Backyard's weather: a white cloud and blue rain */
+  --glyph-yard-rain:  #3f97f2;
+  /* The weather marks on Everyday and the seasons (approved weather-marks v2): their own colours on every accent look */
+  --glyph-wx-sun-hi: #ffe27a;  --glyph-wx-sun-lo: #f39a1e;  --glyph-wx-sun-edge: #c7650c;
+  --glyph-wx-moon-hi: #fff6cf; --glyph-wx-moon-lo: #f2c94c; --glyph-wx-moon-edge: #b8871a;
+  --glyph-wx-cloud-hi: #ffffff; --glyph-wx-cloud-lo: #a9bccf; --glyph-wx-cloud-edge: #5b7088;
+  --glyph-wx-cloud-dark-hi: #c9d4e0; --glyph-wx-cloud-dark-lo: #6c7f95;
+  --glyph-wx-rain-hi: #7cc4ff; --glyph-wx-rain-lo: #1f6fd1;
+  --glyph-wx-snow: #8fd3ff;
+  --glyph-wx-bolt-hi: #fff07a; --glyph-wx-bolt-lo: #f5a316; --glyph-wx-bolt-edge: #b86a00;
+  --glyph-wx-wind: #5e9fd6;
+  --glyph-wx-fog: #8a9bad;
+  /* Briar Rose: the gown's pinks, a gold edge, a pale gem, and gold sparkles. */
+  --glyph-gown-1: #ffd3e5;
+  --glyph-gown-2: #f38bb6;
+  --glyph-gown-3: #c94c84;
+  --glyph-trim-1: #fff4cf;
+  --glyph-trim-2: #e2b355;
+  --glyph-trim-3: #a87a1f;
+  --glyph-trim-4: #f6d98a;
+  --glyph-gem:    #fff0a8;
+  --glyph-gown-shadow: rgba(140,29,82,.55);
 }
 
 /* ---------------- BASE ---------------- */
@@ -650,6 +698,83 @@
   --yard-cloud:    rgba(255,255,255,.12);
   --yard-grass:    #3f9a54;
   --yard-grass-2:  #2f7a47;
+}
+
+/* ---------------- BRIAR ROSE ----------------
+   A fairytale evening, princess style, after the pink gown (approved mockup
+   var/mockup-theme-fairytale.html): a deep plum ground with stars, blush cards
+   with a gold keyline, rose for actions, the gown's layered pink hem along the
+   foot of the wall, and the three-fairy orb. Original drawing; public domain tale. */
+:root[data-theme="fairytale"],
+[data-theme-preview="fairytale"] {
+  /* The house name and the assistant's word, in script (approved mockup). Installed faces only:
+     Snell Roundhand on an iPad or Mac, Z003 (URW's Chancery, beside the P052 the wall's serif
+     already counts on) on a Linux kiosk. */
+  --wall-script: 'Great Vibes', 'Parisienne', 'Pinyon Script', 'Snell Roundhand', 'Apple Chancery', Z003, 'URW Chancery L', cursive;
+  --bg:         #5a1d4c;   /* plum evening */
+  --bg-2:       #2e0c2a;
+
+  --surface:    #fff7fa;   /* blush */
+  --surface-2:  #ffe6ef;
+  --surface-3:  #fcc8dc;
+
+  --line:       #d9a84a;   /* gold trim */
+  --line-soft:  #f6c3d7;
+
+  --ink:        #4a1438;
+  --ink-2:      #7d3f68;
+  --ink-3:      #c08aa8;   /* decoration only, never text */
+
+  --on-bg:      #fff7fa;
+  --on-bg-2:    #ffd6e7;
+  --on-bg-3:    #e7a9c6;
+  --on-accent:  #ffe3a3;   /* pale gold */
+  --on-ok:      #c9f0d2;
+
+  --accent:     #c2356f;   /* rose */
+  --accent-ink: #a82c61;
+  --accent-2:   #3f8a5c;   /* leaf */
+  --gold:       #d9a84a;
+  --gold-ink:   #7d5a10;
+  --disabled-bg: #fcc8dc;
+  --disabled-ink: #7d3f68;
+  --disabled-line: #7d5a10;
+
+  --cal-family:    #3f8a5c;
+  --cal-work:      #a82c61;
+  --cal-today:     #7d5a10;
+  --on-cal-family: #c9f0d2;
+  --on-cal-work:   #ffd6e7;
+  --on-cal-today:  #ffe3a3;
+
+  --glow:       rgba(255,227,163,.26);
+  --glow-2:     rgba(214,66,127,.22);
+  --backdrop:   rgba(46,12,42,.82);
+  --shadow:     0 12px 32px rgba(46,12,42,.5);
+  --shadow-sm:  0 3px 10px rgba(46,12,42,.35);
+
+  --candle:      #ffe3a3;
+  --candle-halo: rgba(255,227,163,.32);
+  --wash:        rgba(245,163,196,.18);
+  --parch-stain: rgba(192,138,168,.08);
+
+  /* ornament: starlight flecks, a pale-gold foil, a book-face serif */
+  --wall-foil:    #ffe3a3;
+  --wall-speck-1: rgba(255,247,250,.12);
+  --wall-speck-2: rgba(255,247,250,.08);
+  --wall-speck-3: rgba(255,247,250,.05);
+  --wall-serif:   'Cormorant Garamond', 'EB Garamond', 'Palatino Linotype', 'URW Palladio L', Georgia, serif;
+  --pat-door-1:    #8a2e6e;
+  --pat-door-2:    #3a0f33;
+  /* the evening: a rosier sky at the top, its stars, and the gown's hem along the foot */
+  --rose-sky:     #7a2d66;
+  --rose-blush:   rgba(245,163,196,.30);
+  --rose-star:    rgba(255,255,255,.7);
+  --rose-star-2:  rgba(255,217,138,.7);
+  --gown-1:       #fbd3e3;
+  --gown-2:       #f5a3c4;
+  --gown-3:       #e57aa6;
+  --gown-4:       #c94c84;
 }
 
 /* ---------------- SPRING ----------------

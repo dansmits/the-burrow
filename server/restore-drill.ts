@@ -428,13 +428,17 @@ const CARRIED_COLUMNS: Record<string, readonly string[]> = {
   draft_sets: ['id', 'reference', 'payload', 'status', 'created_by', 'created_at', 'updated_at'],
   ai_settings: ['key', 'value'],
   // Dinner, one line a day (wall beats Skylight F10): grocery/dinner.md carries every column, the setter by name.
-  grocery_dinners: ['day', 'dish', 'via', 'set_by', 'set_at'],
+  grocery_dinners: ['day', 'dish', 'via', 'set_by', 'set_at', 'cook', 'cook_id'],
+  // The dinner board: grocery/dinner.md also carries each dish's remembered list, every column.
+  grocery_dish_needs: ['dish_key', 'norm_name', 'name', 'position', 'created_at'],
   // Faces (wall beats Skylight F1): pensieve/faces.json carries the chosen face id and the listed names.
   pensieve_faces: ['person_id', 'names'],
   // The night hours (wall beats Skylight F5): pensieve/front.json carries both times, the setter by username and when.
   pensieve_front: ['rest_from', 'wake_at', 'set_by', 'set_at'],
   // The house's theme: map/look.json carries the choice, the Christmas look and when it was set.
   map_look: ['choice', 'christmas_look', 'updated_at'],
+  // Look packs: map/look-packs.json carries every column, each pack named by its id, its pictures by media id.
+  map_look_packs: ['id', 'name', 'base', 'tokens', 'assistant', 'images', 'worn', 'installed_at'],
   // Countdowns (wall beats Skylight F4): calendar/countdowns.json carries every column, its people by username.
   calendar_countdowns: ['id', 'kind', 'event_id', 'name', 'day', 'added_by', 'via'],
   calendar_countdown_hidden: ['kind', 'person_id', 'day', 'hidden_by'],
@@ -687,8 +691,20 @@ function dinnersOf(db: DB, columns: string[]): Map<string, Fields> {
   const names = new Map(db.query<{ id: string; name: string }, []>('SELECT id, name FROM users').all().map((row) => [row.id, row.name]));
   return keyed(
     db.query<Row, []>(`SELECT d.day AS "@day", ${selected('d', columns)} FROM grocery_dinners d ORDER BY d.day`).all()
-      .map((row) => ({ ...row, set_by: names.get(String(row.set_by)) ?? row.set_by })),
+      .map((row) => ({
+        ...row,
+        set_by: names.get(String(row.set_by)) ?? row.set_by,
+        ...(Object.hasOwn(row, 'cook_id') ? { cook_id: row.cook_id === null ? null : names.get(String(row.cook_id)) ?? row.cook_id } : {}),
+      })),
     (row) => String(row['@day']),
+  );
+}
+
+/** What each dish needs (the dinner board), one row per dish and thing. */
+function dishNeedsOf(db: DB, columns: string[]): Map<string, Fields> {
+  return keyed(
+    db.query<Row, []>(`SELECT n.dish_key || ' / ' || n.norm_name AS "@need", ${selected('n', columns)} FROM grocery_dish_needs n ORDER BY n.dish_key, n.norm_name`).all(),
+    (row) => String(row['@need']),
   );
 }
 
@@ -703,6 +719,11 @@ function facesOf(db: DB, columns: string[]): Map<string, Fields> {
 /** The house's night hours (wall beats Skylight F5), its one row, the setter by name. */
 function lookOf(db: DB, columns: string[]): Map<string, Fields> {
   return keyed(db.query<Row, []>(`SELECT 'look' AS "@row", ${selected('l', columns)} FROM map_look l`).all(), () => 'look');
+}
+
+/** The house's look packs, each named by its id. */
+function packsOf(db: DB, columns: string[]): Map<string, Fields> {
+  return keyed(db.query<Row, []>(`SELECT p.id AS "@pack", ${selected('p', columns)} FROM map_look_packs p ORDER BY p.id`).all(), (row) => String(row['@pack']));
 }
 
 function frontOf(db: DB, columns: string[]): Map<string, Fields> {
@@ -837,9 +858,11 @@ export function contentDifferences(a: DB, b: DB, sides: Sides = LIVE_AND_RESTORE
     ...both('draft_sets', draftSetsOf),
     ...both('ai_settings', aiSettingsOf),
     ...both('grocery_dinners', dinnersOf),
+    ...(hasTable(a, 'grocery_dish_needs') && hasTable(b, 'grocery_dish_needs') ? both('grocery_dish_needs', dishNeedsOf) : []),
     ...(hasTable(a, 'pensieve_faces') && hasTable(b, 'pensieve_faces') ? both('pensieve_faces', facesOf) : []),
     ...(hasTable(a, 'pensieve_front') && hasTable(b, 'pensieve_front') ? both('pensieve_front', frontOf) : []),
     ...(hasTable(a, 'map_look') && hasTable(b, 'map_look') ? both('map_look', lookOf) : []),
+    ...(hasTable(a, 'map_look_packs') && hasTable(b, 'map_look_packs') ? both('map_look_packs', packsOf) : []),
     ...both('calendar_countdowns', countdownsOf),
     ...both('calendar_countdown_hidden', countdownHidesOf),
     ...GUIDED_TABLES.flatMap(table => both(table, (db, columns) => guidedOf(db, table, columns))),

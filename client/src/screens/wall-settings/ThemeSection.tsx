@@ -6,13 +6,14 @@
  * Christmas all year. An open wall wears the new theme on its next read,
  * within a minute; this page wears it straight away.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { call } from '../../api.ts';
 import { createAnswerOrder, type AnswerOrder } from '../../answer-order.ts';
 import { LOOKS, type LookId, type SeasonPayload } from '../../../../shared/christmas.ts';
 import { HOUSE_THEME_OPTIONS, type HouseThemeChoice } from '../../../../shared/themes.ts';
 // Types only from sections.ts: it imports this file, so a value from it would be read before it exists.
 import type { WallSettingsSectionProps } from './sections.ts';
+import { LookPacks } from './LookPacks.tsx';
 import './theme-section.css';
 
 export const READY: boolean = true;
@@ -20,7 +21,7 @@ export const READY: boolean = true;
 export const THEME_PATH = '/api/m/map/look';
 
 /** What the Burrow answers: the choice, the Christmas look, and what the house wears today. */
-export type ThemePage = { choice: HouseThemeChoice; christmas_look: LookId; today: SeasonPayload };
+export type ThemePage = { choice: HouseThemeChoice; christmas_look: LookId; today: SeasonPayload; pack?: { id: string; name: string } };
 
 /** The order Automatic walks through the year, for its little preview. */
 const AUTO_STRIPES = ['base', 'spring', 'summer', 'fall', 'halloween', 'christmas'] as const;
@@ -53,6 +54,7 @@ export function todayWords(page: ThemePage): string {
   const name = HOUSE_THEME_OPTIONS.find((option) => option.id === page.today.name)?.name ?? 'Everyday';
   const look = page.today.name === 'christmas' ? LOOKS.find((entry) => entry.id === page.christmas_look)?.name : undefined;
   const wears = look ? `${name} (${look})` : name;
+  if (page.pack) return `The house wears the look pack ${page.pack.name}, on ${wears}. Stop wearing it below to go back to this choice.`;
   return page.choice === 'auto' ? `Automatic is on: today the house wears ${wears}.` : `The house wears ${wears} every day.`;
 }
 
@@ -63,10 +65,12 @@ export type ThemeViewProps = {
   onPick: (choice: HouseThemeChoice) => void;
   onLook: (look: LookId) => void;
   onBack: () => void;
+  /** The look packs card, drawn under the Christmas look (LookPacks.tsx); left out in a test of the picker alone. */
+  packs?: ReactNode;
 };
 
 /** The page as drawn from its state; ThemeSection below holds the state and talks to the Burrow. */
-export function ThemeView({ page, problem, busy, onPick, onLook, onBack }: ThemeViewProps) {
+export function ThemeView({ page, problem, busy, onPick, onLook, onBack, packs }: ThemeViewProps) {
   return (
     <section className="wall-settings theme-page" aria-label="Theme">
       <div className="theme-bar">
@@ -106,6 +110,7 @@ export function ThemeView({ page, problem, busy, onPick, onLook, onBack }: Theme
               ))}
             </div>
           </div>
+          {packs ?? null}
           <p className="theme-note">It saves as you tap. An open wall changes within a minute.</p>
         </>
       )}
@@ -120,14 +125,20 @@ export function ThemeSection({ go }: WallSettingsSectionProps) {
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
 
+  // Read again when a look pack is worn or taken off, since that changes what the house wears today.
+  const [reads, setReads] = useState(0);
   useEffect(() => {
     let live = true;
     const asked = order.ask();
     call<ThemePage>(THEME_PATH)
-      .then((answer) => { if (live && order.show(asked)) setPage(answer); })
+      .then((answer) => {
+        if (!live || !order.show(asked)) return;
+        setPage(answer);
+        if (reads > 0) document.documentElement.dataset.theme = answer.today.theme;
+      })
       .catch((error: unknown) => { if (live && order.current(asked)) setProblem(error instanceof Error && error.message ? error.message : 'The Burrow did not answer. Try again.'); });
     return () => { live = false; };
-  }, [order]);
+  }, [order, reads]);
 
   async function save(choice: HouseThemeChoice, look: LookId) {
     setBusy(true);
@@ -155,6 +166,7 @@ export function ThemeSection({ go }: WallSettingsSectionProps) {
       onPick={(choice) => { if (page) void save(choice, page.christmas_look); }}
       onLook={(look) => { if (page) void save(page.choice, look); }}
       onBack={() => go('/wall-settings')}
+      packs={<LookPacks onWorn={() => setReads((n) => n + 1)} />}
     />
   );
 }

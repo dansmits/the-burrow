@@ -1,16 +1,20 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useContext, useLayoutEffect, useRef } from 'react';
+import { LookThemeContext, scriptLook } from '../look/LookGlyph.tsx';
 import type { MapWeather } from '../../api.ts';
 import { houseClock } from './header.ts';
 import { houseShortDate } from '../timers/model.ts';
 import { TimerPills } from '../timers/Timers.tsx';
 import type { WallPlaceId } from './places.ts';
 import { HeaderWeather } from '../weather/HeaderWeather.tsx';
+import { IntercomButton, useIntercom } from '../intercom/Intercom.tsx';
 import { HeaderRoomGate, useHeaderRoom } from '../weather/HeaderRoom.tsx';
 import { TimerControl } from '../timer-start/TimerControl.tsx';
 
 /** The header word as drawn: the house title in capitals, THE BURROW when there is none. */
-export function wallTitleText(title?: string): string {
-  return (title?.trim() || 'The Burrow').toUpperCase();
+export function wallTitleText(title?: string, script = false): string {
+  const text = title?.trim() || 'The Burrow';
+  // A script look writes the name as the family wrote it: a script face in capitals reads badly.
+  return script ? text : text.toUpperCase();
 }
 
 /** The word the header row was laid out for: a wider title is scaled down to its width. */
@@ -101,14 +105,19 @@ export function WallHeader(props: WallHeaderProps) {
 
 function WallHeaderRow({ now, lost, weather, places = [], title }: WallHeaderProps) {
   const clock = houseClock(now);
+  const script = scriptLook(useContext(LookThemeContext));
   const room = useHeaderRoom();
   const timers = room.timers;
   const weatherOn = places.includes('weather') && room.weather && !(lost && timers);
   const dateUnder = weatherOn && timers && !lost;
+  // The intercom's CALL pill (approved mockup wall-next, frame D): only while the house has intercom rooms,
+  // and not beside running timers or a lost notice, where the header has no room. With it the date is short.
+  const intercom = useIntercom();
+  const callOn = intercom !== null && !timers && !lost;
   return (
     <header className="wall-header" data-wall-card="header">
       <div className="wall-word">
-        <WallTitle text={wallTitleText(title)} />
+        <WallTitle text={wallTitleText(title, script)} />
         {lost
           ? <small className="wall-lost" role="alert"><span className="wall-lost-mark" aria-hidden="true">!</span>{lost}</small>
           : <small>{dateUnder ? clock.date : 'FAMILY PORTAL'}</small>}
@@ -116,8 +125,9 @@ function WallHeaderRow({ now, lost, weather, places = [], title }: WallHeaderPro
       {timers ? <TimerPills /> : null}
       {places.includes('timer') ? <div className="wall-place" data-place="timer"><TimerControl /></div> : null}
       {weatherOn ? <div className="wall-place" data-place="weather"><HeaderWeather weather={weather} now={now} /></div> : null}
+      {callOn ? <IntercomButton intercom={intercom} /> : null}
       <div className="wall-when">
-        {dateUnder ? null : <div className="wall-date">{timers ? houseShortDate(now) : clock.date}</div>}
+        {dateUnder ? null : <div className="wall-date">{timers || callOn ? houseShortDate(now) : clock.date}</div>}
         <div className="wall-clock">{clock.time}<span>{clock.half}</span></div>
       </div>
     </header>

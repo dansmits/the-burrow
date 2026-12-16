@@ -27,9 +27,11 @@ import {
   accountEmail,
   getEvent,
   GoogleError,
+  listCalendars,
   listEvents,
   type GoogleEvent,
 } from './google.ts';
+import { markSourceError, recordCalendarList, visibleSources } from './sources.ts';
 import { dayOf, shiftDay, startOfDay, tz } from './time.ts';
 import { FEED_IDS, type CalendarFeedId } from './types.ts';
 import { keepWindow, missingTracked, type Fetched, type KeepInput } from './write/keep.ts';
@@ -82,6 +84,8 @@ export type EventRow = {
   start_date: string | null;
   end_date: string | null;
   updated_at: string;
+  /** The extra calendar (calendar_sources) it came from; null or absent for the feed's own. */
+  source?: string | null;
 };
 
 /** An event with no title is not a mystery; it is Google's own '(No title)'. */
@@ -173,6 +177,7 @@ export function replaceWindow(
   rows: EventRow[],
   at: number,
   keep?: KeepInput,
+  extra: EventRow[] = [],
 ): boolean {
   const stamp = new Date(at).toISOString();
   return db.transaction(() => {
@@ -199,6 +204,20 @@ export function replaceWindow(
       }
     }
 
+    // The ticked extra calendars' rows join after the feed's own. An event
+    // already on the feed's calendar (an invitation both people hold) has the
+    // same Google id, and is shown once, from the feed's own calendar.
+    if (extra.length > 0) {
+      const seen = new Set(rows.map((r) => r.id));
+      const added: EventRow[] = [];
+      for (const row of extra) {
+        if (seen.has(row.id)) continue;
+        seen.add(row.id);
+        added.push(row);
+      }
+      rows = [...rows, ...added];
+    }
+
     db.query('DELETE FROM calendar_events WHERE feed_id = ?').run(feed);
     // OR REPLACE because Google can send the same instance twice: `events.list`
     // pages are each their own snapshot, so an event edited between page 1 and
@@ -210,8 +229,8 @@ export function replaceWindow(
     const insert = db.query(
       `INSERT OR REPLACE INTO calendar_events
          (id, feed_id, title, location, all_day, start_at, end_at,
-          start_date, end_date, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          start_date, end_date, updated_at, source)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     for (const row of rows) {
       insert.run(
@@ -225,6 +244,7 @@ export function replaceWindow(
         row.start_date,
         row.end_date,
         row.updated_at,
+        row.source ?? null,
       );
     }
     db.query(
@@ -263,6 +283,37 @@ function markDisconnected(db: DB, feed: CalendarFeedId, message: string, at: num
             next_attempt_at = NULL, updated_at = ?
       WHERE id = ? AND state <> 'paused'`,
   ).run(message, stamp, feed);
+}
+
+/**
+ * The ticked extra calendars' events (feat/calendar-picker). The calendar
+ * list is refreshed first, so a calendar newly shared with the account shows
+ * up in the Keeper on the next sync. One calendar that fails is noted on its
+ * own row and skipped; it never fails the feed, whose own calendar is the
+ * one the house was set up with.
+ */
+async function extraRows(db: DB, feed: CalendarFeedId, token: string, mainId: string, window: SyncWindow, at: number): Promise<EventRow[]> {
+  try {
+    recordCalendarList(db, feed, mainId, await listCalendars(token), at);
+  } catch (error) {
+    // A token that can read events can read the list; a list that fails is Google having a moment.
+    if (!(error instanceof GoogleError)) throw error;
+  }
+  const out: EventRow[] = [];
+  for (const source of visibleSources(db, feed)) {
+    try {
+      const items = await listEvents(token, source.calendarId, window);
+      for (const event of items) {
+        const row = toRow(feed, event);
+        if (row) out.push({ ...row, source: source.calendarId });
+      }
+      markSourceError(db, feed, source.calendarId, null, at);
+    } catch (error) {
+      if (!(error instanceof GoogleError)) throw error;
+      markSourceError(db, feed, source.calendarId, error.message, at);
+    }
+  }
+  return out;
 }
 
 /** One sync per feed at a time. A slow Google must not stack ticks. */
@@ -313,7 +364,9 @@ async function runSync(db: DB, feed: CalendarFeedId, at: number): Promise<SyncOu
     // The Keeper may have paused this feed while the request was in the air, in
     // which case nothing is written and the honest outcome is `paused` — not a
     // `synced` that quietly did nothing.
-    if (!replaceWindow(db, feed, rows, at, keep)) return { feed, result: 'paused' };
+    const extra = await extraRows(db, feed, grant.token, config.calendarId, window, at);
+
+    if (!replaceWindow(db, feed, rows, at, keep, extra)) return { feed, result: 'paused' };
     if (email) {
       db.query(
         "UPDATE calendar_feeds SET account_email = ? WHERE id = ? AND state <> 'paused'",

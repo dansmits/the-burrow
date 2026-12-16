@@ -27,10 +27,10 @@
  * idle return reads that before it leaves the board, and its renewals touch the
  * hold, which would otherwise lapse four minutes into a long sitting.
  *
- * Its name mark is the kit's painted `mark/note` for the jewel ground, drawn
- * by KitPicture in its 64 px box; with no such picture the box stays empty,
- * never a glyph, and THE NOTE says what the page is.
+ * Its name mark is the look's graphic (LookGlyph, approved icons v3 2026-12-15)
+ * for the jewel ground, in its 64 px box, and THE NOTE says what the page is.
  */
+import { LookGlyph } from '../look/LookGlyph.tsx';
 import {
   useEffect,
   useLayoutEffect,
@@ -42,8 +42,6 @@ import {
 } from 'react';
 import type { WallPanel } from '../contract.ts';
 import { useWallHold } from '../hold.ts';
-import { KitPicture } from '../kit/KitPicture.tsx';
-import type { KitLists } from '../kit/kit.ts';
 import { wallNoteBoard, type NoteBoard } from './board.ts';
 import {
   newNoteId,
@@ -76,11 +74,9 @@ export type WallNoteProps = {
   board?: NoteBoard;
   /** The note-in-use the idle return reads; the wall's own unless a test hands one in. */
   use?: NoteUse;
-  /** The kit's lists: KIT on the wall, a test's own lists in a test. */
-  kit?: KitLists;
 };
 
-export function WallNote({ panel, onHome, board: given, use: givenUse, kit }: WallNoteProps) {
+export function WallNote({ panel, onHome, board: given, use: givenUse }: WallNoteProps) {
   const board = given ?? wallNoteBoard();
   const use = givenUse ?? wallNoteUse();
   const state = useSyncExternalStore(board.subscribe, board.state, board.state);
@@ -248,7 +244,7 @@ export function WallNote({ panel, onHome, board: given, use: givenUse, kit }: Wa
           <span>CLOSE</span>
         </button>
         <div className="wall-note-name">
-          <span className="wall-note-name-mark" aria-hidden="true"><KitPicture place="mark" name="note" on="ground" size={64} kit={kit} /></span>
+          <span className="wall-note-name-mark" aria-hidden="true"><LookGlyph name="note" on="ground" size={64} /></span>
           <div>
             <h1>THE NOTE</h1>
             <p>THE FAMILY&rsquo;S OWN · IT STAYS UNTIL IT IS CLEARED</p>

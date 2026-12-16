@@ -1,0 +1,10 @@
+/* A worn look pack's characters (PackCharacters.tsx): fixed boxes on the
+   1920×1080 stage, the picture fitted inside, never a tap target. */
+.wall-pack-corner,
+.wall-pack-dock { position: absolute; z-index: 5; object-fit: contain; pointer-events: none; user-select: none; }
+/* Over the photo card's top right corner (its right edge is 1876 in both photo layouts),
+   below the header (which ends at 130), so it never covers the clock. */
+.wall-pack-corner { left: 1750px; top: 134px; width: 150px; height: 150px; object-position: right top; }
+/* Standing on the dock's top edge (868) above THE HOUSE door: from the bottom of the tasks
+   card's padding (its coin row ends near 812) to the door's top border, clear of its words. */
+.wall-pack-dock { left: 1500px; top: 822px; width: 320px; height: 76px; object-position: center bottom; }

@@ -15,10 +15,17 @@
    ============================================================ */
 
 /* ---------- the home board's Today card: tonight's dinner ---------- */
+/* A button since the dinner week (2026-12-15): it opens the week. It sits on the Today card, so --ink. */
 .wall-dinner {
   display: flex; align-items: center; gap: 14px;
-  width: 100%; height: 54px; min-width: 0; margin: 0;
+  width: 100%; height: 54px; min-width: 0; margin: 0; padding: 0; border: 0; background: none;
+  font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
   overflow: clip; color: var(--ink);
+}
+.wall-dinner:focus-visible { outline: 3px solid var(--gold-ink); outline-offset: 2px; }
+.wall-dinner-plan { flex: 1 1 auto; min-width: 0; font-size: 28px; font-style: italic; color: var(--ink-2); white-space: nowrap; overflow: clip; }
+.wall-dinner-more {
+  flex: none; font-size: 20px; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-ink); white-space: nowrap;
 }
 /* The kit's dinner mark, drawn by KitPicture at the box's size; with no such picture in the kit the box stays empty. */
 .wall-dinner-mark { flex: none; width: 50px; height: 50px; }
@@ -54,3 +61,162 @@
 .wall-day-dinner[data-on="card"] .wall-day-dinner-word { color: var(--gold-ink); }
 .wall-day-dinner[data-on="ground"] .wall-day-dinner-word { color: var(--on-bg-2); }
 .wall-day-dinner-dish { flex: 1 1 auto; min-width: 0; font-style: italic; overflow: clip; text-overflow: ellipsis; }
+
+/* ---------- the dinner week (approved mockup wall-next, frame C, 2026-12-15) ---------- */
+/* It paints its own card (--surface), so the --ink scale throughout. */
+.wall-dinner-sheet { position: absolute; inset: 0; z-index: 45; display: grid; place-items: center; pointer-events: auto; }
+.wall-dinner-backdrop {
+  position: absolute; inset: 0; margin: 0; padding: 0; border: 0; background: var(--backdrop);
+  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.wall-dinner-card {
+  position: relative; box-sizing: border-box; width: 1640px; height: 900px; padding: 22px 44px 34px;
+  display: flex; flex-direction: column; border-radius: 18px; overflow: clip; background: var(--surface); color: var(--ink);
+  box-shadow: 0 0 0 3px var(--line), 0 0 0 11px var(--wall-shade-3), 0 30px 70px var(--wall-shade-2);
+}
+/* Writing a day: room for the wall's keyboard (KEYBOARD_BOX, 1720 by 518). */
+.wall-dinner-card[data-editing="true"] { width: 1840px; height: 860px; padding: 18px 60px 24px; }
+.wall-dinner-head {
+  flex: none; display: flex; align-items: center; gap: 18px; height: 76px;
+  font: 700 30px var(--wall-serif); letter-spacing: .3em; text-transform: uppercase; color: var(--gold-ink);
+}
+.wall-dinner-title { flex: 1; white-space: nowrap; overflow: clip; }
+.wall-dinner-button {
+  flex: none; min-width: 140px; min-height: 64px; padding: 0 28px; border: 2px solid var(--line); border-radius: 999px;
+  background: var(--surface-2); color: var(--ink); font: 600 24px var(--wall-serif); letter-spacing: .12em; text-transform: uppercase;
+  cursor: pointer; touch-action: manipulation;
+}
+.wall-dinner-button.is-go { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.wall-dinner-button:disabled { opacity: .45; cursor: default; }
+.wall-dinner-sub { flex: none; margin: 0 0 18px; font-size: 24px; color: var(--ink-2); }
+.wall-dinner-problem { flex: none; margin: 0 0 12px; font-size: 24px; color: var(--accent-ink); }
+
+.wall-dinner-week { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+.wall-dinner-week > li { display: flex; min-width: 0; }
+.wall-dinner-day {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 18px 16px;
+  border: 2px solid var(--line-soft); border-radius: 18px; background: var(--surface-2); color: var(--ink);
+  font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; overflow: clip;
+}
+.wall-dinner-day[data-today="true"] { border: 4px solid var(--accent); background: var(--surface); }
+.wall-dinner-day > b { font-size: 22px; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; overflow: clip; }
+.wall-dinner-day > small { font-size: 20px; color: var(--ink-2); }
+.wall-dinner-day-dish { margin-top: 10px; font-size: 30px; line-height: 1.18; font-weight: 600; overflow-wrap: anywhere; }
+.wall-dinner-day-add {
+  margin-top: 10px; padding: 18px 8px; border: 2px dashed var(--line-soft); border-radius: 12px;
+  font-size: 22px; color: var(--ink-2); text-align: center;
+}
+
+.wall-dinner-field {
+  flex: none; display: flex; align-items: center; height: 86px; margin: 6px 0 14px; padding: 0 26px;
+  border: 2px solid var(--line); border-radius: 14px; background: var(--surface-2);
+  font-size: 40px; font-weight: 600; white-space: nowrap; overflow: clip;
+}
+.wall-dinner-field > i { flex: none; width: 3px; height: 48px; margin-left: 4px; background: var(--ink); }
+.wall-dinner-hint { font-weight: 400; font-style: italic; color: var(--ink-2); }
+.wall-dinner-picks { flex: none; display: flex; flex-wrap: nowrap; gap: 12px; margin-bottom: 18px; overflow: clip; }
+.wall-dinner-pick {
+  flex: none; min-height: 64px; max-width: 360px; padding: 0 24px; border: 2px solid var(--line); border-radius: 999px;
+  background: var(--surface-2); color: var(--ink); font: inherit; font-size: 24px; white-space: nowrap; overflow: clip; text-overflow: ellipsis;
+  cursor: pointer; touch-action: manipulation;
+}
+.wall-dinner-pick[aria-pressed="true"] { border-color: var(--accent); background: var(--surface); box-shadow: inset 0 0 0 2px var(--accent); }
+
+/* ---------- the dinner board (approved mockup dinner-board v1, 2026-12-15) ---------- */
+/* All of it on the sheet's own card (--surface), so the --ink scale throughout. */
+.wall-dinner-day-foot { margin-top: auto; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.wall-dinner-who { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 22px; color: var(--ink); }
+.wall-dinner-who > span:last-child { min-width: 0; white-space: nowrap; overflow: clip; text-overflow: ellipsis; }
+.wall-dinner-who[data-none="true"] { color: var(--ink-2); font-style: italic; }
+.wall-dinner-nobody { display: grid; place-items: center; border: 2px dashed var(--line); font-style: normal; font-size: 22px; color: var(--ink-2); background: none; box-shadow: none; }
+.wall-dinner-out { display: grid; place-items: center; padding: 4px; background: var(--surface); box-shadow: 0 0 0 2px var(--line); color: var(--ink); }
+.wall-dinner-needs { font-size: 20px; padding: 8px 12px; border-radius: 10px; background: var(--surface-3); color: var(--ink); }
+.wall-dinner-needs > b { color: var(--accent-ink); }
+.wall-dinner-needs[data-ok="true"] { background: none; padding-left: 0; color: var(--accent-2); }
+
+.wall-dinner-shop {
+  flex: none; margin-top: 18px; display: flex; align-items: center; gap: 22px; height: 96px; padding: 0 18px 0 28px;
+  border: 2px solid var(--line); border-radius: 16px; background: var(--surface-2);
+}
+.wall-dinner-shop-word { flex: none; font-size: 21px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--gold-ink); }
+.wall-dinner-shop-words { flex: 1; min-width: 0; font-size: 26px; white-space: nowrap; overflow: clip; text-overflow: ellipsis; }
+.wall-dinner-shop-words i { color: var(--ink-2); }
+.wall-dinner-shop[data-ok="true"] .wall-dinner-shop-words { color: var(--accent-2); }
+
+.wall-dinner-dishrow {
+  flex: none; display: flex; align-items: center; gap: 20px; height: 104px; margin: 4px 0 22px; padding: 0 18px 0 28px;
+  border: 2px solid var(--line); border-radius: 16px; background: var(--surface-2);
+}
+.wall-dinner-dishname { flex: 1; min-width: 0; font-size: 46px; font-weight: 700; white-space: nowrap; overflow: clip; text-overflow: ellipsis; }
+.wall-dinner-label {
+  flex: none; display: flex; align-items: baseline; gap: 16px; margin: 0 0 12px;
+  font-size: 21px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: var(--gold-ink);
+}
+.wall-dinner-label > span { font-size: 20px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--ink-2); }
+.wall-dinner-cooks { flex: none; display: grid; gap: 12px; margin-bottom: 26px; }
+.wall-dinner-cook {
+  min-width: 0; min-height: 96px; display: flex; align-items: center; gap: 10px; padding: 0 10px;
+  border: 2px solid var(--line-soft); border-radius: 16px; background: var(--surface-2); color: var(--ink);
+  font: inherit; font-size: 22px; cursor: pointer; touch-action: manipulation; overflow: clip;
+}
+.wall-dinner-cook > span:last-child { min-width: 0; white-space: nowrap; overflow: clip; text-overflow: ellipsis; }
+.wall-dinner-cook[aria-pressed="true"] { border: 4px solid var(--accent); padding: 0 8px; background: var(--surface); font-weight: 700; }
+.wall-dinner-cook:disabled { cursor: default; }
+
+.wall-dinner-items { flex: 1; min-height: 0; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 14px; overflow: clip; }
+.wall-dinner-item {
+  min-height: 72px; display: flex; align-items: center; gap: 12px; padding: 0 24px 0 16px;
+  border: 2px solid var(--accent); border-radius: 999px; background: var(--surface); color: var(--ink);
+  font: inherit; font-size: 26px; cursor: pointer; touch-action: manipulation;
+}
+.wall-dinner-item small { font-size: 20px; font-style: italic; color: var(--ink-2); }
+.wall-dinner-item-mark {
+  flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%;
+  font-size: 24px; font-weight: 700; background: var(--accent); color: var(--on-accent);
+}
+.wall-dinner-item[data-need="have"] { border-color: var(--line-soft); background: var(--surface-2); color: var(--ink-2); }
+.wall-dinner-item[data-need="have"] .wall-dinner-item-mark { background: none; border: 2px solid var(--line-soft); }
+.wall-dinner-item[data-need="have"] .wall-dinner-item-name { text-decoration: line-through; }
+.wall-dinner-item[data-need="listed"] { border-color: var(--accent-2); background: var(--surface-2); cursor: default; }
+.wall-dinner-item[data-need="listed"] .wall-dinner-item-mark { background: var(--accent-2); color: var(--on-ok); }
+.wall-dinner-item[data-need="new"] { border: 2px dashed var(--line); background: none; color: var(--ink-2); }
+.wall-dinner-item[data-need="new"] .wall-dinner-item-mark { background: none; border: 2px dashed var(--line); color: var(--ink-2); }
+.wall-dinner-none {
+  flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 18px; padding: 26px 30px;
+  border: 2px dashed var(--line-soft); border-radius: 18px; font-size: 26px; line-height: 1.35; color: var(--ink-2); overflow: clip;
+}
+.wall-dinner-none b { color: var(--ink); }
+.wall-dinner-foot {
+  flex: none; margin-top: 16px; display: flex; align-items: center; gap: 22px; height: 96px; padding: 0 18px 0 28px;
+  border: 2px solid var(--line); border-radius: 16px; background: var(--surface-2);
+}
+.wall-dinner-foot-words { flex: 1; min-width: 0; font-size: 25px; white-space: nowrap; overflow: clip; text-overflow: ellipsis; }
+.wall-dinner-foot[data-ok="true"] .wall-dinner-foot-words { color: var(--accent-2); }
+.wall-dinner-picks-none { align-self: center; font-size: 22px; }
+.wall-dinner-pick[data-dinner="forget"] > span { margin-left: 6px; color: var(--accent-ink); }
+
+/* ---------- suggestions on the item keyboard (approved mockup dinner-suggest, 2026-12-15) ---------- */
+.wall-dinner-picks-lead { flex: none; align-self: center; margin-right: 4px; font-size: 24px; white-space: nowrap; }
+.wall-dinner-pick[data-dinner="suggest"] { border-style: dashed; }
+.wall-dinner-pick[data-dinner="suggest"] b { font-weight: 700; }
+.wall-dinner-pick-plus { margin-right: 8px; color: var(--accent); font-weight: 700; }
+.wall-dinner-pick[data-fresh="true"] { background: var(--surface); box-shadow: inset 0 0 0 3px var(--gold); }
+
+.wall-dinner-list { flex: 1; min-height: 0; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 14px; overflow: clip; }
+.wall-dinner-list > li {
+  display: grid; grid-template-columns: 300px 420px minmax(0, 1fr); align-items: center; gap: 20px; min-height: 76px; padding: 10px 24px;
+  border: 2px solid var(--line-soft); border-radius: 14px; background: var(--surface-2); font-size: 24px;
+}
+.wall-dinner-list > li > b { font-size: 22px; letter-spacing: .1em; text-transform: uppercase; }
+.wall-dinner-list-dish { font-weight: 600; white-space: nowrap; overflow: clip; text-overflow: ellipsis; }
+.wall-dinner-list-items { color: var(--ink); overflow-wrap: anywhere; }
+
+/* "Added 3 to the grocery list": above the card's foot, gone after a few seconds. */
+.wall-dinner-added {
+  position: absolute; left: 50%; bottom: 40px; z-index: 1; transform: translateX(-50%); margin: 0; padding: 16px 30px;
+  border-radius: 999px; background: var(--accent-2); color: var(--on-ok); font-size: 26px; font-weight: 600; pointer-events: none;
+  box-shadow: 0 10px 30px var(--wall-shade-2);
+}
+
+/* The Today line's cook: their mark before THE WEEK ▸ (the name is in the button's words). */
+.wall-dinner-cookmark { flex: none; display: flex; }

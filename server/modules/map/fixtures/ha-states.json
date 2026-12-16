@@ -960,7 +960,9 @@
       "friendly_name": "Home Weather",
       "temperature": 72,
       "temperature_unit": "°F",
+      "apparent_temperature": 70,
       "humidity": 45,
+      "uv_index": 4,
       "wind_speed": 6,
       "wind_speed_unit": "mph",
       "attribution": "Sample Weather Service"

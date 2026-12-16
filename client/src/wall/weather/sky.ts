@@ -4,10 +4,9 @@
  * (DayForecast) and the front page (lane F imports `currentWeather`).
  *
  * The Burrow's server sends Home Assistant's own sky names (`partlycloudy`,
- * `lightning-rainy`); the wall says them as a word and names the painted mark
- * for each. The mark is the kit's painted `wx/<mark>` (`kit.ts`), drawn by
- * KitPicture; a kit without it leaves the mark's box empty at its size, and the
- * word always carries the sky (no state is told by a picture or a colour alone).
+ * `lightning-rainy`); the wall says them as a word and names the mark for
+ * each, which the look draws (WeatherMark); the word always carries the sky
+ * (no state is told by a picture or a colour alone).
  *
  * The wall checks the age of a reading and of the forecast itself, against its
  * own clock: a panel held while the house was unreachable must not keep calling

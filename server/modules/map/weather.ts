@@ -33,13 +33,28 @@ import {
   type HAState,
   type HomeAssistantClient,
 } from '../../ha.ts';
-import { demoWeatherForecastDays, isMapDemo } from '../../demo/index.ts';
+import { demoWeatherForecastDays, demoWeatherForecastHours, isMapDemo } from '../../demo/index.ts';
 import { houseTimeZone } from '../calendar/time.ts';
 
 export const READY: boolean = true;
 
 /** One day ahead, as the wall draws it: shaped like `MapWeatherDay` in `client/src/api.ts`. */
-export type WeatherDayView = { day: string; condition: string; high: number | null; low: number | null };
+export type WeatherDayView = { day: string; condition: string; high: number | null; low: number | null; rain?: number };
+
+/** One hour ahead, for the weather sheet: shaped like `MapWeatherHour` in `client/src/api.ts`. */
+export type WeatherHourView = { at: string; condition: string; temperature: number | null; rain?: number };
+
+/**
+ * The rest of the reading now, for the weather sheet (2026-12-15): each key only
+ * when the house gives it. Sunrise and sunset are `sun.sun`'s next ones.
+ */
+export type WeatherDetailView = {
+  feels_like?: number; humidity?: number; wind?: number; wind_unit?: string; uv?: number;
+  sunrise?: string; sunset?: string;
+};
+
+/** The most hours the sheet is handed, this hour first. */
+export const FORECAST_HOURS = 8;
 
 /** The wall's weather: shaped like `MapWeather` in `client/src/api.ts`. */
 export type WeatherView = {
@@ -51,6 +66,10 @@ export type WeatherView = {
    * (ISC-32), as it rechecks the reading now.
    */
   forecast_at: string | null;
+  /** The next hours, when the house's provider gives an hourly forecast; absent otherwise. */
+  hours?: WeatherHourView[];
+  /** Feels-like, humidity, wind, UV, sunrise and sunset, when the house gives any. */
+  detail?: WeatherDetailView;
 };
 
 /** Weather older than this is not current (ISC-32). */
@@ -86,13 +105,13 @@ export function weatherEntity(env: Record<string, string | undefined> = process.
 
 // ---------------------------------------------------------------- the forecast, kept in memory
 
-type Held = { entity: string; days: HAForecastDay[]; fetchedAt: number | null; triedAt: number | null; ok: boolean; reading?: Promise<void> };
+type Held = { entity: string; days: HAForecastDay[]; hours: HAForecastDay[]; fetchedAt: number | null; triedAt: number | null; ok: boolean; reading?: Promise<void> };
 const held = new WeakMap<HomeAssistantClient, Held>();
 
 function heldFor(client: HomeAssistantClient, entity: string): Held {
   let entry = held.get(client);
   if (!entry || entry.entity !== entity) {
-    entry = { entity, days: [], fetchedAt: null, triedAt: null, ok: false };
+    entry = { entity, days: [], hours: [], fetchedAt: null, triedAt: null, ok: false };
     held.set(client, entry);
   }
   return entry;
@@ -115,8 +134,10 @@ export function readForecast(client: HomeAssistantClient, entity: string, at: ()
   const entry = heldFor(client, entity);
   if (entry.reading) return entry.reading;
   entry.triedAt = at();
-  entry.reading = client.weatherForecasts(entity)
-    .then((days) => { entry.days = days; entry.fetchedAt = at(); entry.ok = true; })
+  // The hours ride along; a provider without an hourly forecast costs the days nothing.
+  const hours = client.weatherForecasts(entity, undefined, 'hourly').catch(() => [] as HAForecastDay[]);
+  entry.reading = Promise.all([client.weatherForecasts(entity), hours])
+    .then(([days, hourly]) => { entry.days = days; entry.hours = hourly; entry.fetchedAt = at(); entry.ok = true; })
     .catch(() => { entry.ok = false; })
     .finally(() => { entry.reading = undefined; });
   return entry.reading;
@@ -168,10 +189,52 @@ export function daysAhead(days: readonly HAForecastDay[], fetchedAt: number | nu
     if (day < today || seen.has(day)) continue;
     if (item.condition === null && item.temperature === null && item.templow === null) continue;
     seen.add(day);
-    out.push({ day, condition: item.condition ?? '', high: item.temperature, low: item.templow });
+    const view: WeatherDayView = { day, condition: item.condition ?? '', high: item.temperature, low: item.templow };
+    if (item.rain !== undefined) view.rain = item.rain;
+    out.push(view);
     if (out.length === FORECAST_DAYS) break;
   }
   return out.sort((a, b) => a.day.localeCompare(b.day));
+}
+
+/** The next FORECAST_HOURS hours from this hour on, from a forecast the wall still trusts (ISC-32). */
+export function hoursAhead(hours: readonly HAForecastDay[], fetchedAt: number | null, at: Date): WeatherHourView[] {
+  if (fetchedAt === null || at.getTime() - fetchedAt > WEATHER_MAX_AGE_MS || fetchedAt - at.getTime() > 60_000) return [];
+  const from = Math.floor(at.getTime() / 3_600_000) * 3_600_000;
+  const out: WeatherHourView[] = [];
+  for (const item of hours) {
+    const when = Date.parse(item.datetime);
+    if (when < from || (out.length && when <= Date.parse(out.at(-1)!.at))) continue;
+    if (item.condition === null && item.temperature === null) continue;
+    const view: WeatherHourView = { at: item.datetime, condition: item.condition ?? '', temperature: item.temperature };
+    if (item.rain !== undefined) view.rain = item.rain;
+    out.push(view);
+    if (out.length === FORECAST_HOURS) break;
+  }
+  return out;
+}
+
+/** Feels-like, humidity, wind, UV and the sun's next rise and set, from the weather entity and `sun.sun`. */
+export function readingDetail(state: HAState | undefined, sun: HAState | undefined): WeatherDetailView {
+  const detail: WeatherDetailView = {};
+  const a = state?.attributes ?? {};
+  const feels = finite(a.apparent_temperature);
+  if (feels !== null) detail.feels_like = feels;
+  const humidity = finite(a.humidity);
+  if (humidity !== null && humidity >= 0 && humidity <= 100) detail.humidity = Math.round(humidity);
+  const wind = finite(a.wind_speed);
+  if (wind !== null && wind >= 0) {
+    detail.wind = wind;
+    const unit = unitText(a.wind_speed_unit);
+    if (unit) detail.wind_unit = unit;
+  }
+  const uv = finite(a.uv_index);
+  if (uv !== null && uv >= 0) detail.uv = uv;
+  const rise = iso(sun?.attributes.next_rising);
+  if (rise) detail.sunrise = rise;
+  const set = iso(sun?.attributes.next_setting);
+  if (set) detail.sunset = set;
+  return detail;
 }
 
 /** The wall's weather from what the house client holds, or undefined while dormant. */
@@ -179,11 +242,17 @@ export function weatherFrom(client: HomeAssistantClient | undefined, entity: str
   if (!client || !entity) return undefined;
   const entry = heldFor(client, entity);
   const forecast = daysAhead(entry.days, entry.fetchedAt, at);
-  return {
-    now: readingNow(client.getState(entity), client.getSync().fresh, at),
+  const state = client.getState(entity);
+  const view: WeatherView = {
+    now: readingNow(state, client.getSync().fresh, at),
     forecast,
     forecast_at: forecast.length && entry.fetchedAt !== null ? new Date(entry.fetchedAt).toISOString() : null,
   };
+  const hours = hoursAhead(entry.hours, entry.fetchedAt, at);
+  if (hours.length) view.hours = hours;
+  const detail = view.now ? readingDetail(state, client.getState('sun.sun')) : {};
+  if (Object.keys(detail).length) view.detail = detail;
+  return view;
 }
 
 /**
@@ -197,6 +266,7 @@ export function panelWeather(_db: DB, client: HomeAssistantClient | undefined, a
   if (isMapDemo() && !process.env.BURROW_WEATHER_ENTITY?.trim()) {
     const entry = heldFor(client, entity);
     entry.days = demoWeatherForecastDays(at.getTime());
+    entry.hours = demoWeatherForecastHours(at.getTime());
     entry.fetchedAt = at.getTime();
     entry.triedAt = at.getTime();
     entry.ok = true;

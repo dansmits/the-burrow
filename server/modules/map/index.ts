@@ -5,6 +5,7 @@ import type { DB } from '../../db.ts';
 import { json } from '../../lib/http.ts';
 import { inNets, wallNets } from '../../lib/nets.ts';
 import { exportLook, lookRoutes, lookSeason, restoreLook } from './look.ts';
+import { exportPacks, lookPackPanelApi, lookPackRoutes, restorePacks, wornPackView } from './look-pack.ts';
 import type { BurrowModule, ExportFile, PanelApiCtx, ViewCtx } from '../../module.ts';
 import { configureHomeAssistant } from '../../ha.ts';
 import {
@@ -16,13 +17,15 @@ import * as timerStart from './timer-start.ts';
 import * as weather from './weather.ts';
 import { exportHouse, HOUSE_MIGRATION, housePanelApi, houseRoutes, restoreHouse } from './house.ts';
 import { dinnerControl, dinnerRoute } from './dinner.ts';
+import { intercomPanelApi } from './intercom.ts';
 
 /**
  * THE HOUSE: the module that holds what the household shares about its home,
  * none of it drawn on a floor plan. The house's look (Wall settings → Theme),
  * the wall's House dashboard of Home Assistant entities (house.ts), the
  * parents' dinner call (dinner.ts), the wall's timers (timer-start.ts) and the
- * header weather (weather.ts).
+ * header weather (weather.ts); the household's own look packs (look-pack.ts)
+ * and the wall's intercom to the Echos (intercom.ts).
  *
  * It keeps the id `map` from the days it was the Marauder's Map: its routes
  * (`/api/m/map/*`), its scopes (`map:*`) and its export folder (`map/`) are
@@ -65,11 +68,12 @@ DROP TABLE IF EXISTS map_oath;`,
 };
 
 function exportHouseModule(db: DB): ExportFile[] {
-  return [...exportLook(db), ...exportHouse(db)];
+  return [...exportLook(db), ...exportPacks(db), ...exportHouse(db)];
 }
 
 function restoreHouseModule(db: DB, files: readonly ExportFile[]): void {
   restoreLook(db, files);
+  restorePacks(db, files);
   restoreHouse(db, files);
 }
 
@@ -80,6 +84,16 @@ async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
     panelActor: PANEL_ACTOR,
   });
   if (house) return house;
+  // The intercom (intercom.ts): the wall's own addresses only, and only while BURROW_INTERCOM_ROOMS names rooms.
+  const intercom = await intercomPanelApi(ctx, {
+    homeAssistant,
+    wallAllowed: (c) => inNets(c.ip || '127.0.0.1', wallNets() ?? '127.0.0.1,::1'),
+    panelActor: PANEL_ACTOR,
+  });
+  if (intercom) return intercom;
+  // The worn look pack's pictures (look-pack.ts): the wall's own addresses only.
+  const pack = lookPackPanelApi(ctx, (c) => inNets(c.ip || '127.0.0.1', wallNets() ?? '127.0.0.1,::1'));
+  if (pack) return pack;
   // The lanes' wall routes, each only while its lane is on (wall beats Skylight, foundation A-R1).
   return firstPanelAnswer(ctx, () => null, [[timerStart, timerStart.timerStartPanelApi]]);
 }
@@ -97,6 +111,10 @@ export const map: BurrowModule = {
     },
     HOUSE_MIGRATION,
     RETIRE_MAP_MIGRATION,
+    {
+      name: 'map/016_look_packs.sql',
+      sql: readFileSync(join(import.meta.dir, 'migrations', '016_look_packs.sql'), 'utf8'),
+    },
   ],
 
   // The house's look (Wall settings → Theme) is the season every surface wears.
@@ -112,6 +130,7 @@ export const map: BurrowModule = {
       handler: async (ctx) => ({ dinner: dinnerControl(ctx, await homeAssistant().catch(() => undefined)) ?? null }),
     },
     ...lookRoutes,
+    ...lookPackRoutes,
     ...houseRoutes({ homeAssistant }),
   ],
 
@@ -121,7 +140,10 @@ export const map: BurrowModule = {
     warmHomeAssistant();
     const client = currentHomeAssistant();
     // The weather is lane D3's (`weather.ts`); while it is off the block is empty.
-    return withLaneFields({}, [['weather', weather, () => weather.panelWeather(ctx.db, client, ctx.today)]]);
+    const state = withLaneFields({}, [['weather', weather, () => weather.panelWeather(ctx.db, client, ctx.today)]]);
+    // The look pack the house wears, if any (look-pack.ts): its colours, assistant and picture addresses.
+    const pack = wornPackView(ctx.db);
+    return pack ? { ...state, look_pack: pack } : state;
   },
 
   panelApi,

@@ -17,7 +17,9 @@ import { WALL_CARDS, WALL_PLACES } from '../client/src/wall/home/places.ts';
 import { DayForecast } from '../client/src/wall/weather/DayForecast.tsx';
 import { HeaderWeather } from '../client/src/wall/weather/HeaderWeather.tsx';
 import { SKY, ageWords, currentWeather, degrees, forecastFor, forecastHeld, skyWord } from '../client/src/wall/weather/sky.ts';
-import { KIT, type KitLists } from '../client/src/wall/kit/kit.ts';
+import { WeatherMark } from '../client/src/wall/weather/WeatherMark.tsx';
+import { WEATHER_NAMES } from '../client/src/wall/look/glyphs.ts';
+import { LookThemeContext } from '../client/src/wall/look/LookGlyph.tsx';
 import { HA_WEATHER_CONDITIONS } from '../server/ha.ts';
 import { QUIET_ROOM, headerRoom, useHeaderRoom } from '../client/src/wall/weather/HeaderRoom.tsx';
 import { WallHeader } from '../client/src/wall/home/WallHeader.tsx';
@@ -45,8 +47,6 @@ const wx = (now: Partial<NonNullable<MapWeather['now']>> | null = {}, forecast: 
 });
 // React's static render writes a preload hint for an image it meets; it is not part of the component's markup.
 const unhoisted = (markup: string) => markup.replace(/<link rel="preload"[^>]*>/g, '');
-// The kit without its weather marks: every mark's box stays empty, never a glyph.
-const NO_WX: KitLists = { ...KIT, wx: [] };
 const WEEK: MapWeather['forecast'] = [
   { day: '2026-11-22', condition: 'partlycloudy', high: 61, low: 45 },
   { day: '2026-11-23', condition: 'rainy', high: 54, low: 47 },
@@ -95,13 +95,14 @@ describe('the reading now, on the wall\'s own clock (ISC-30, ISC-32)', () => {
 });
 
 describe('the header\'s weather (ISC-30, ISC-32)', () => {
-  test('current: the kit\'s mark for the ground in its 64 px box, the temperature and the word, and no age', () => {
+  test('current: the look\'s mark for the ground in its box, the temperature and the word, and no age', () => {
     const out = html(createElement(HeaderWeather, { weather: wx(), now: NOW }));
     expect(out).toContain('data-wx="current"');
-    expect(out).toContain('<span class="wall-wx-mark" data-mark="partly-cloudy" aria-hidden="true"><img class="wall-kit-picture" src="/wall/kit/wx/partly-cloudy.ground.svg" alt="Partly cloudy: a sun behind a cloud" width="64" height="64" draggable="false"/></span>');
+    expect(out).toMatch(/<span class="wall-wx-mark" data-mark="partly-cloudy" aria-hidden="true"><svg class="look-glyph wall-wx-glyph" data-glyph="partly-cloudy" data-glyph-style="classic" data-on="ground" viewBox="0 0 48 48" width="56" height="56"/);
+    expect(out).not.toContain('/wall/kit/wx/');
     expect(out).toContain('<b class="wall-wx-temp" aria-hidden="true">61°</b>');
     expect(out).toContain('<span>Partly cloudy</span>');
-    expect(out).toContain('aria-label="Partly cloudy, 61 degrees"');
+    expect(out).toContain('aria-label="Partly cloudy, 61 degrees. Open the forecast"');
     expect(out).not.toContain('old');
   });
 
@@ -109,7 +110,7 @@ describe('the header\'s weather (ISC-30, ISC-32)', () => {
     const out = html(createElement(HeaderWeather, { weather: wx({ observed_at: ago(3 * HOUR + 5 * MIN) }), now: NOW }));
     expect(out).toContain('data-wx="old"');
     expect(out).toContain('<span class="wall-wx-age">3 hours old</span>');
-    expect(out).toContain('aria-label="Weather 3 hours old: Partly cloudy, 61 degrees"');
+    expect(out).toContain('aria-label="Weather 3 hours old: Partly cloudy, 61 degrees. Open the forecast"');
   });
 
   test('dormant, unavailable or gone: nothing at all', () => {
@@ -128,35 +129,40 @@ describe('the header\'s weather (ISC-30, ISC-32)', () => {
   test('a temperature the house did not send leaves the word alone', () => {
     const out = html(createElement(HeaderWeather, { weather: wx({ temperature: null }), now: NOW }));
     expect(out).not.toContain('wall-wx-temp');
-    expect(out).toContain('aria-label="Partly cloudy"');
+    expect(out).toContain('aria-label="Partly cloudy. Open the forecast"');
   });
 
-  test('a kit without the sky\'s mark leaves its box empty, never a glyph, and the word still names the sky', () => {
-    const out = html(createElement(HeaderWeather, { weather: wx(), now: NOW, kit: NO_WX }));
-    expect(out).toContain('<span class="wall-wx-mark" data-mark="partly-cloudy" aria-hidden="true"></span>');
-    expect(out).toContain('<span>Partly cloudy</span>');
-    expect(out).not.toContain('<img');
+  test('the mark is the look\'s own drawing: each of the nine skies, in each look\'s style, never a picture', () => {
+    for (const mark of WEATHER_NAMES) {
+      for (const [theme, style] of [['base', 'classic'], ['fall', 'classic'], ['workshop', 'hud'], ['backyard', 'yard'], ['fairytale', 'fairy']] as const) {
+        const out = html(createElement(LookThemeContext.Provider, { value: theme }, createElement(WeatherMark, { mark, on: 'card', size: 48 })));
+        expect(out, `${mark} ${theme}`).toContain(`data-glyph="${mark}" data-glyph-style="${style}"`);
+        expect(out, `${mark} ${theme}`).not.toContain('<img');
+      }
+    }
+    // Every sky the wall names has a drawing; anything else draws nothing.
+    for (const { mark } of Object.values(SKY)) expect(WEATHER_NAMES as readonly string[]).toContain(mark);
+    expect(html(createElement(WeatherMark, { mark: 'meteor', on: 'card', size: 48 }))).toBe('');
+    expect(html(createElement(WeatherMark, { mark: null, on: 'card', size: 48 }))).toBe('');
   });
 });
 
 describe('a day\'s forecast (ISC-31)', () => {
-  test('the Week page: the kit\'s mark for a card in its 44 px box, the high over the low', () => {
+  test('the Week page: the look\'s mark for a card in its 44 px box, the high over the low', () => {
     const out = unhoisted(html(createElement(DayForecast, { weather: wx({}, WEEK), day: '2026-11-23', now: NOW, on: 'card' })));
-    expect(out).toBe('<span class="wall-dwx" data-size="week" data-on="card" role="img" aria-label="Rain, high 54 degrees, low 47 degrees">'
-      + '<span class="wall-dwx-mark" data-mark="rain" aria-hidden="true"><img class="wall-kit-picture" src="/wall/kit/wx/rain.svg" alt="Rain: a cloud with raindrops" width="44" height="44" draggable="false"/></span>'
-      + '<span class="wall-dwx-nums" aria-hidden="true"><b>54°</b><small>47°</small></span></span>');
+    expect(out).toStartWith('<span class="wall-dwx" data-size="week" data-on="card" role="img" aria-label="Rain, high 54 degrees, low 47 degrees">'
+      + '<span class="wall-dwx-mark" data-mark="rain" aria-hidden="true"><svg class="look-glyph wall-wx-glyph" data-glyph="rain" data-glyph-style="classic" data-on="card" viewBox="0 0 48 48" width="44" height="44"');
+    expect(out).toEndWith('<span class="wall-dwx-nums" aria-hidden="true"><b>54°</b><small>47°</small></span></span>');
   });
 
   test('the Month page and the line: their sizes, the same day, each mark at its box\'s size and for its ground', () => {
     const month = html(createElement(DayForecast, { weather: wx({}, WEEK), day: '2026-11-22', now: NOW, on: 'card', size: 'month' }));
     expect(month).toContain('data-size="month"');
-    expect(month).toContain('src="/wall/kit/wx/partly-cloudy.svg"');
-    expect(month).toContain('width="34" height="34"');
+    expect(month).toContain('data-glyph="partly-cloudy" data-glyph-style="classic" data-on="card" viewBox="0 0 48 48" width="34" height="34"');
     expect(month).toContain('<b>61°</b><small>45°</small>');
     const line = html(createElement(DayForecast, { weather: wx({}, WEEK), day: '2026-11-23', now: NOW, on: 'ground', size: 'line' }));
     expect(line).toContain('data-on="ground"');
-    expect(line).toContain('src="/wall/kit/wx/rain.ground.svg"');
-    expect(line).toContain('width="48" height="48"');
+    expect(line).toContain('data-glyph="rain" data-glyph-style="classic" data-on="ground" viewBox="0 0 48 48" width="48" height="48"');
     expect(line).toContain('<span class="wall-dwx-line" aria-hidden="true"><b>Rain</b>, high 54°, low 47°</span>');
   });
 
@@ -187,11 +193,11 @@ describe('a day\'s forecast (ISC-31)', () => {
     expect(lowMonth).not.toContain('<b>');
   });
 
-  test('a kit without the sky\'s mark leaves its box empty at every size, never a glyph', () => {
+  test('the mark is drawn at every size and on both grounds, never a painted picture', () => {
     for (const size of ['week', 'month', 'line'] as const) {
       for (const on of ['card', 'ground'] as const) {
-        const out = html(createElement(DayForecast, { weather: wx({}, WEEK), day: '2026-11-23', now: NOW, on, size, kit: NO_WX }));
-        expect(out, `${size} ${on}`).toContain('<span class="wall-dwx-mark" data-mark="rain" aria-hidden="true"></span>');
+        const out = html(createElement(DayForecast, { weather: wx({}, WEEK), day: '2026-11-23', now: NOW, on, size }));
+        expect(out, `${size} ${on}`).toContain(`data-glyph="rain" data-glyph-style="classic" data-on="${on}"`);
         expect(out, `${size} ${on}`).not.toContain('<img');
       }
     }
@@ -216,7 +222,7 @@ describe('a day\'s forecast (ISC-31)', () => {
 
 describe('the weather\'s files keep the wall\'s rules', () => {
   test('the corpus is the folder\'s five files', () => {
-    expect(FILES.sort()).toEqual([`${DIR}/DayForecast.tsx`, `${DIR}/HeaderRoom.tsx`, `${DIR}/HeaderWeather.tsx`, `${DIR}/sky.ts`, `${DIR}/wall-weather.css`]);
+    expect(FILES.sort()).toEqual([`${DIR}/DayForecast.tsx`, `${DIR}/HeaderRoom.tsx`, `${DIR}/HeaderWeather.tsx`, `${DIR}/WeatherMark.tsx`, `${DIR}/WeatherSheet.tsx`, `${DIR}/sheet.ts`, `${DIR}/sky.ts`, `${DIR}/wall-weather.css`]);
   });
 
   test('nothing asks anyone for anything: no fetch, no call, no address, no socket, no picture tag (ISC-33)', () => {

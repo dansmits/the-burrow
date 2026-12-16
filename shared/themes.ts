@@ -9,7 +9,7 @@
  */
 import { DEFAULT_LOOK, LOOKS, type LookId, type SeasonPayload } from './christmas.ts';
 
-export const HOUSE_THEME_CHOICES = ['auto', 'base', 'workshop', 'backyard', 'spring', 'summer', 'fall', 'halloween', 'christmas'] as const;
+export const HOUSE_THEME_CHOICES = ['auto', 'base', 'workshop', 'backyard', 'fairytale', 'spring', 'summer', 'fall', 'halloween', 'christmas'] as const;
 export type HouseThemeChoice = (typeof HOUSE_THEME_CHOICES)[number];
 
 /** The picker's words for each choice, in the order it shows them. */
@@ -18,6 +18,7 @@ export const HOUSE_THEME_OPTIONS: readonly { id: HouseThemeChoice; name: string;
   { id: 'base', name: 'Everyday', hint: 'Deep teal, cream cards and gold keylines. The Burrow as it ships.' },
   { id: 'workshop', name: 'Workshop', hint: "An inventor's lab: dark glass, cyan HUD lines, red and gold. Turns on the HUD orb." },
   { id: 'backyard', name: 'Backyard', hint: 'A sunny afternoon: sky blue, warm cream, orange and grass green.' },
+  { id: 'fairytale', name: 'Briar Rose', hint: 'A fairytale evening after the pink gown: plum and stars, blush cards, rose and gold. Turns on the three-fairy orb.' },
   { id: 'spring', name: 'Spring', hint: 'Leaf green, blossom pink and fresh cream, with drifting petals.' },
   { id: 'summer', name: 'Summer', hint: 'Ocean blue, sandy cream, sunshine and coral, with a sun in the corner.' },
   { id: 'fall', name: 'Fall', hint: 'Chestnut, parchment, amber and burnt orange, with falling leaves.' },

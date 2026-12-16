@@ -459,7 +459,7 @@ describe('start: at most three taps (ISC-95)', () => {
     const wide = renderToStaticMarkup(createElement(TimerButtonView, { beside: false, onOpen: () => {} }));
     expect(wide).toContain('data-timer-start="button"');
     expect(wide).toContain('<b>TIMER</b>');
-    expect(wide).toContain('src="/wall/kit/mark/timer.ground.svg"');
+    expect(wide).toContain('<svg class="look-glyph" data-glyph="timer" data-glyph-style="classic" data-on="ground"');
     expect(wide).toContain('width="52"');
     const round = renderToStaticMarkup(createElement(TimerButtonView, { beside: true, onOpen: () => {} }));
     expect(round).toContain('data-beside="true"');
@@ -477,7 +477,8 @@ describe('start: at most three taps (ISC-95)', () => {
     const html = renderToStaticMarkup(createElement(TimerSheetView, { state: open, onTap: () => {}, onTouch: () => {} }));
     expect(html.match(/data-timer-start="name"/g)?.length).toBe(10);
     expect(html.match(/data-timer-start="length"/g)?.length).toBe(10);
-    expect(html.match(/<img class="wall-kit-picture"/g)?.length).toBe(11);
+    expect(html.match(/<img class="wall-kit-picture"/g)?.length).toBe(10);
+    expect(html).toContain('data-glyph="timer"');
     expect(html).toContain('src="/wall/kit/task/school.svg" alt="Schoolwork');
     expect(html.match(/data-key="\d"/g)?.length).toBe(10);
     expect(html).toContain('type the minutes first');

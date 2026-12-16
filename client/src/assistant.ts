@@ -23,8 +23,8 @@ export function rememberedAssistantName(): string {
 
 let current = rememberedAssistantName();
 
-/** How the wall draws her orb: the gold orb, or the ringed HUD with her name across it. */
-export type AssistantOrb = 'classic' | 'hud';
+/** How the wall draws her orb: the gold orb, the ringed HUD with her name across it, or three fairy lights. */
+export type AssistantOrb = 'classic' | 'hud' | 'fairies';
 
 /** The orb this browser last heard the house ask for, or the gold one. */
 export function rememberedAssistantOrb(): AssistantOrb {
@@ -33,7 +33,7 @@ export function rememberedAssistantOrb(): AssistantOrb {
 
 let orb: AssistantOrb = rememberedAssistantOrb();
 
-/** The theme the house wears; the Workshop look always draws the HUD orb. */
+/** The theme the house wears; Workshop always draws the HUD orb, Briar Rose the three fairies. */
 let houseTheme = typeof document === 'undefined' ? '' : document.documentElement.dataset.theme ?? '';
 
 /** Take the house's theme from a read (the wall's panel), for the orb. */
@@ -41,8 +41,10 @@ export function setHouseTheme(theme: string | undefined | null): void {
   houseTheme = theme ?? '';
 }
 
-/** The orb the dock draws: the house's choice, or the HUD whenever the house wears Workshop. */
+/** The orb the dock draws: the fairies whenever the house wears Briar Rose, the HUD in Workshop, else the house's choice. */
 export function assistantOrb(): AssistantOrb {
+  if (pack?.orb) return pack.orb === 'gold' ? 'classic' : pack.orb;
+  if (houseTheme === 'fairytale') return 'fairies';
   return orb === 'hud' || houseTheme === 'workshop' ? 'hud' : 'classic';
 }
 
@@ -54,23 +56,38 @@ export function setAssistantOrb(value: string | undefined | null): void {
 
 /** Her name as the HUD orb spells it across its face: "Jarvis" is "J.A.R.V.I.S.". */
 export function assistantInitials(): string {
-  const letters = Array.from(current.normalize('NFC').replace(/[^\p{L}]/gu, '').toUpperCase());
+  const letters = Array.from(named().normalize('NFC').replace(/[^\p{L}]/gu, '').toUpperCase());
   return letters.length ? `${letters.join('.')}.` : '';
+}
+
+/**
+ * A worn look pack's assistant (wall/look/pack.ts): its name and orb stand in
+ * for the house's while the wall wears it, and are never remembered as the
+ * house's own.
+ */
+let pack: { name?: string; orb?: 'gold' | 'hud' | 'fairies' } | null = null;
+
+export function setAssistantPack(next: { name?: string; orb?: 'gold' | 'hud' | 'fairies' } | null): void {
+  pack = next;
+}
+
+function named(): string {
+  return pack?.name ?? current;
 }
 
 /** The assistant's name as written in a sentence: "Jarvis". */
 export function assistantName(): string {
-  return current;
+  return named();
 }
 
 /** The name as the dock's big word shows it: "JARVIS". */
 export function assistantWord(): string {
-  return current.toUpperCase();
+  return named().toUpperCase();
 }
 
 /** The wake phrase people say: "Hey Jarvis". */
 export function heyAssistant(): string {
-  return `Hey ${current}`;
+  return `Hey ${named()}`;
 }
 
 /** Take the name from a branding payload, and remember it; blank or missing means Pat. */

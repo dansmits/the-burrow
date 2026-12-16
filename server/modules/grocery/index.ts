@@ -19,7 +19,8 @@ import type {
   RestorePeople,
   ViewCtx,
 } from '../../module.ts';
-import { DINNER_FILE, dinnerRoutes, exportDinners, insertDinners, panelDinner, readDinners } from './dinner.ts';
+import { addWallItem, norm } from './wall-item.ts';
+import { DINNER_FILE, dinnerPanelApi, dinnerRoutes, exportDinners, insertDinners, insertDishNeeds, panelDinner, readDinners, readDishNeeds } from './dinner.ts';
 
 const PANEL_ACTOR = {
   kind: 'agent',
@@ -34,9 +35,7 @@ type GroceryPanelItem = {
   qty_note: string | null;
 };
 
-export function norm(name: string): string {
-  return name.toLowerCase().trim().replace(/\s+/g, ' ');
-}
+export { norm };
 
 /** Shared parent/member intake. The caller's audit participates in the same transaction. */
 export function addGroceryItem(db: DB, userId: string, input: { name: unknown; qty_note?: unknown },
@@ -226,6 +225,10 @@ async function panelBody(ctx: PanelApiCtx): Promise<Record<string, unknown>> {
 }
 
 async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
+  // The wall's dinner week (dinner.ts): its writes audit as the panel, inside their own transaction.
+  const dinner = await dinnerPanelApi(ctx, (action, target, meta) => auditPanel(ctx.db, action, target, meta));
+  if (dinner) return dinner;
+
   if (ctx.method === 'GET' && ctx.subPath === '/state') {
     return json(panelState(ctx.db));
   }
@@ -233,30 +236,10 @@ async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
   if (ctx.method === 'POST' && ctx.subPath === '/items') {
     const body = await panelBody(ctx);
     const name = itemName(body.name);
-    const normName = norm(name);
     const note = qtyNote(body.qty_note);
-    const createdAt = now();
 
     const item = ctx.db.transaction(() => {
-      const existing = ctx.db
-        .query<{ id: string }, [string]>(
-          `SELECT id FROM grocery_items
-            WHERE state = 'active' AND norm_name = ?
-            ORDER BY created_at, id LIMIT 1`,
-        )
-        .get(normName);
-      if (existing) {
-        auditPanel(ctx.db, 'grocery.panel.item.bump', existing.id, {});
-        return panelItem(ctx.db, existing.id);
-      }
-
-      const id = rid('gri');
-      ctx.db.query(
-        `INSERT INTO grocery_items
-           (id, name, norm_name, qty_note, state, added_by, created_at, resolved_at)
-         VALUES (?, ?, ?, ?, 'active', NULL, ?, NULL)`,
-      ).run(id, name, normName, note, createdAt);
-      auditPanel(ctx.db, 'grocery.panel.item.add', id, {});
+      const { id } = addWallItem(ctx.db, name, note, (action, target) => auditPanel(ctx.db, action, target, {}));
       return panelItem(ctx.db, id);
     }).immediate();
 
@@ -358,6 +341,7 @@ function restoreGrocery(db: DB, files: readonly ExportFile[], people: RestorePeo
   const requests = markerRows('request');
   const dinnerText = fileText(files, DINNER_FILE);
   const dinners = dinnerText === undefined ? [] : readDinners(dinnerText, people);
+  const needs = dinnerText === undefined ? [] : readDishNeeds(dinnerText);
   const itemKeys = [
     'added_by', 'created_at', 'id', 'name', 'norm_name', 'qty_note', 'resolved_at', 'state',
   ];
@@ -400,6 +384,7 @@ function restoreGrocery(db: DB, files: readonly ExportFile[], people: RestorePeo
         .run(text(row.item_id), userId, text(row.created_at));
     }
     insertDinners(db, dinners);
+    insertDishNeeds(db, needs);
   }).immediate();
 }
 
@@ -419,6 +404,14 @@ export const grocery: BurrowModule = {
     {
       name: 'grocery/003_dinner.sql',
       sql: readFileSync(join(import.meta.dir, '003_dinner.sql'), 'utf8'),
+    },
+    {
+      name: 'grocery/004_dinner_wall.sql',
+      sql: readFileSync(join(import.meta.dir, '004_dinner_wall.sql'), 'utf8'),
+    },
+    {
+      name: 'grocery/005_dinner_board.sql',
+      sql: readFileSync(join(import.meta.dir, '005_dinner_board.sql'), 'utf8'),
     },
   ],
   routes: [

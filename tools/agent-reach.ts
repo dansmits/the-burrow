@@ -68,6 +68,9 @@ function sealTheProcess(): () => void {
   }
   process.env.BURROW_TZ = 'America/Chicago';
   process.env.BURROW_DEMO_MODE = 'off';
+  // The sweep signs in the demo family by name (Alex, Maya), so it seeds the tracked
+  // demo roster, never a house's own data/family.local.json.
+  process.env.BURROW_FAMILY_CONFIG = join(import.meta.dir, '..', 'data', 'family.json');
   const realFetch = globalThis.fetch;
   const refuseNetwork = (input: unknown): never => {
     networkAttempts += 1;
@@ -78,6 +81,7 @@ function sealTheProcess(): () => void {
     globalThis.fetch = realFetch;
     delete process.env.BURROW_TZ;
     delete process.env.BURROW_DEMO_MODE;
+    delete process.env.BURROW_FAMILY_CONFIG;
     for (const [key, value] of scrubbed) process.env[key] = value;
   };
 }

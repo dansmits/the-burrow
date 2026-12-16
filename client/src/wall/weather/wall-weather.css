@@ -13,12 +13,21 @@
    ============================================================ */
 
 /* ---------- the header ---------- */
+/* A button since 2026-12-15: a tap opens the weather sheet. It paints no card of its own, so --on-* inks. */
 .wall-wx {
-  display: flex; align-items: center; gap: 14px; height: 100%; min-width: 0;
-  color: var(--on-bg); white-space: nowrap; overflow: clip;
+  display: flex; align-items: center; gap: 12px; align-self: center; height: 80px; width: 100%; min-width: 0;
+  margin: 0; padding: 0 22px 0 10px; border: 2px solid var(--line); border-radius: 999px; font: inherit; text-align: left;
+  /* The TIMER pill's ground (wall-timer-start.css), so the two header buttons read as a pair. */
+  background: linear-gradient(180deg, var(--wall-speck-1), var(--wall-shade-3)), var(--bg-2);
+  box-shadow: inset 0 0 0 5px var(--wall-shade-4), 0 8px 18px var(--wall-shade-2);
+  color: var(--on-bg); white-space: nowrap; overflow: clip; cursor: pointer;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
 }
+.wall-wx:focus-visible { outline: 3px solid var(--gold); outline-offset: -3px; }
+.wall-wx-more { font-size: 20px; letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
 .wall-wx-mark { flex: none; display: block; width: 64px; height: 64px; }
-.wall-wx-mark > .wall-kit-picture { display: block; }
+.wall-wx .wall-wx-mark { width: 56px; height: 56px; }
+.wall-wx-mark > .look-glyph { display: block; width: 100%; height: 100%; }
 .wall-wx-temp {
   flex: none; font-size: 44px; font-weight: 600; line-height: 1;
   font-variant-numeric: lining-nums tabular-nums; color: var(--on-bg);
@@ -37,7 +46,7 @@
 .wall-dwx[data-on="ground"] { color: var(--on-bg-2); }
 .wall-dwx[data-on="ground"] b { color: var(--on-bg); }
 .wall-dwx-mark { flex: none; display: block; }
-.wall-dwx-mark > .wall-kit-picture { display: block; }
+.wall-dwx-mark > .look-glyph { display: block; width: 100%; height: 100%; }
 .wall-dwx b { font-weight: 700; font-variant-numeric: lining-nums; }
 .wall-dwx small { font-variant-numeric: lining-nums; }
 
@@ -59,3 +68,63 @@
 .wall-dwx[data-size="line"] { gap: 10px; font-size: 28px; line-height: 1.2; }
 .wall-dwx[data-size="line"] .wall-dwx-mark { width: 48px; height: 48px; }
 .wall-dwx[data-size="line"] b { font-weight: 600; }
+
+/* ---------- the weather sheet (approved mockup wall-next, frame B, 2026-12-15) ---------- */
+/* It paints its own card (--surface), so the --ink scale throughout. */
+.wall-wxs { position: absolute; inset: 0; z-index: 45; display: grid; place-items: center; pointer-events: auto; }
+.wall-wxs-backdrop {
+  position: absolute; inset: 0; margin: 0; padding: 0; border: 0; background: var(--backdrop);
+  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.wall-wxs-card {
+  position: relative; box-sizing: border-box; width: 1600px; height: 900px; padding: 22px 44px 34px;
+  display: flex; flex-direction: column; border-radius: 18px; overflow: clip;
+  background: var(--surface); color: var(--ink);
+  box-shadow: 0 0 0 3px var(--line), 0 0 0 11px var(--wall-shade-3), 0 30px 70px var(--wall-shade-2);
+}
+.wall-wxs-head {
+  flex: none; display: flex; align-items: center; height: 76px;
+  font: 700 30px var(--wall-serif); letter-spacing: .3em; text-transform: uppercase; color: var(--gold-ink);
+}
+.wall-wxs-title { flex: 1; }
+.wall-wxs-done {
+  min-width: 140px; min-height: 64px; padding: 0 28px; border: 2px solid var(--line); border-radius: 999px;
+  background: var(--surface-2); color: var(--ink); font: 600 24px var(--wall-serif); letter-spacing: .12em; text-transform: uppercase;
+  cursor: pointer; touch-action: manipulation;
+}
+.wall-wxs-mark { display: block; flex: none; }
+.wall-wxs-mark > .look-glyph, .wall-wxs-now-mark > .look-glyph { display: block; width: 100%; height: 100%; }
+
+.wall-wxs-now {
+  flex: none; display: grid; grid-template-columns: 150px 1fr auto; gap: 36px; align-items: center;
+  padding: 10px 0 24px; border-bottom: 2px solid var(--line-soft);
+}
+.wall-wxs-now-mark { display: block; width: 150px; height: 150px; }
+.wall-wxs-now-temp b { display: block; font-size: 120px; font-weight: 600; line-height: 1; font-variant-numeric: lining-nums; }
+.wall-wxs-now-temp span { display: block; margin-top: 6px; font-size: 30px; color: var(--ink-2); }
+.wall-wxs-facts { display: grid; grid-template-columns: repeat(2, minmax(180px, auto)); gap: 12px 44px; margin: 0; }
+.wall-wxs-facts dt { font-size: 20px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-2); }
+.wall-wxs-facts dd { margin: 0; font-size: 28px; font-variant-numeric: lining-nums; }
+
+.wall-wxs-hours {
+  flex: none; display: flex; justify-content: space-between; margin: 0; padding: 16px 0; list-style: none;
+  border-bottom: 2px solid var(--line-soft);
+}
+.wall-wxs-hours li { min-width: 130px; display: flex; flex-direction: column; align-items: center; font-size: 24px; line-height: 1.2; }
+.wall-wxs-hours .wall-wxs-mark { width: 48px; height: 48px; margin: 6px 0; }
+.wall-wxs-hours b { font-size: 28px; font-weight: 600; font-variant-numeric: lining-nums; }
+.wall-wxs-hours small { font-size: 20px; color: var(--accent-ink); }
+
+.wall-wxs-days { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 18px; margin: 22px 0 0; padding: 0; list-style: none; }
+.wall-wxs-days li {
+  display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 16px 16px 20px;
+  border: 2px solid var(--line-soft); border-radius: 18px; background: var(--surface-2); text-align: center;
+}
+.wall-wxs-day { font-size: 26px; letter-spacing: .1em; text-transform: uppercase; }
+.wall-wxs-days .wall-wxs-mark { width: 84px; height: 84px; margin: 8px 0; }
+.wall-wxs-hl b { font-size: 36px; font-weight: 600; font-variant-numeric: lining-nums; }
+.wall-wxs-hl span { font-size: 28px; color: var(--ink-2); font-variant-numeric: lining-nums; }
+.wall-wxs-word, .wall-wxs-rain { margin-top: 6px; font-size: 22px; color: var(--ink-2); white-space: nowrap; overflow: clip; max-width: 100%; }
+.wall-wxs-bar { position: relative; align-self: stretch; height: 10px; margin: auto 6px 0; border-radius: 5px; background: var(--surface-3); }
+.wall-wxs-bar i { position: absolute; top: 0; bottom: 0; min-width: 10px; border-radius: 5px; background: var(--accent); }
+.wall-wxs-none { margin: 40px 0 0; font-size: 28px; color: var(--ink-2); text-align: center; }

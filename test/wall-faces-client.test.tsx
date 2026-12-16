@@ -264,7 +264,8 @@ describe('the Today card on the home board: the faces take room only once a face
   test('an ordinary day (no dinner, no face chosen): the card is the live card, row for row, with the family on the panel or not', () => {
     let compared = 0;
     for (const calendar of days()) {
-      const live = renderToStaticMarkup(createElement(TodayCard, { calendar, now: AT, places: [] }));
+      // The board's panel has the grocery block, so its dinner line is at the card's foot (the dinner week, 2026-12-15).
+      const live = renderToStaticMarkup(createElement(TodayCard, { calendar, now: AT, places: ['dinner'] }));
       for (const people of [undefined, [], PEOPLE]) {
         const built = board(calendar, people);
         expect(today(built), `${calendar.events.length} events, ${people ? people.length : 'no'} people`).toBe(live);
@@ -282,7 +283,8 @@ describe('the Today card on the home board: the faces take room only once a face
     expect(wallPlacesToday(['people'], undefined, DAY, undefined, AT, chosen)).toEqual(['people']);
     let fewer = 0;
     for (const calendar of days()) {
-      const live = renderToStaticMarkup(createElement(TodayCard, { calendar, now: AT, places: [] }));
+      // The board's panel has the grocery block, so its dinner line is at the card's foot (the dinner week, 2026-12-15).
+      const live = renderToStaticMarkup(createElement(TodayCard, { calendar, now: AT, places: ['dinner'] }));
       const built = board(calendar, chosen);
       const kept = rowsOf(built);
       expect(today(built).match(/data-place="people"/g)?.length ?? 0).toBe(kept);

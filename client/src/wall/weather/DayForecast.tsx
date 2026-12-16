@@ -14,34 +14,33 @@
  * A day the forecast does not hold draws nothing; a day gone by is never in
  * it (the server sends today on), and a forecast the wall has held over two
  * hours on its own clock (`now`, against `forecast_at`) draws nothing for any
- * day (ISC-32). The mark is a fixed box holding the kit's painted `wx/<mark>`
- * for its ground, drawn by KitPicture at the box's size; a kit without it, or a
- * sky with no mark, leaves the box empty, never a glyph. Everything comes from
- * the panel the wall already read and the Burrow's own kit files.
+ * day (ISC-32). The mark is a fixed box holding the look's own drawing of the
+ * sky for its ground (WeatherMark, approved weather-marks v2); a sky with no
+ * mark leaves the box empty. Everything comes from the panel the wall already
+ * read.
  */
 import type { MapWeather } from '../../api.ts';
-import { KitPicture } from '../kit/KitPicture.tsx';
-import type { KitLists } from '../kit/kit.ts';
+import { WeatherMark } from './WeatherMark.tsx';
 import { forecastFor } from './sky.ts';
 import './wall-weather.css';
 
 export const READY: boolean = true;
 
 export type DayForecastSize = 'week' | 'month' | 'line';
-/** `now` is the wall's clock, for the forecast's age; `kit` is the kit's lists, a test's own in a test. */
-export type DayForecastProps = { weather: MapWeather | undefined; day: string; now: Date; on: 'card' | 'ground'; size?: DayForecastSize; kit?: KitLists };
+/** `now` is the wall's clock, for the forecast's age. */
+export type DayForecastProps = { weather: MapWeather | undefined; day: string; now: Date; on: 'card' | 'ground'; size?: DayForecastSize };
 
 /** The mark's box at each size, in CSS px (wall-weather.css). */
 export const DAY_MARK_PX: Readonly<Record<DayForecastSize, number>> = { week: 44, month: 34, line: 48 };
 
-export function DayForecast({ weather, day, now, on, size = 'week', kit }: DayForecastProps) {
+export function DayForecast({ weather, day, now, on, size = 'week' }: DayForecastProps) {
   const sky = forecastFor(weather, day, now);
   if (!sky) return null;
   const range = [sky.high ? `high ${sky.high}` : null, sky.low ? `low ${sky.low}` : null].filter(Boolean).join(', ');
   return (
     <span className="wall-dwx" data-size={size} data-on={on} role="img" aria-label={sky.label}>
       <span className="wall-dwx-mark" data-mark={sky.mark ?? undefined} aria-hidden="true">
-        {sky.mark ? <KitPicture place="wx" name={sky.mark} on={on} size={DAY_MARK_PX[size]} kit={kit} /> : null}
+        <WeatherMark mark={sky.mark} on={on} size={DAY_MARK_PX[size]} />
       </span>
       {size === 'line'
         ? (

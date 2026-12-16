@@ -21,6 +21,7 @@ import { contentDifferences, restore as drillRestore } from '../server/restore-d
 import { seedContent, seedUsers } from '../server/seed.ts';
 import { THEME_NAMES, seasonOfTheme } from '../shared/christmas.ts';
 import { HOUSE_THEME_CHOICES, HOUSE_THEME_OPTIONS, houseSeasonOn, seasonOfDay } from '../shared/themes.ts';
+import { isolatedKey } from './fixtures/isolated-env.ts';
 
 const cleanups: Array<() => void> = [];
 afterEach(() => {
@@ -28,11 +29,11 @@ afterEach(() => {
 });
 
 function isolateEnv(): void {
-  const saved = Object.entries(process.env).filter(([key]) => key.startsWith('BURROW_'));
+  const saved = Object.entries(process.env).filter(([key]) => isolatedKey(key));
   for (const [key] of saved) delete process.env[key];
   process.env.BURROW_TZ = 'America/Chicago';
   cleanups.push(() => {
-    for (const key of Object.keys(process.env)) if (key.startsWith('BURROW_')) delete process.env[key];
+    for (const key of Object.keys(process.env)) if (isolatedKey(key)) delete process.env[key];
     for (const [key, value] of saved) process.env[key] = value;
   });
 }
@@ -169,5 +170,26 @@ describe('the look survives an export and a restore', () => {
     expect(() => restoreLook(restored, file({ choice: 'disco', christmas_look: 'fireside', updated_at: at }))).toThrow(/choice/);
     expect(() => restoreLook(restored, file({ choice: 'spring', christmas_look: 'fireside' }))).toThrow(/exactly/);
     expect(() => restoreLook(restored, file({ choice: 'spring', christmas_look: 'fireside', updated_at: 'soon' }))).toThrow(/time/);
+  });
+});
+
+describe('Briar Rose', () => {
+  test('a parent can choose it, and it holds all year as the fairytale theme', () => {
+    expect(HOUSE_THEME_OPTIONS.find((option) => option.id === 'fairytale')?.name).toBe('Briar Rose');
+    expect(houseSeasonOn({ choice: 'fairytale', christmasLook: 'fireside' }, '2026-12-25')).toEqual({ name: 'fairytale', theme: 'fairytale' });
+    expect(houseSeasonOn({ choice: 'fairytale', christmasLook: 'fireside' }, '2026-07-04')).toEqual({ name: 'fairytale', theme: 'fairytale' });
+  });
+
+  test('its ink reads on its cards, and its ground words on its ground', () => {
+    const tokens = readFileSync(join(import.meta.dir, '..', 'design', 'tokens.css'), 'utf8');
+    const block = tokens.slice(tokens.indexOf(':root[data-theme="fairytale"]'));
+    const hex = (name: string) => new RegExp(`${name}:\\s*(#[0-9a-f]{6})`).exec(block)![1]!;
+    const lum = (h: string) => {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    const ratio = (a: string, b: string) => { const [x, y] = [lum(hex(a)), lum(hex(b))].sort((m, n) => n - m); return (x! + 0.05) / (y! + 0.05); };
+    for (const ink of ['--ink', '--ink-2', '--accent-ink', '--gold-ink']) for (const card of ['--surface', '--surface-2']) expect(ratio(ink, card), `${ink} on ${card}`).toBeGreaterThanOrEqual(4.5);
+    for (const words of ['--on-bg', '--on-bg-2', '--on-accent']) expect(ratio(words, '--bg'), words).toBeGreaterThanOrEqual(4.5);
   });
 });

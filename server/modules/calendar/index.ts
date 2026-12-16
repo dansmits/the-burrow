@@ -41,10 +41,11 @@ import type { TextNormalization } from '../../lib/text.ts';
 import type { BurrowModule, Ctx, ExportFile, RestorePeople, ViewCtx } from '../../module.ts';
 import * as countdowns from './countdowns.ts';
 import * as wallEvents from './wall-events.ts';
+import * as sources from './sources.ts';
 import * as wallWrite from './write/index.ts';
 import { ensureFeeds, feedRow, viewFeed } from './feeds.ts';
 import { startCalendar, syncFeed } from './sync.ts';
-import { dayOf, daySpan, tz } from './time.ts';
+import { dayOf, daySpan, shiftDay, tz } from './time.ts';
 import { FEED_IDS, type CalendarFeed, type CalendarFeedId } from './types.ts';
 import {
   MAX_RANGE_DAYS,
@@ -152,6 +153,28 @@ async function resumeFeed(ctx: Ctx) {
   return feedView(ctx.db, id, nowMs());
 }
 
+/** Every calendar each feed's account can see, ticked or not (the Keeper's check boxes). */
+function sourcesView(ctx: Ctx) {
+  return { sources: sources.listSources(ctx.db) };
+}
+
+/**
+ * Tick or untick one calendar for a feed. A tick reads the calendar on a sync
+ * started now, so the Keeper sees its events without waiting for the poll.
+ */
+async function setSourceVisible(ctx: Ctx) {
+  const at = nowMs();
+  const id = feedIdOf(ctx.params.id);
+  const body = await ctx.body();
+  const calendarId = typeof (body as { calendar_id?: unknown })?.calendar_id === 'string' ? (body as { calendar_id: string }).calendar_id : '';
+  const visible = (body as { visible?: unknown })?.visible;
+  if (calendarId === '' || typeof visible !== 'boolean') throw badRequest('send calendar_id and visible (true or false)');
+  const source = sources.setSourceVisible(ctx.db, id, calendarId, visible, at);
+  audit(ctx.db, ctx.actor, visible ? 'calendar.source.show' : 'calendar.source.hide', id, { feed: id, calendar: calendarId });
+  if (visible) await syncFeed(ctx.db, id, at);
+  return sources.listSources(ctx.db).find((s) => s.feed === id && s.calendar_id === calendarId) ?? source;
+}
+
 async function syncNow(ctx: Ctx) {
   const at = nowMs();
   const id = feedIdOf(ctx.params.id);
@@ -180,8 +203,20 @@ function todayFor(ctx: ViewCtx) {
  * only the kitchen wall reads. Each is a lane's, and with every lane off the
  * panel is `todayFor` to the byte.
  */
+/** How many days after today the wall's UPCOMING EVENTS card reads. */
+export const UPCOMING_DAYS = 7;
+
+/** The days after today on the wall (tomorrow through UPCOMING_DAYS ahead), with the demo's when the house is in demo. */
+function upcomingFor(ctx: ViewCtx) {
+  const at = ctx.today.getTime();
+  const from = shiftDay(dayOf(at, tz()), 1);
+  const to = shiftDay(from, UPCOMING_DAYS - 1);
+  const view = mergeDemoEvents(ctx.db, rangeView(ctx.db, from, to, at, ctx.userId), from, to, at);
+  return { from, to, events: view.events };
+}
+
 function panelFor(ctx: ViewCtx) {
-  return withLaneFields(todayFor(ctx), [
+  return withLaneFields({ ...todayFor(ctx), upcoming: upcomingFor(ctx) }, [
     ['countdowns', countdowns, () => countdowns.panelCountdowns(ctx)],
     ['adds', wallWrite, () => wallWrite.panelAdds(ctx)],
     ['voice_add', wallWrite, () => wallWrite.panelVoiceAdd(ctx)],
@@ -195,6 +230,7 @@ function panelFor(ctx: ViewCtx) {
  */
 function exportCalendar(db: DB, text?: TextNormalization): ExportFile[] {
   return [
+    ...(sources.READY ? sources.exportSources(db) : []),
     ...(wallEvents.READY ? wallEvents.exportWallEvents(db, text) : []),
     ...(countdowns.READY ? countdowns.exportCountdowns(db, text) : []),
   ];
@@ -207,11 +243,13 @@ function exportCalendar(db: DB, text?: TextNormalization): ExportFile[] {
 function restoreCalendar(db: DB, files: readonly ExportFile[], people: RestorePeople, text: TextNormalization): void {
   const events = laneFiles(files, wallEvents, wallEvents.FILES);
   const counts = laneFiles(files, countdowns, countdowns.FILES);
-  const unknown = unclaimedFiles(files, [events, counts]);
+  const picked = laneFiles(files, sources, sources.FILES);
+  const unknown = unclaimedFiles(files, [events, counts, picked]);
   if (unknown.length) throw new Error(`calendar export holds files no reader knows: ${unknown.map(({ path }) => path).join(', ')}`);
   db.transaction(() => {
     if (wallEvents.READY) wallEvents.restoreWallEvents(db, events, people, text);
     if (countdowns.READY) countdowns.restoreCountdowns(db, counts, people, text);
+    if (sources.READY) sources.restoreSources(db, picked);
   })();
 }
 
@@ -226,6 +264,7 @@ export const calendar: BurrowModule = {
     },
     ...laneList(wallEvents, wallEvents.MIGRATIONS),
     ...laneList(countdowns, countdowns.MIGRATIONS),
+    ...laneList(sources, sources.MIGRATIONS),
   ],
   routes: [
     { method: 'GET', path: '/state', scope: 'calendar:read', handler: (ctx) => stateView(ctx.db, nowMs(), { viewerId: actorPerson(ctx.actor) }) },
@@ -245,6 +284,10 @@ export const calendar: BurrowModule = {
     { method: 'POST', path: '/feeds/:id/pause', scope: 'calendar:write', admin: true, handler: pauseFeed },
     { method: 'POST', path: '/feeds/:id/resume', scope: 'calendar:write', admin: true, handler: resumeFeed },
     { method: 'POST', path: '/feeds/:id/sync', scope: 'calendar:write', admin: true, handler: syncNow },
+    ...laneList(sources, [
+      { method: 'GET', path: '/sources', scope: 'calendar:read', admin: true, handler: sourcesView },
+      { method: 'POST', path: '/sources/:id/visible', scope: 'calendar:write', admin: true, handler: setSourceVisible },
+    ] as const),
     ...laneList(countdowns, countdowns.ROUTES),
     ...laneList(wallWrite, wallWrite.ROUTES),
   ],

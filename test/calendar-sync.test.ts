@@ -278,7 +278,9 @@ describe('a sync replaces one feed\'s window, atomically', () => {
       { feed: 'family', result: 'synced', events: 6 },
       { feed: 'work', result: 'synced', events: 1 },
     ]);
-    expect(calls).toHaveLength(6); // token + primary + events, twice
+    // token + primary + the calendar list (sources.ts: the holiday and extra calendars a parent ticks) + events, twice
+    expect(calls).toHaveLength(8);
+    expect(calls.filter((call) => String(call).includes('/users/me/calendarList'))).toHaveLength(2);
 
     const today = eventsBetween(db, TODAY, TODAY);
     expect(today.map(({ id, title }) => [id, title])).toEqual([
@@ -938,6 +940,8 @@ describe('the tick, over its whole life, touches nothing else', () => {
         return Response.json({ access_token: 'at', scope: READONLY_SCOPE, expires_in: 3599 });
       }
       if (url.endsWith('/calendars/primary')) return Response.json({ id: 'x@example.com' });
+      // Only a feed's events read counts: the calendar list a sync also reads is not an event fetch.
+      if (!url.includes('/events')) return Response.json({ items: [] });
       eventCalls += 1;
       await held;
       return Response.json(page([soccer]));

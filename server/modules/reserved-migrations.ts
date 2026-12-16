@@ -15,10 +15,13 @@
 export const RESERVED_MIGRATIONS = {
   'calendar/002_wall_events.sql': "lane H: the wall's own events and the adding switch (F7)",
   'calendar/003_countdowns.sql': 'lane D4: countdowns (F4)',
+  'calendar/004_sources.sql': "feat/calendar-picker: which of an account's calendars the house shows",
   'pensieve/002_faces.sql': 'lane C: faces and the names a parent lists (F1)',
   'pensieve/003_front.sql': "lane F: the Daily Burrow's night hours (F5)",
   'pensieve/004_motion.sql': "lane F: the kept Live Photo clips, if they need a table (F5)",
   'grocery/003_dinner.sql': 'lane D10: dinner (F10)',
+  'grocery/004_dinner_wall.sql': 'feat/dinner-week: dinner written at the kitchen wall',
+  'map/016_look_packs.sql': 'feat/look-packs: a household\'s own look packs (015 went to retiring the Map)',
   'owlery/004_note.sql': 'lane E: the note board (F6)',
   'tasks/004_pin_wait.sql': 'held: the PIN wait (ISC-125), until Alex decides how it behaves',
   'tasks/005_koin.sql': 'lane G: Burrow Koin (F9)',

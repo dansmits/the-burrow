@@ -52,9 +52,15 @@ function house(opts: { state?: HAState; forecast?: () => Response } = {}) {
   const client = new HomeAssistantClient('http://ha.fixture.invalid', 'fixture-only', {
     WebSocket: Socket as unknown as typeof WebSocket,
     setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
-    fetch: (async (input: unknown) => {
-      const url = String(input); asked.push(url);
+    fetch: (async (input: unknown, init?: RequestInit) => {
+      const url = String(input);
       const path = new URL(url).pathname;
+      // The hourly read rides along with each daily one (the weather sheet, 2026-12-15); it is noted apart.
+      if (path === '/api/services/weather/get_forecasts' && JSON.parse(String(init?.body ?? '{}')).type === 'hourly') {
+        asked.push(`${url}#hourly`);
+        return new Response('No hourly forecast', { status: 400 });
+      }
+      asked.push(url);
       if (path === '/api/states') return Response.json(opts.state ? [opts.state] : []);
       if (path === '/api/services/weather/get_forecasts') return forecast();
       return Response.json([]);
@@ -180,13 +186,13 @@ describe('through the house client: the forecast kept in memory', () => {
       const second = weather.panelWeather(null as never, f.client, now)!;
       // The recorded days are in November 2026; only those from the house's today on come through.
       expect(second.forecast.every(({ day }) => day >= weather.houseDayOf(now))).toBe(true);
-      expect(f.asked.filter((url) => url.includes('get_forecasts')).length).toBe(1);
+      expect(f.asked.filter((url) => url.includes('get_forecasts') && !url.endsWith('#hourly')).length).toBe(1);
     } finally { f.client.stop(); }
   });
 
   test('one read at a time, again after thirty minutes, and five minutes after a failure', async () => {
     const f = house({ state: reading() });
-    const forecasts = () => f.asked.filter((url) => url.includes('get_forecasts')).length;
+    const forecasts = () => f.asked.filter((url) => url.includes('get_forecasts') && !url.endsWith('#hourly')).length;
     const at = (ms: number) => new Date(AT.getTime() + ms);
     weather.panelWeather(null as never, f.client, at(0));
     weather.panelWeather(null as never, f.client, at(1_000));
@@ -279,8 +285,10 @@ describe('on the wall panel', () => {
       // When the house gave the forecast: a time, at or before this read.
       expect(Date.parse(second.weather.forecast_at)).toBeLessThanOrEqual(Date.now());
       expect(new Date(second.weather.forecast_at).toISOString()).toBe(second.weather.forecast_at);
-      // Only the weather's own fields: no entity name, no humidity, nothing else from the house.
-      expect(Object.keys(second.weather).sort()).toEqual(['forecast', 'forecast_at', 'now']);
+      // Only the weather's own fields: no entity name, nothing else from the house. Since the weather
+      // sheet (2026-12-15) the reading's humidity, wind and the like ride in `detail`, and nothing more.
+      expect(Object.keys(second.weather).sort()).toEqual(['detail', 'forecast', 'forecast_at', 'now']);
+      expect(Object.keys(second.weather.detail).every((key) => ['feels_like', 'humidity', 'wind', 'wind_unit', 'uv', 'sunrise', 'sunset'].includes(key))).toBe(true);
       expect(JSON.stringify(second.weather)).not.toContain('forecast_home');
     } finally { f.client.stop(); app.db.close(); }
   });

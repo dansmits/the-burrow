@@ -9,6 +9,7 @@ import { seedUsers, userId } from '../server/seed.ts';
 
 const EXPECTED_TABLES = [
   'grocery_dinners',
+  'grocery_dish_needs',
   'grocery_item_requests',
   'grocery_items',
 ];
@@ -78,6 +79,8 @@ describe('grocery module skeleton', () => {
       'grocery/001_schema.sql',
       'grocery/002_flatten.sql',
       'grocery/003_dinner.sql',
+      'grocery/004_dinner_wall.sql',
+      'grocery/005_dinner_board.sql',
     ]);
     expect(
       grocery.routes.map(({ method, path, scope, admin }) => ({
@@ -109,6 +112,12 @@ describe('grocery module skeleton', () => {
       { method: 'GET', path: '/dinner', scope: 'grocery:read', admin: undefined },
       { method: 'PUT', path: '/dinner/:day', scope: 'grocery:write', admin: true },
       { method: 'DELETE', path: '/dinner/:day', scope: 'grocery:write', admin: true },
+      // The dinner board on a parent's phone (mockup dinner-phone v1): the wall's board writes, a parent's only.
+      { method: 'POST', path: '/dinner/shop', scope: 'grocery:write', admin: true },
+      { method: 'PUT', path: '/dinner/:day/cook', scope: 'grocery:write', admin: true },
+      { method: 'POST', path: '/dinner/:day/needs', scope: 'grocery:write', admin: true },
+      { method: 'POST', path: '/dinner/:day/needs/remove', scope: 'grocery:write', admin: true },
+      { method: 'POST', path: '/dinner/:day/shop', scope: 'grocery:write', admin: true },
       { method: 'POST', path: '/dinner/voice', scope: 'grocery:write', admin: undefined },
     ]);
     expect(typeof grocery.panelApi).toBe('function');

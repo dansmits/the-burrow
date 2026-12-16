@@ -242,6 +242,16 @@ export function referencedMedia(db: DB, mods?: readonly { id: string }[]): strin
       .all();
     for (const letter of letters) ids.add(letter.voice_media_id);
   }
+  // A look pack's pictures (map/look-pack.ts): images is a JSON object of slot → media id.
+  if ((!active || active.has('map')) && tables.has('map_look_packs')) {
+    for (const { images } of db.query<{ images: string }, []>('SELECT images FROM map_look_packs').all()) {
+      try {
+        for (const id of Object.values(JSON.parse(images) as Record<string, unknown>)) if (typeof id === 'string') ids.add(id);
+      } catch {
+        /* a malformed row must not take the export down */
+      }
+    }
+  }
   return [...ids];
 }
 

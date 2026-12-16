@@ -7,6 +7,8 @@
  * The look is the approved mockup's (design/wall-home-mockup.html), drawn from
  * layers painted once and moved only by transform and opacity (ISC-94).
  */
+import { LookPackContext } from '../look/pack.ts';
+import { LookThemeContext, scriptLook } from '../look/LookGlyph.tsx';
 import {
   createContext,
   useCallback,
@@ -182,6 +184,7 @@ export function PatButtonView({ state, onTap }: { state: PatState; onTap: () => 
   const status = patButtonStatus(state);
   const line = patButtonLine(state);
   const orb = assistantOrb();
+  const script = scriptLook(useContext(LookThemeContext));
   return (
     <button
       type="button"
@@ -193,14 +196,14 @@ export function PatButtonView({ state, onTap }: { state: PatState; onTap: () => 
       aria-label={`${assistantName()}: ${line}`}
       onClick={onTap}
     >
-      {orb === 'hud' ? <HudOrb /> : (
+      {orb === 'hud' ? <HudOrb /> : orb === 'fairies' ? <FairyOrb /> : (
         <span className="wall-pat-orb" aria-hidden="true">
           <i className="wall-pat-orb-halo" />
           <i className="wall-pat-orb-mark" />
         </span>
       )}
       <span className="wall-pat-door-words">
-        <b>{assistantWord()}</b>
+        <b>{script ? assistantName() : assistantWord()}</b>
         <span>{line}</span>
       </span>
     </button>
@@ -238,6 +241,39 @@ function HudOrb() {
       </svg>
       <i className="wall-pat-hud-core" />
       <b className="wall-pat-hud-name" data-letters={Math.min(8, Math.max(1, initials.length / 2))}>{initials}</b>
+      <i className="wall-pat-orb-mark" />
+    </span>
+  );
+}
+
+/**
+ * The three-fairy orb (assistantOrb "fairies", Briar Rose; approved mockup
+ * var/mockup-theme-fairytale.html): three lights, rose, leaf and sky, circle a
+ * golden core on a dashed orbit, faster while she listens or speaks. Original
+ * drawing in CSS; every colour is a --pat-fae-* token (wall-pat.css).
+ */
+function FairyOrb() {
+  // A worn look pack may put its own pictures on the core and the three lights (docs/LOOK-PACKS.md).
+  const pictures = useContext(LookPackContext);
+  const light = (fairy: string, slot: 'assistant.fairy1' | 'assistant.fairy2' | 'assistant.fairy3') => {
+    const src = pictures[slot];
+    return (
+      <i className="wall-pat-fae-light" data-fae={fairy} data-picture={src ? 'true' : undefined}>
+        {src ? <img src={src} alt="" draggable={false} /> : null}
+      </i>
+    );
+  };
+  const core = pictures['assistant.core'];
+  return (
+    <span className="wall-pat-fae" aria-hidden="true">
+      <i className="wall-pat-fae-orbit" />
+      <i className="wall-pat-fae-trail" />
+      <i className="wall-pat-fae-core" data-picture={core ? 'true' : undefined}>{core ? <img src={core} alt="" draggable={false} /> : null}</i>
+      <span className="wall-pat-fae-ring">
+        {light('rose', 'assistant.fairy1')}
+        {light('leaf', 'assistant.fairy2')}
+        {light('sky', 'assistant.fairy3')}
+      </span>
       <i className="wall-pat-orb-mark" />
     </span>
   );

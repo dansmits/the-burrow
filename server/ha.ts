@@ -162,6 +162,13 @@ const ALLOWED_SERVICES = new Map<string, ReadonlySet<string>>([
   ['siren', new Set(['turn_on', 'turn_off'])],
 ]);
 
+/** An Echo's announce entity, as Home Assistant's Alexa Devices integration names it: `notify.<slug>`. */
+export const HA_NOTIFY_ENTITY = /^notify\.[a-z0-9_]+$/;
+/** The longest line the intercom says, in characters. */
+export const HA_ANNOUNCE_MAX = 150;
+/** The most rooms one announcement reaches. */
+export const HA_ANNOUNCE_MAX_ROOMS = 12;
+
 /** The heating and cooling modes the House dashboard may set. */
 export const HA_HVAC_MODES = ['off', 'heat', 'cool', 'heat_cool', 'auto', 'dry', 'fan_only'] as const;
 
@@ -225,9 +232,17 @@ export type HAWeatherCondition = (typeof HA_WEATHER_CONDITIONS)[number];
 export const isWeatherCondition = (value: unknown): value is HAWeatherCondition =>
   typeof value === 'string' && (HA_WEATHER_CONDITIONS as readonly string[]).includes(value);
 /** One day of a daily forecast, as checked: `temperature` is the high and `templow` the low, in the entity's unit. */
-export type HAForecastDay = { datetime: string; condition: HAWeatherCondition | null; temperature: number | null; templow: number | null };
+export type HAForecastDay = {
+  datetime: string; condition: HAWeatherCondition | null; temperature: number | null; templow: number | null;
+  /** The chance of rain in percent, when the provider gives it (the weather sheet, 2026-12-15). */
+  rain?: number;
+  /** The wind speed in the entity's own unit, when given. */
+  wind?: number;
+};
 /** The most days one answer may carry; a daily forecast is a week or ten days. */
 export const HA_FORECAST_MAX_DAYS = 16;
+/** The most hours one hourly answer may carry: two days. */
+export const HA_FORECAST_MAX_HOURS = 48;
 
 const finiteOrNull = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) && Math.abs(value) < 200 ? value : null;
 
@@ -237,7 +252,7 @@ const finiteOrNull = (value: unknown): number | null => typeof value === 'number
  * wall reads; null for anything else. A day without a readable time is
  * dropped, an unknown sky becomes null, and a number out of range is null.
  */
-export function forecastDays(entityId: string, answer: unknown): HAForecastDay[] | null {
+export function forecastDays(entityId: string, answer: unknown, most: number = HA_FORECAST_MAX_DAYS): HAForecastDay[] | null {
   if (!answer || typeof answer !== 'object' || Array.isArray(answer)) return null;
   const response = (answer as { service_response?: unknown }).service_response;
   if (!response || typeof response !== 'object' || Array.isArray(response)) return null;
@@ -245,16 +260,21 @@ export function forecastDays(entityId: string, answer: unknown): HAForecastDay[]
   const list = entry && typeof entry === 'object' && !Array.isArray(entry) ? (entry as { forecast?: unknown }).forecast : undefined;
   if (!Array.isArray(list)) return null;
   const days: HAForecastDay[] = [];
-  for (const item of list.slice(0, HA_FORECAST_MAX_DAYS)) {
+  for (const item of list.slice(0, most)) {
     if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
-    const { datetime, condition, temperature, templow } = item as Record<string, unknown>;
+    const { datetime, condition, temperature, templow, precipitation_probability, wind_speed } = item as Record<string, unknown>;
     if (typeof datetime !== 'string' || datetime.length > 40 || !Number.isFinite(Date.parse(datetime))) continue;
-    days.push({
+    const day: HAForecastDay = {
       datetime: new Date(datetime).toISOString(),
       condition: isWeatherCondition(condition) ? condition : null,
       temperature: finiteOrNull(temperature),
       templow: finiteOrNull(templow),
-    });
+    };
+    const rain = finiteOrNull(precipitation_probability);
+    if (rain !== null && rain >= 0 && rain <= 100) day.rain = Math.round(rain);
+    const wind = finiteOrNull(wind_speed);
+    if (wind !== null && wind >= 0) day.wind = wind;
+    days.push(day);
   }
   return days;
 }
@@ -507,6 +527,31 @@ export class HomeAssistantClient {
     return { ok: true, state: this.cache.get(entityId) };
   }
 
+  /**
+   * Say one line on the house's Echos (the wall's intercom, approved mockup wall-next, frame D,
+   * 2026-12-15): only `notify.send_message`, only on `notify.<slug>` entities (Home Assistant's
+   * Alexa Devices integration gives each Echo a `notify.<echo>_announce`), only a short line of
+   * words. A separate, narrow door, as `sprinkler` is: the generic validator stays closed to
+   * `notify`, so no other control can make the house speak. Momentary: the Echos say it; nothing
+   * comes back. One-way: Home Assistant cannot start a Drop In.
+   */
+  async announce(actor: string, entityIds: string[], message: string): Promise<HACommandResult> {
+    if (entityIds.length === 0 || entityIds.length > HA_ANNOUNCE_MAX_ROOMS || new Set(entityIds).size !== entityIds.length
+      || entityIds.some((id) => !HA_NOTIFY_ENTITY.test(id))
+      || typeof message !== 'string' || !message.trim() || message !== message.trim() || [...message].length > HA_ANNOUNCE_MAX
+      || /[\p{Cc}\p{Cf}]/u.test(message)) {
+      return { ok: false, reason: 'not_allowed', message: 'That command is not available.' };
+    }
+    const refused = this.reserveCommands(actor, entityIds, true);
+    if (refused) return refused;
+    const response = await this.request('/api/services/notify/send_message', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ entity_id: entityIds, message }), signal: AbortSignal.timeout(8_000),
+    });
+    if (!response.ok) throw new Error(`Home Assistant service call failed (${response.status})`);
+    return { ok: true };
+  }
+
   /** Shared ledger: one deliberate multi-step music operation consumes one actor slot. */
   /**
    * Run one house script with a small set of text variables (Zone Mode's cue lane).
@@ -692,14 +737,15 @@ export class HomeAssistantClient {
    * the call is a 400). Its answer is checked before anyone reads it
    * (`forecastDays`). A read: nothing in the house changes.
    */
-  async weatherForecasts(entityId: string, signal?: AbortSignal): Promise<HAForecastDay[]> {
+  /** The entity's daily forecast, or its hourly one (the weather sheet's next hours; not every provider has one). */
+  async weatherForecasts(entityId: string, signal?: AbortSignal, type: 'daily' | 'hourly' = 'daily'): Promise<HAForecastDay[]> {
     if (!HA_WEATHER_ENTITY.test(entityId)) throw new Error('Invalid weather entity');
     const response = await this.request('/api/services/weather/get_forecasts?return_response', {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ entity_id: entityId, type: 'daily' }),
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ entity_id: entityId, type }),
       signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(5_000)]) : AbortSignal.timeout(5_000),
     });
     if (!response.ok) throw new Error('Weather forecast unavailable');
-    const days = forecastDays(entityId, JSON.parse(new TextDecoder().decode(await boundedHABytes(response, 262_144))));
+    const days = forecastDays(entityId, JSON.parse(new TextDecoder().decode(await boundedHABytes(response, 262_144))), type === 'hourly' ? HA_FORECAST_MAX_HOURS : HA_FORECAST_MAX_DAYS);
     if (!days) throw new Error('Weather forecast was malformed');
     return days;
   }

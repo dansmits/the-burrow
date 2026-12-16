@@ -152,6 +152,9 @@ describe('F1 · opening (ISC-1 to ISC-4)', () => {
       'wall/kit/KitPicture.tsx': 'painted pictures the Burrow serves from /wall/kit/; no photo at all',
       'wall/views/WallHouse.tsx': 'a house camera\'s still from the House dashboard\'s camera read; never a Pensieve memory',
       'wall/home/MusicBrowse.tsx': 'music cover art and station logos from Spotify or Music Assistant\'s image proxy, read through /api/panel/m/music/art; never a Pensieve memory',
+      'wall/look/LookGlyph.tsx': 'a worn look pack\'s own picture for a button, served by the Map\'s look-pack read (docs/LOOK-PACKS.md); never a Pensieve memory',
+      'wall/look/PackCharacters.tsx': 'a worn look pack\'s two character pictures, served by the Map\'s look-pack read; never a Pensieve memory',
+      'wall/pat/Pat.tsx': 'a worn look pack\'s pictures on the assistant\'s fairy orb, served by the Map\'s look-pack read; never a Pensieve memory',
     };
     expect(drawing).toEqual([...MEMORIES, ...Object.keys(NOT_MEMORIES)].sort());
     // A file that is not a memory never draws one: it holds no Pensieve photo address and does not import the viewer's model.

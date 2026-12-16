@@ -17,20 +17,18 @@ import { todayCard } from '../client/src/wall/home/today.ts';
 import { HomeBoard } from '../client/src/wall/home/HomeBoard.tsx';
 import { todaysPanel } from '../client/src/wall/home/reader.ts';
 import { houseDay } from '../client/src/wall/home/header.ts';
-import { WALL_PLACES, wallPlacesOn } from '../client/src/wall/home/places.ts';
+import { TODAY_BUDGET_WITH_DINNER, WALL_PLACES, wallPlacesOn } from '../client/src/wall/home/places.ts';
 import { DinnerLine, READY as LINE_READY } from '../client/src/wall/dinner/DinnerLine.tsx';
 import { DayDinner, READY as DAY_READY } from '../client/src/wall/dinner/DayDinner.tsx';
 import { DISH_SIZES, dinnerOn } from '../client/src/wall/dinner/dinner.ts';
 import { DinnerSectionView, READY as SECTION_READY, type DinnerSectionViewProps } from '../client/src/screens/wall-settings/DinnerSection.tsx';
-import { DINNER_HUB, DISH_LETTERS, dayName, dayTile, typedDish, type DinnerPage } from '../client/src/screens/wall-settings/dinner-days.ts';
+import { DINNER_HUB, DISH_LETTERS, addedLine, cookBody, dayName, dayNeeds, dayTile, itemChoices, letterOf, typedDish, weekToBuy, type DinnerPage } from '../client/src/screens/wall-settings/dinner-days.ts';
 import { WALL_SETTINGS_PATH, WALL_SETTINGS_SECTIONS, wallSettingsPage } from '../client/src/screens/wall-settings/sections.ts';
 import { DISH_MAX } from '../server/modules/grocery/dinner.ts';
-import { KIT } from '../client/src/wall/kit/kit.ts';
 
-/** The kit's dinner mark as KitPicture draws it, and a kit that holds no dinner mark. */
-const MARK = (src: string, size: number) =>
-  `<img class="wall-kit-picture" src="${src}" alt="Dinner: a plate between a fork and a knife" width="${size}" height="${size}" draggable="false"/>`;
-const NO_MARK = { ...KIT, mark: KIT.mark.filter(({ key }) => key !== 'dinner') };
+/** The look's dinner graphic as LookGlyph opens it, in Everyday. */
+const GLYPH = (on: 'card' | 'ground', size: number) =>
+  `<svg class="look-glyph" data-glyph="dinner" data-glyph-style="classic" data-on="${on}" viewBox="0 0 48 48" width="${size}" height="${size}"`;
 /** React's static render hoists a preload of a root-level image ahead of it; the line itself follows. */
 const unhoisted = (markup: string) => markup.replace(/^(?:<link rel="preload" as="image" href="[^"]*"\/>)+/, '');
 
@@ -89,17 +87,15 @@ describe('ISC-92 shows: today\'s dinner on the Today card, its Week day and the 
 
   test('shows: the Today card\'s foot carries the kit\'s dinner mark, DINNER in words and tonight\'s dish', () => {
     const line = unhoisted(html(createElement(DinnerLine, { dinner: DINNERS, day: DAY })));
-    expect(line).toBe(
-      `<p class="wall-dinner" data-dinner="${DAY}"><span class="wall-dinner-mark" aria-hidden="true">${MARK('/wall/kit/mark/dinner.svg', 50)}</span>`
-      + '<span class="wall-dinner-word">Dinner</span><b class="wall-dinner-dish">Chicken tacos</b></p>',
-    );
-    // A kit without the dinner mark keeps the box and leaves it empty: never a glyph.
-    expect(html(createElement(DinnerLine, { dinner: DINNERS, day: DAY, kit: NO_MARK }))).toBe(
-      `<p class="wall-dinner" data-dinner="${DAY}"><span class="wall-dinner-mark" aria-hidden="true"></span>`
-      + '<span class="wall-dinner-word">Dinner</span><b class="wall-dinner-dish">Chicken tacos</b></p>',
-    );
+    // A button since the dinner week (approved mockup wall-next, frame C, 2026-12-15): a tap opens the week.
+    const open = `<button type="button" class="wall-dinner" data-dinner="${DAY}" data-empty="false" aria-haspopup="dialog" aria-label="Dinner tonight: Chicken tacos. Open the week&#x27;s dinners">`;
+    const rest = '<span class="wall-dinner-word" aria-hidden="true">Dinner</span><b class="wall-dinner-dish" aria-hidden="true">Chicken tacos</b>'
+      + '<span class="wall-dinner-more" aria-hidden="true">The week ▸</span></button>';
+    // The mark is the look's dinner graphic for a cream card (icons v3, 2026-12-15).
+    expect(line.startsWith(`${open}<span class="wall-dinner-mark" aria-hidden="true">${GLYPH('card', 50)}`)).toBe(true);
+    expect(line.endsWith(`</svg></span>${rest}`)).toBe(true);
     const home = board(panelOf(AT, DINNERS));
-    expect(home).toContain('<div class="wall-place" data-place="dinner"><p class="wall-dinner"');
+    expect(home).toContain('<div class="wall-place" data-place="dinner"><button type="button" class="wall-dinner"');
     expect(home).toContain('Chicken tacos');
     // Only tonight's: tomorrow's line is the Week page's.
     expect(home).not.toContain('Potato soup');
@@ -107,32 +103,38 @@ describe('ISC-92 shows: today\'s dinner on the Today card, its Week day and the 
 
   test('shows: any day draws its own line, on a card or on the ground, for the Week page and the front page', () => {
     const card = unhoisted(html(createElement(DayDinner, { dinner: DINNERS, day: TOMORROW, on: 'card' })));
-    expect(card).toBe(
-      `<span class="wall-day-dinner" data-on="card" data-dinner="${TOMORROW}"><span class="wall-day-dinner-mark" aria-hidden="true">${MARK('/wall/kit/mark/dinner.svg', 28)}</span>`
-      + '<span class="wall-day-dinner-word">Dinner</span><span class="wall-day-dinner-dish">Potato soup</span></span>',
-    );
+    expect(card.startsWith(`<span class="wall-day-dinner" data-on="card" data-dinner="${TOMORROW}"><span class="wall-day-dinner-mark" aria-hidden="true">${GLYPH('card', 28)}`)).toBe(true);
+    expect(card.endsWith('</svg></span><span class="wall-day-dinner-word">Dinner</span><span class="wall-day-dinner-dish">Potato soup</span></span>')).toBe(true);
     const ground = html(createElement(DayDinner, { dinner: DINNERS, day: DAY, on: 'ground' }));
     expect(ground).toContain('data-on="ground"');
-    // The jewel ground has its own file.
-    expect(ground).toContain(MARK('/wall/kit/mark/dinner.ground.svg', 28));
-    expect(html(createElement(DayDinner, { dinner: DINNERS, day: TOMORROW, on: 'card', kit: NO_MARK }))).toContain('<span class="wall-day-dinner-mark" aria-hidden="true"></span>');
+    // The jewel ground draws the look's ground paint.
+    expect(ground).toContain(GLYPH('ground', 28));
     // The front page lays the dish out as its own headline from the same rule.
     expect(dinnerOn(DINNERS, DAY)).toBe('Chicken tacos');
   });
 });
 
 describe('ISC-93 no carry over: a day with no dinner says nothing; yesterday\'s is never today\'s', () => {
-  test('no carry over: no dinner, another day\'s only, or a blank line draws nothing at all', () => {
+  // Since the dinner week (Dan's approval of mockup wall-next, frame C, 2026-12-15) the home board's line is
+  // always drawn while the grocery lane is on, and a day with no dinner asks for one, as the dry-erase board
+  // did. It still never carries another day's dish. The Week page and front page (DayDinner) still say nothing.
+  test('no carry over: no dinner, another day\'s only, or a blank line names no dish; the line asks for one', () => {
+    expect(html(createElement(DinnerLine, { dinner: undefined, day: DAY }))).toBe('');
+    for (const dinner of [[], [{ day: YESTERDAY, dish: 'Old stew' }], [{ day: DAY, dish: '   ' }]]) {
+      const line = html(createElement(DinnerLine, { dinner, day: DAY }));
+      expect(line, JSON.stringify(dinner)).toContain('Plan dinner for the week');
+      expect(line, JSON.stringify(dinner)).not.toMatch(/Old stew|wall-dinner-dish/);
+    }
     for (const dinner of [undefined, [], [{ day: YESTERDAY, dish: 'Old stew' }], [{ day: DAY, dish: '   ' }]]) {
-      expect(html(createElement(DinnerLine, { dinner, day: DAY })), JSON.stringify(dinner)).toBe('');
       expect(html(createElement(DayDinner, { dinner, day: DAY, on: 'card' })), JSON.stringify(dinner)).toBe('');
     }
     expect(dinnerOn(null, DAY)).toBeNull();
-    // The lead's call (run ISA Decisions 14:01): a day with no dinner draws no dinner place at all.
     const home = board(panelOf(AT, undefined));
-    expect(home).not.toContain('data-place="dinner"');
-    expect(home).not.toMatch(/Dinner<\/span>|wall-dinner"/);
-    expect(board(panelOf(AT, [{ day: TOMORROW, dish: 'Potato soup' }]))).not.toContain('data-place="dinner"');
+    expect(home).toContain('data-place="dinner"');
+    expect(home).toContain('Plan dinner for the week');
+    expect(board(panelOf(AT, [{ day: TOMORROW, dish: 'Potato soup' }]))).not.toContain('Potato soup');
+    // With the grocery lane off (no grocery block) there is no line at all.
+    expect(board({ today: AT.toISOString(), blocks: {} } as unknown as WallPanel)).not.toContain('data-place="dinner"');
   });
 
   test('no carry over: on an ordinary day (no dinner, no faces) the Today card keeps exactly the live card\'s rows', () => {
@@ -162,8 +164,9 @@ describe('ISC-93 no carry over: a day with no dinner says nothing; yesterday\'s 
           pill: { kind: 'unknown', label: 'Dad', until: null, until_label: null, text: 'Not sure about Dad' },
         };
         // The live card: its planner called as the live card calls it, drawn with no place on it.
-        const live = todayCard(calendar, AT);
-        const liveCard = html(createElement(TodayCard, { calendar, now: AT, places: [] }));
+        const live = todayCard(calendar, AT, TODAY_BUDGET_WITH_DINNER);
+        // The grocery lane is on in every panel below, so the dinner line is at the card's foot (2026-12-15).
+        const liveCard = html(createElement(TodayCard, { calendar, now: AT, places: ['dinner'] }));
         for (const grocery of [{ needs: 2 }, { needs: 2, dinner: [{ day: TOMORROW, dish: 'Potato soup' }] }, { needs: 2, dinner: [{ day: YESTERDAY, dish: 'Old stew' }] }]) {
           // D3's weather is joined too: with it dormant (no Map block) and with a current reading, whose
           // place is the header's, the Today card is the live card's.
@@ -227,7 +230,7 @@ describe('ISC-93 no carry over: a day with no dinner says nothing; yesterday\'s 
     expect(home).not.toContain('Old stew');
     expect(home).not.toContain('Chicken tacos');
     // Even handed the raw block, the line looks only for the header's day.
-    expect(html(createElement(DinnerLine, { dinner: [{ day: YESTERDAY, dish: 'Old stew' }], day: DAY }))).toBe('');
+    expect(html(createElement(DinnerLine, { dinner: [{ day: YESTERDAY, dish: 'Old stew' }], day: DAY }))).not.toContain('Old stew');
   });
 });
 
@@ -330,8 +333,10 @@ describe('ISC-91: the parents\' Dinner page on a signed-in phone', () => {
     recent: ['Spaghetti', 'Pizza'],
   };
   const view = (over: Partial<DinnerSectionViewProps> = {}) => html(createElement(DinnerSectionView, {
-    page: PAGE, problem: '', editing: null, draft: '', busy: false,
-    onOpen: () => {}, onDraft: () => {}, onSave: () => {}, onClear: () => {}, onCancel: () => {}, onBack: () => {}, ...over,
+    page: PAGE, problem: '', open: null, editing: false, draft: '', item: '', busy: false, toast: '',
+    onOpen: () => {}, onClose: () => {}, onEdit: () => {}, onDraft: () => {}, onSave: () => {}, onClear: () => {}, onCancel: () => {},
+    onCook: () => {}, onItem: () => {}, onNeed: () => {}, onForget: () => {}, onShopDay: () => {}, onShopWeek: () => {}, onBack: () => {},
+    ...over,
   }));
 
   test('set: the page is a parent\'s, at /wall-settings/dinner, and listed on the hub', () => {
@@ -350,29 +355,97 @@ describe('ISC-91: the parents\' Dinner page on a signed-in phone', () => {
     expect(page).toContain('<span class="dinner-tonight">Tonight</span><b>Chicken tacos</b>');
     expect(page.match(/Nothing yet/g)).toHaveLength(6);
     expect(page).toContain('<b>Thanksgiving dinner</b><span class="dinner-pat"><i aria-hidden="true"></i>said to Pat</span>');
-    expect(page).toContain('aria-label="Tonight: Chicken tacos. Change it"');
-    expect(page).toContain('aria-label="Monday 23: nothing yet. Change it"');
+    expect(page).toContain('aria-label="Tonight: Chicken tacos. Open it"');
+    expect(page).toContain('aria-label="Monday 23: nothing yet. Open it"');
     expect(page).not.toContain('<input');
   });
 
-  test('set: an open day takes a typed line or one had before, and Done waits for words', () => {
-    const empty = view({ editing: TOMORROW, draft: '  ' });
+  test('set: a day with no dinner opens on its dish field; Save waits for words; the cook waits for the dinner', () => {
+    const empty = view({ open: TOMORROW, draft: '  ' });
+    expect(empty).toContain('<h1>Monday</h1><p>Monday 23</p>');
     expect(empty).toContain('Dinner for Monday 23');
     expect(empty).toContain('maxLength="60"');
     expect(empty).toContain('<button type="button" class="dinner-chip">Spaghetti</button>');
-    expect(empty).toMatch(/<button type="submit" class="dinner-chip dinner-done" disabled="">Done<\/button>/);
+    expect(empty).toMatch(/<button type="submit" class="dinner-chip dinner-done" disabled="">Save<\/button>/);
     expect(empty).not.toContain('>Clear<');
-    const set = view({ editing: DAY, draft: 'Chicken tacos' });
+    expect(empty).toContain('Save the dinner first. Then choose who cooks and what it needs.');
+    const set = view({ open: DAY, editing: true, draft: 'Chicken tacos' });
+    expect(set).toContain('<h1>Tonight</h1>');
     expect(set).toContain('Dinner tonight');
     expect(set).toContain('>Clear<');
-    expect(set).toMatch(/<button type="submit" class="dinner-chip dinner-done">Done<\/button>/);
-    expect(view({ editing: DAY, draft: 'Tacos', busy: true })).toContain('Saving…');
+    expect(set).toContain('>Cancel<');
+    expect(set).toMatch(/<button type="submit" class="dinner-chip dinner-done">Save<\/button>/);
+    expect(view({ open: DAY, editing: true, draft: 'Tacos', busy: true })).toContain('Saving…');
+    const shown = view({ open: DAY });
+    expect(shown).toContain('<b>Chicken tacos</b><button type="button" class="dinner-chip" aria-label="Change Tonight&#x27;s dinner">Change</button>');
+    expect(shown).not.toContain('Save the dinner first');
   });
 
   test('set: a refusal reads in words; before the first answer the page says it is reading', () => {
     expect(view({ problem: 'that day has gone by' })).toContain('<p class="dinner-problem" role="alert">that day has gone by</p>');
     expect(view({ page: null })).toContain('Reading the days ahead…');
     expect(view({ page: null, problem: 'The Burrow did not answer. Try again.' })).not.toContain('Reading');
+  });
+
+  /** The dinner board on the phone (approved mockup dinner-phone v1): cooks and things, made up. */
+  const BOARD: DinnerPage = {
+    ...PAGE,
+    people: [{ id: 'p-a', name: 'Alex' }, { id: 'p-b', name: 'blair' }],
+    days: PAGE.days.map((row) => row.day === DAY
+      ? { ...row, cook: { kind: 'person', id: 'p-b', name: 'blair' }, needs: [
+        { name: 'Tortillas', norm: 'tortillas', listed: false }, { name: 'Salsa', norm: 'salsa', listed: true },
+      ] }
+      : row.day === '2026-11-26'
+        ? { ...row, cook: { kind: 'together' }, needs: [{ name: 'tortillas', norm: 'tortillas', listed: false }, { name: 'Cranberries', norm: 'cranberries', listed: false }] }
+        : row),
+  };
+
+  test('board: each row says who cooks and what is left to buy; the week adds each thing once', () => {
+    const page = view({ page: BOARD });
+    expect(page).toContain('<span class="dinner-sub"><span class="dinner-ring" aria-hidden="true">B</span><span>blair</span><span aria-hidden="true">·</span><span class="dinner-buy">1 to buy</span></span>');
+    expect(page).toContain('<span class="dinner-sub"><span>Together</span><span aria-hidden="true">·</span><span class="dinner-buy">2 to buy</span></span>');
+    expect(page).toContain('>Add 2 to groceries</button>');
+    expect(view()).not.toContain('to groceries');
+  });
+
+  test('board: a day\'s page offers the family, Together and Out, the chosen one pressed; its things with Forget; Add N, or All on the list', () => {
+    const page = view({ page: BOARD, open: DAY, toast: 'Added 1 to the grocery list' });
+    expect(page).toContain('<p class="dinner-toast" role="status">✓ Added 1 to the grocery list</p>');
+    expect(page).toContain('aria-pressed="false"><span class="dinner-ring" aria-hidden="true">A</span>Alex</button>');
+    expect(page).toContain('aria-pressed="true"><span class="dinner-ring" aria-hidden="true">B</span>blair</button>');
+    expect(page).toContain('aria-pressed="false">Together</button>');
+    expect(page).toContain('aria-pressed="false">Out</button>');
+    expect(page).toContain('<span class="dinner-need-name">Tortillas</span><span class="dinner-need-state dinner-buy">to buy</span>');
+    expect(page).toContain('<span class="dinner-need-name">Salsa</span><span class="dinner-need-state">✓ on the list</span>');
+    expect(page).toContain('aria-label="Forget Salsa"');
+    expect(page).toContain('>Add 1 to groceries</button>');
+    expect(page).toMatch(/<button type="submit" class="dinner-chip" disabled="">Add<\/button>/);
+    const listed = { ...BOARD, days: BOARD.days.map((row) => row.day === DAY ? { ...row, needs: row.needs!.map((need) => ({ ...need, listed: true })) } : row) };
+    expect(view({ page: listed, open: DAY })).toContain('disabled="">All on the list</button>');
+    expect(view({ page: PAGE, open: DAY })).toContain('Nothing remembered for Chicken tacos yet.');
+  });
+
+  test('board: the small rules: a second tap clears the cook; things to buy; letters; added words', () => {
+    const cook = { kind: 'person', id: 'p-b', name: 'blair' } as const;
+    expect(cookBody(cook, { person: 'p-b' })).toEqual({ cook: null });
+    expect(cookBody(cook, { person: 'p-a' })).toEqual({ cook: 'person', person: 'p-a' });
+    expect(cookBody(null, 'out')).toEqual({ cook: 'out' });
+    expect(cookBody({ kind: 'out' }, 'out')).toEqual({ cook: null });
+    expect(weekToBuy(BOARD)).toEqual(['Tortillas', 'Cranberries']);
+    expect(dayNeeds({ day: DAY, dish: null, via: null, needs: [{ name: 'x', norm: 'x', listed: false }] }).toBuy).toEqual([]);
+    expect(letterOf(' blair')).toBe('B');
+    expect(addedLine(0)).toBe('All of it was on the grocery list already');
+    expect(addedLine(3)).toBe('Added 3 to the grocery list');
+  });
+
+  test('board: the add field suggests names bought before, less what the dinner needs already', () => {
+    const page = { ...BOARD, bought: ['Salsa', 'Sour cream', 'Tortillas', 'Shredded  cheese'] };
+    const row = page.days.find((day) => day.day === DAY)!;
+    expect(itemChoices(page.bought, row)).toEqual(['Sour cream', 'Shredded  cheese']);
+    expect(itemChoices(undefined, row)).toEqual([]);
+    const open = view({ page, open: DAY });
+    expect(open).toContain(`list="dinner-bought-${DAY}"`);
+    expect(open).toContain(`<datalist id="dinner-bought-${DAY}"><option value="Sour cream"></option><option value="Shredded  cheese"></option></datalist>`);
   });
 
   test('set: the small rules the page reads days and lines by', () => {
