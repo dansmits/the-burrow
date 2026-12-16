@@ -27,7 +27,7 @@ function family(extra: Record<string, unknown>): string {
   const dir = mkdtempSync(join(tmpdir(), 'burrow-assistant-orb-'));
   dirs.push(dir);
   const path = join(dir, 'family.json');
-  writeFileSync(path, JSON.stringify({ houseName: 'The Smits House', dailyTitle: 'The Daily Smits', coinName: 'Dollar Bucks',
+  writeFileSync(path, JSON.stringify({ houseName: 'The Wrens House', dailyTitle: 'The Daily Wrens', coinName: 'Dollar Bucks',
     members: [{ name: 'Dan', username: 'dan', role: 'admin', glyph: 'D' }], ...extra }));
   return path;
 }

@@ -51,7 +51,7 @@ const STATES: HAState[] = [
   state('cover.jarvis_charge_port_door', 'closed', { friendly_name: 'Jarvis Charge port door' }),
   state('sensor.jarvis_battery_range', '245.7', { unit_of_measurement: 'mi', friendly_name: 'Jarvis Battery range' }),
   state('switch.jarvis_sentry_mode', 'off', { friendly_name: 'Jarvis Sentry mode' }),
-  state('person.dan_smits', 'home', { friendly_name: 'Dan Smits' }),
+  state('person.alex_wrens', 'home', { friendly_name: 'Alex Wrens' }),
   state('input_boolean.away_mode', 'off', { friendly_name: 'Away mode' }),
   state('scene.goodnight', 'scening', { friendly_name: 'Goodnight' }),
   state('weather.forecast_home', 'cloudy', {}),
@@ -79,7 +79,7 @@ describe('what Home Assistant suggests for the wall', () => {
     expect(suggested['lock.jarvis_lock']).toBe('car');
     expect(suggested['sensor.jarvis_battery_range']).toBe('car');
     expect(suggested['cover.jarvis_charge_port_door']).toBeNull();
-    expect(suggested['person.dan_smits']).toBe('home');
+    expect(suggested['person.alex_wrens']).toBe('home');
     expect(suggested['input_boolean.away_mode']).toBe('home');
     expect(suggested['scene.goodnight']).toBe('scenes');
     // A domain the wall cannot show is no candidate at all.
@@ -127,7 +127,7 @@ describe('what each row is and does', () => {
       ['camera.front_yard_fluent', 'camera', 'on'],
       ['binary_sensor.garage_contact_sensor_intrusion', 'doors', 'off'],
       ['binary_sensor.smoke_alarm_2_alarm_status', 'safety', 'off'],
-      ['person.dan_smits', 'home', 'on'],
+      ['person.alex_wrens', 'home', 'on'],
       ['switch.foyer', 'lights', 'unlock'],
     ] as const) expect(houseCall(itemOf(id, section), action, undefined).kind).toBe('refused');
     expect(houseCall(itemOf('switch.opensprinkler_backyard_1_station_enabled', 'yard'), 'run', undefined)).toEqual({ kind: 'sprinkler', seconds: 600 });
@@ -142,13 +142,13 @@ describe('the wall\'s view (client/src/wall/house/house-api.ts)', () => {
     ['siren.elite_pro_floodlight_poe_siren_2', 'camera'],
     ['binary_sensor.garage_contact_sensor_intrusion', 'doors'],
     ['binary_sensor.smoke_alarm_2_alarm_status', 'safety'],
-    ['person.dan_smits', 'home'],
+    ['person.alex_wrens', 'home'],
     ['switch.foyer', 'lights'],
   ] as const).map(([id, section]) => ({ ...itemOf(id, section), label: houseLabel(byId(id)!) }) as HouseItem);
 
   test('the strip says what is open first, then the alarms and who is home', () => {
-    expect(houseChips(items()).map((chip) => `${chip.words} ${chip.strong}${chip.warn ? '!' : ''}`)).toEqual(['Garage open!', 'Alarms all clear', 'Dan home']);
-    expect(andWords(['Dan', 'Amanda', 'Abby'])).toBe('Dan, Amanda & Abby');
+    expect(houseChips(items()).map((chip) => `${chip.words} ${chip.strong}${chip.warn ? '!' : ''}`)).toEqual(['Garage open!', 'Alarms all clear', 'Alex home']);
+    expect(andWords(['Alex', 'Sam', 'Maya'])).toBe('Alex, Sam & Maya');
   });
 
   test('a camera\'s own floodlight and siren are found by its device name', () => {

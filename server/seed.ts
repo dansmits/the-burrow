@@ -88,7 +88,7 @@ export type FamilyConfig = {
   houseName: string;
   dailyTitle: string;
   coinName: string;
-  /** The kitchen wall's header word ("The Smits"); absent, the wall says "The Burrow". */
+  /** The kitchen wall's header word ("The Wrens"); absent, the wall says "The Burrow". */
   wallTitle?: string;
   /** What the house calls its voice assistant ("Jarvis"); absent, she is Pat. */
   assistantName?: string;

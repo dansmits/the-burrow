@@ -22,24 +22,24 @@ function family(extra: Record<string, unknown>): string {
   const dir = mkdtempSync(join(tmpdir(), 'burrow-wall-title-'));
   dirs.push(dir);
   const path = join(dir, 'family.json');
-  writeFileSync(path, JSON.stringify({ houseName: 'The Smits House', dailyTitle: 'The Daily Smits', coinName: 'Dollar Bucks',
+  writeFileSync(path, JSON.stringify({ houseName: 'The Wrens House', dailyTitle: 'The Daily Wrens', coinName: 'Dollar Bucks',
     members: [{ name: 'Dan', username: 'dan', role: 'admin', glyph: 'D' }], ...extra }));
   return path;
 }
 
 test('the header says the house title in capitals, and THE BURROW without one', () => {
-  expect(renderToStaticMarkup(createElement(WallHeader, { now, lost: null, title: 'The Smits' }))).toContain('THE SMITS');
+  expect(renderToStaticMarkup(createElement(WallHeader, { now, lost: null, title: 'The Wrens' }))).toContain('THE WRENS');
   const plain = renderToStaticMarkup(createElement(WallHeader, { now, lost: null }));
   expect(plain).toContain('THE BURROW');
   expect(renderToStaticMarkup(createElement(WallHeader, { now, lost: null, title: '   ' }))).toContain('THE BURROW');
 });
 
 test('readBranding carries wallTitle from the family file, the environment, or the default', () => {
-  process.env.BURROW_FAMILY_CONFIG = family({ wallTitle: 'The Smits' });
+  process.env.BURROW_FAMILY_CONFIG = family({ wallTitle: 'The Wrens' });
   delete process.env.BURROW_WALL_TITLE;
-  expect(readBranding().wallTitle).toBe('The Smits');
-  process.env.BURROW_WALL_TITLE = 'Smits Wall';
-  expect(readBranding().wallTitle).toBe('Smits Wall');
+  expect(readBranding().wallTitle).toBe('The Wrens');
+  process.env.BURROW_WALL_TITLE = 'Wrens Wall';
+  expect(readBranding().wallTitle).toBe('Wrens Wall');
   delete process.env.BURROW_WALL_TITLE;
   process.env.BURROW_FAMILY_CONFIG = family({});
   expect(readBranding().wallTitle).toBe('The Burrow');
@@ -47,21 +47,21 @@ test('readBranding carries wallTitle from the family file, the environment, or t
 
 test('a title too long for the header row is refused, never squeezed in', () => {
   expect(wallTitleMax()).toBe(12);
-  expect(cleanWallTitle('The Smits')).toBe('The Smits');
-  expect(cleanWallTitle('  The   Smits ')).toBe('The Smits');
-  expect(cleanWallTitle('The Smits House')).toBeNull();
+  expect(cleanWallTitle('The Wrens')).toBe('The Wrens');
+  expect(cleanWallTitle('  The   Wrens ')).toBe('The Wrens');
+  expect(cleanWallTitle('The Wrens House')).toBeNull();
   expect(cleanWallTitle('')).toBeNull();
   expect(cleanWallTitle(42)).toBeNull();
-  process.env.BURROW_FAMILY_CONFIG = family({ wallTitle: 'The Smits Family House' });
+  process.env.BURROW_FAMILY_CONFIG = family({ wallTitle: 'The Wrens Family House' });
   expect(readBranding().wallTitle).toBe('The Burrow');
 });
 
 test('a title wider than THE BURROW is scaled to its width; a narrower one keeps its size', () => {
   // A stand-in face: every letter 10 wide, a space 5 (only the ratio matters).
   const width = (t: string) => Array.from(t).reduce((sum, ch) => sum + (ch === ' ' ? 5 : 10), 0);
-  expect(wallTitleText(' The Smits ')).toBe('THE SMITS');
+  expect(wallTitleText(' The Wrens ')).toBe('THE WRENS');
   expect(wallTitleText(undefined)).toBe('THE BURROW');
-  expect(titleScale(width, 'THE SMITS')).toBe(1);
+  expect(titleScale(width, 'THE WRENS')).toBe(1);
   expect(titleScale(width, 'THE BURROW')).toBe(1);
   const wide = titleScale(width, 'MMMMMMMMMMMM');
   expect(wide).toBeLessThan(1);

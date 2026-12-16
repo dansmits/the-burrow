@@ -68,7 +68,7 @@ export function cameraKin(camera: string, items: readonly HouseItem[], role: 'to
   return numbered.length ? numbered : same;
 }
 
-/** "Dan", "Dan & Amanda", "Dan, Amanda & Abby". */
+/** "Alex", "Alex & Sam", "Alex, Sam & Maya". */
 export function andWords(words: readonly string[]): string {
   if (words.length <= 1) return words[0] ?? '';
   return `${words.slice(0, -1).join(', ')} & ${words[words.length - 1]}`;
