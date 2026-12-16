@@ -19,8 +19,11 @@
 /** Where the kit is served from: client/public/wall/kit/ in the build. */
 export const KIT_ROOT = '/wall/kit';
 
-/** Task pictures, shop prizes, weather marks and the small marks (dinner, note, countdown, timer). */
-export const KIT_GROUPS = ['task', 'shop', 'wx', 'mark'] as const;
+/**
+ * Task pictures, shop prizes and the small marks (dinner, note, countdown, timer).
+ * The weather marks left the kit when each look began drawing its own (WeatherMark).
+ */
+export const KIT_GROUPS = ['task', 'shop', 'mark'] as const;
 export type KitGroup = (typeof KIT_GROUPS)[number];
 /** A picture at the kit's root rather than in a group. */
 export type KitPlace = KitGroup | 'root';
@@ -85,17 +88,6 @@ export const KIT: Readonly<Record<KitPlace, readonly KitEntry[]>> = {
     { key: 'gift', label: 'A surprise: a wrapped present with a bow', ground: true },
     { key: 'kite', label: 'The park: a kite with a bow tail', ground: true },
     { key: 'any', label: 'Anything else: a golden ticket with a star', ground: true },
-  ],
-  wx: [
-    { key: 'clear', label: 'Clear: a smiling sun', ground: true },
-    { key: 'clear-night', label: 'Clear night: a crescent moon and stars', ground: true },
-    { key: 'partly-cloudy', label: 'Partly cloudy: a sun behind a cloud', ground: true },
-    { key: 'cloudy', label: 'Cloudy: two clouds', ground: true },
-    { key: 'rain', label: 'Rain: a cloud with raindrops', ground: true },
-    { key: 'storm', label: 'Storm: a dark cloud with lightning', ground: true },
-    { key: 'snow', label: 'Snow: a cloud with snowflakes', ground: true },
-    { key: 'fog', label: 'Fog: a cloud above three bands of mist', ground: true },
-    { key: 'wind', label: 'Wind: curling gusts and a blown leaf', ground: true },
   ],
   mark: [
     { key: 'dinner', label: 'Dinner: a plate between a fork and a knife', ground: true },
