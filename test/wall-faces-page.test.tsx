@@ -10,9 +10,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Chooser, FacesSection, NamesLine, READY as SECTION } from '../client/src/screens/wall-settings/FacesSection.tsx';
-import { facesApi, lineFromNames, namesFromLine, type FacesPage } from '../client/src/screens/wall-settings/faces-api.ts';
-import { WALL_SETTINGS_SECTIONS, wallSettingsPage } from '../client/src/screens/wall-settings/sections.ts';
+import { Chooser, FacesSection, NamesLine, READY as SECTION } from '../client/src/screens/settings/FacesSection.tsx';
+import { facesApi, lineFromNames, namesFromLine, type FacesPage } from '../client/src/screens/settings/faces-api.ts';
+import { SETTINGS_SECTIONS, settingsPage } from '../client/src/screens/settings/sections.tsx';
 import type { FacesPage as ServerFacesPage } from '../server/modules/pensieve/faces.ts';
 import { element, mounted } from './fixtures/prayer-session-harness.ts';
 import { installTinyDom } from './fixtures/tiny-dom.ts';
@@ -23,10 +23,10 @@ const source = (path: string) => readFileSync(join(ROOT, path), 'utf8');
 describe('the section is on, for a parent only', () => {
   test('the hub lists Faces and its address is a page for a parent alone', () => {
     expect(SECTION).toBe(true);
-    expect(WALL_SETTINGS_SECTIONS.find((section) => section.id === 'faces')?.ready).toBe(true);
-    expect(wallSettingsPage('/wall-settings', 'admin')).toBe('hub');
-    expect(wallSettingsPage('/wall-settings/faces', 'admin')).toBe('faces');
-    for (const role of ['member', 'guest'] as const) expect(wallSettingsPage('/wall-settings/faces', role)).toBeNull();
+    expect(SETTINGS_SECTIONS.find((section) => section.id === 'photos')?.ready).toBe(true);
+    expect(settingsPage('/settings', 'admin')).toBe('hub');
+    expect(settingsPage('/settings/photos', 'admin')).toBe('photos');
+    for (const role of ['member', 'guest'] as const) expect(settingsPage('/settings/photos', role)).toBeNull();
   });
 });
 
@@ -77,8 +77,8 @@ describe('the parents\' Faces page (ISC-11, ISC-12)', () => {
       expect(html.match(/<label for="wsf-names-[^"]+">Goes by<\/label>/g)).toHaveLength(2);
       expect(html).toContain('Their first name. Add nicknames with commas.');
       // The back button goes to the hub.
-      element(h.ui.render(), (c) => c.props?.label === 'Back to the kitchen wall')!.props.onBack();
-      expect(h.went).toEqual(['/wall-settings']);
+      element(h.ui.render(), (c) => c.props?.label === 'Back to Settings')!.props.onBack();
+      expect(h.went).toEqual(['/settings']);
     } finally {
       h.restore();
       h.ui.close();
@@ -234,7 +234,7 @@ describe('the parents\' Faces page (ISC-11, ISC-12)', () => {
   });
 
   test('the page\'s files hold no colour literal and no text under 20 px', () => {
-    const css = source('client/src/screens/wall-settings/faces.css').replace(/\/\*[\s\S]*?\*\//g, '');
+    const css = source('client/src/screens/settings/faces.css').replace(/\/\*[\s\S]*?\*\//g, '');
     expect(css).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|\b(white|black)\b(?!-)/i);
     expect([...css.matchAll(/font-size:\s*(\d+)px/g)].map((m) => Number(m[1])).filter((n) => n < 20)).toEqual([]);
     expect([...css.matchAll(/min-(?:height|width):\s*(\d+)px/g)].map((m) => Number(m[1])).filter((n) => n < 64)).toEqual([]);
@@ -243,7 +243,7 @@ describe('the parents\' Faces page (ISC-11, ISC-12)', () => {
   test('on a phone the "Goes by" label takes its own line, so the names input has the row (fix round, digest section 3)', () => {
     // Measured in Chrome before this rule: the input was 28 px wide at 320 px and 54 px at 390 px; after it, 168 and 166
     // (evidence/beats-pixels/fix-d/before-faces-css and after). This pins the rule that gives it the room.
-    const css = source('client/src/screens/wall-settings/faces.css').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');
+    const css = source('client/src/screens/settings/faces.css').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');
     const phone = css.match(/@media \(max-width: 480px\) \{(.*?\}) \}/)?.[1] ?? '';
     expect(phone).toContain('.wsf-names { grid-template-columns: minmax(0, 1fr) auto; }');
     expect(phone).toContain('.wsf-names label { grid-column: 1 / -1; }');

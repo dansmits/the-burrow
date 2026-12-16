@@ -6,7 +6,7 @@
  * state updater anywhere reads one (repo CLAUDE.md, the Owlery ink pad's trap).
  *
  * - A line starts where the finger lands, in the Owlery's points
- *   (normalizeInkPoint, screens/owlery-ink.ts), against the box the sheet had
+ *   (normalizeInkPoint, ink-points.ts), against the box the sheet had
  *   at that moment, and grows by every point the browser reports, the
  *   coalesced ones included, each painted the moment it is added.
  * - A line that cannot start (the note is full) or cannot grow (its point
@@ -15,7 +15,7 @@
  *   under it, the line as it stands is finished and handed to the note store,
  *   which owes it to the house until the house has it.
  */
-import { normalizeInkPoint, type InkBounds, type PointerPosition } from '../../screens/owlery-ink.ts';
+import { normalizeInkPoint, type InkBounds, type PointerPosition } from './ink-points.ts';
 import type { NoteBoard } from './board.ts';
 import {
   growLine,

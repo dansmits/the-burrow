@@ -1,12 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import {
   api,
-  formatStudiedToday,
   isRefusal,
   type ActivityLogPage,
   type ActivityOverview,
-  type AdminBulkAction,
-  type AdminIlluminator,
   type AdminOverview,
   type AdminPerson,
   type AdminPersonDraft,
@@ -28,11 +25,9 @@ import { afterSave, edited, editedField, readSince, saveLanded, shown, shownFiel
 import { kept } from '../kept.ts';
 import { Masthead, plural } from '../ui.tsx';
 import { Icon } from '../icons.tsx';
-import { GuidedSettings } from '../GuidedSettings.tsx';
 import { TasksKeeperArea } from './TasksKeeper.tsx';
 import { MusicKeeperArea } from './Music.tsx';
 
-type AdminView = 'people' | 'memory' | 'tasks' | 'stats' | 'history' | 'keys' | 'music';
 type PersonForm = {
   name: string;
   username: string;
@@ -51,28 +46,7 @@ type SecretFlow = {
   name: string;
   secret: string;
 };
-type PendingBulk = { action: AdminBulkAction; deck?: string };
 export type GuestModuleOption = { id: string; label: string };
-
-const AREAS: { id: AdminView; label: string; note: string }[] = [
-  { id: 'people', label: 'People & secrets', note: 'who lives here' },
-  { id: 'memory', label: 'The Remembrall', note: 'schedules & shelves' },
-  { id: 'music', label: 'Music', note: 'home speakers' },
-  { id: 'tasks', label: 'Tasks', note: 'family lists and habits' },
-  { id: 'stats', label: 'Family activity', note: 'counts & recent work' },
-  { id: 'history', label: 'Sessions & the log', note: 'devices & changes' },
-  { id: 'keys', label: 'Agent keys', note: 'careful access' },
-];
-const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
-/**
- * `/admin#bread` opens on the bread pane. Only an area that exists is honoured;
- * anything else lands where the desk has always opened.
- */
-export function adminViewFromHash(hash: string): AdminView {
-  const id = hash.replace(/^#/, '');
-  return AREAS.some((area) => area.id === id) ? (id as AdminView) : 'people';
-}
 
 export function visibleScopeOptions(options: readonly ScopeOption[]): ScopeOption[] {
   return options.filter((option) => option.scope !== '*' && option.scope !== 'admin');
@@ -154,87 +128,6 @@ export function GuestAccessFields({
   );
 }
 
-export function bulkConfirmation(
-  action: AdminBulkAction,
-  person: string,
-  deckName?: string,
-): string {
-  switch (action) {
-    case 'forget-deck':
-      return `Put the whole ${deckName ?? 'chosen'} deck back to new for ${person} — their review history stays.`;
-    case 'forget-all':
-      return `Put every Remembrall card back to new for ${person} — their review history stays.`;
-    case 'unsuspend-all':
-      return `Return every put-away card to ${person}'s shelf — no schedule is otherwise changed.`;
-    case 'clear-leeches':
-      return `Clear every tricky flag for ${person} — the cards stay in their schedule.`;
-    case 'unbury-all':
-      return `Bring every buried card back for ${person} — every due date stays where it is.`;
-  }
-}
-
-/**
- * How one rung of a verse's ladder reads on the Keeper's desk.
- *
- * Since Phase 28 there are no bars and no blockers: a verse is one row with
- * one level, so a rung is simply behind her, under her, or ahead of her. The
- * status is a pure function of the server's `status`, and nothing on this desk
- * can say "held back by" any more, because nothing holds anything back.
- */
-export function ladderRungPresentation(
-  rung: Pick<LadderPassage['rungs'][number], 'status'>,
-): { className: string; status: string } {
-  if (rung.status === 'done') {
-    return { className: 'ad-ladder-rung-done', status: 'climbed' };
-  }
-  if (rung.status === 'current') {
-    return { className: 'ad-ladder-rung-current', status: 'current rung' };
-  }
-  return { className: 'ad-ladder-rung-ahead', status: 'not yet' };
-}
-
-export function LadderRungRow({
-  rung,
-}: {
-  rung: LadderPassage['rungs'][number];
-}) {
-  const presentation = ladderRungPresentation(rung);
-  return (
-    <li className={presentation.className}>
-      <span>{rung.label}</span>
-      <small>
-        Level {rung.index} · {presentation.status}
-      </small>
-    </li>
-  );
-}
-
-export function LadderPassageRow({ passage }: { passage: LadderPassage }) {
-  return (
-    <article className="ad-ladder-passage">
-      <header>
-        <div>
-          <h3>{passage.reference}</h3>
-          <p>{passage.deck.name}</p>
-        </div>
-        <strong>
-          {passage.waiting_for ? waitingLine(passage.waiting_for) : (
-            <>
-              Level {passage.level} of {passage.max_level}
-              {passage.level < passage.max_level ? ' · growing' : ' · complete'}
-            </>
-          )}
-        </strong>
-      </header>
-      <ol className="ad-ladder-rungs">
-        {passage.rungs.map((rung) => (
-          <LadderRungRow rung={rung} key={rung.index} />
-        ))}
-      </ol>
-    </article>
-  );
-}
-
 export function ageSince(value: string, at = Date.now()): string {
   const then = new Date(value).getTime();
   if (!Number.isFinite(then)) return 'unknown age';
@@ -262,29 +155,7 @@ export function createDraftAfterNameChange<T extends { name: string; username: s
   return { ...current, name, username };
 }
 
-export function formatCopyworkDuration(milliseconds: number): string {
-  if (!Number.isFinite(milliseconds) || milliseconds <= 0) return '—';
-  if (milliseconds < 1_000) return 'under a second';
-  const seconds = Math.round(milliseconds / 1_000);
-  if (seconds < 60) return `${seconds} sec`;
-  const minutes = Math.floor(seconds / 60);
-  if (minutes >= 60) {
-    const hours = Math.floor(minutes / 60);
-    const rest = minutes % 60;
-    return rest === 0 ? plural(hours, 'hour') : `${hours} hr ${rest} min`;
-  }
-  const remainder = seconds % 60;
-  return remainder === 0 ? plural(minutes, 'minute') : `${minutes} min ${remainder} sec`;
-}
-
-export function copyworkWordsPerMinute(
-  rep: Pick<CopyworkRep, 'chars' | 'duration_ms'>,
-): number {
-  if (rep.chars <= 0 || rep.duration_ms <= 0) return 0;
-  return Math.round((rep.chars / 5) / (rep.duration_ms / 60_000));
-}
-
-function formatCopyworkMoment(value: string): string {
+function formatMoment(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return 'unknown time';
   return date.toLocaleString('en-GB', {
@@ -296,87 +167,6 @@ function formatCopyworkMoment(value: string): string {
   });
 }
 
-/**
- * After the Remembrall's switch (P10b; ISC-85, ISC-83) the old dials are gone from the
- * Desk: no guided-learning switch, no minutes, no verse ladders. A deck's options, its verse order
- * and a person's new cards a day live in the Remembrall itself, as they do in Anki.
- */
-export function RemembrallMoved() {
-  return (
-    <section className="ad-section" aria-labelledby="ad-memory-heading">
-      <div className="ad-section-head">
-        <div>
-          <p className="label">The Remembrall</p>
-          <h1 id="ad-memory-heading">Decks live in the Remembrall now</h1>
-        </div>
-      </div>
-      <div className="card ad-card">
-        <p>
-          Each deck's options, its verse order and one person's new cards a day are set from the
-          Remembrall's deck list. Stats shows how everyone is doing.
-        </p>
-        <p>
-          <a className="cta quiet" href="/remembrall">Open the deck list</a>{' '}
-          <a className="cta quiet" href="/remembrall/stats">Open Stats</a>
-        </p>
-      </div>
-    </section>
-  );
-}
-
-export function Admin({ remembrall }: { remembrall?: Person['remembrall'] } = {}) {
-  const [view, setView] = useState<AdminView>(() =>
-    adminViewFromHash(typeof window === 'undefined' ? '' : window.location.hash),
-  );
-  const areasRef = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    const strip = areasRef.current;
-    const tile = strip?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (!strip || !tile || strip.scrollWidth <= strip.clientWidth) return;
-    const rail = strip.getBoundingClientRect();
-    const selected = tile.getBoundingClientRect();
-    const left = rail.left + strip.clientLeft;
-    const right = left + strip.clientWidth;
-    if (selected.left < left) strip.scrollLeft += selected.left - left;
-    else if (selected.right > right) strip.scrollLeft += selected.right - right;
-  }, [view]);
-
-  return (
-    <main className="touch wide ad-page">
-      <Masthead title="The Keeper's Desk" sub="run the family without opening a shell" />
-      <p style={{ margin: '0 0 var(--sp-3)' }}>
-        <a className="cta quiet" href="/wall-settings">The kitchen wall</a>
-      </p>
-      <nav ref={areasRef} className="ad-areas" aria-label="Keeper's Desk areas">
-        {AREAS.map((area) => (
-          <button
-            className="ad-area"
-            type="button"
-            key={area.id}
-            data-area={area.id}
-            aria-pressed={view === area.id}
-            onClick={() => setView(area.id)}
-          >
-            <span>{area.label}</span>
-            <small>{area.note}</small>
-          </button>
-        ))}
-      </nav>
-
-      <div className="ad-work">
-        <div hidden={view !== 'people'}><PeopleArea /></div>
-        <div hidden={view !== 'memory'}>{remembrall === 'decks' ? <RemembrallMoved /> : <RemembrallArea />}</div>
-        <div hidden={view !== 'music'}><MusicKeeperArea /></div>
-        <div hidden={view !== 'tasks'}><TasksKeeperArea /></div>
-        <div hidden={view !== 'stats'}><ActivityStatsArea /></div>
-        <div hidden={view !== 'history'}><SessionsLogArea /></div>
-        <div hidden={view !== 'keys'}><AgentKeysArea /></div>
-      </div>
-    </main>
-  );
-}
-
 function activityWeekLabel(start: string): string {
   const date = new Date(`${start}T12:00:00.000Z`);
   return Number.isNaN(date.getTime())
@@ -384,19 +174,20 @@ function activityWeekLabel(start: string): string {
     : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
+function weekTotal(week: ActivityOverview['people'][number]['weeks'][number]): number {
+  return week.tasks + week.calendar + week.groceries + week.house + week.other;
+}
+
 function activityWeekFill(
   weeks: ActivityOverview['people'][number]['weeks'],
   selected: ActivityOverview['people'][number]['weeks'][number],
 ): number {
-  const count = selected.reviews + selected.letters + selected.copywork + selected.map + selected.other;
-  const busiest = Math.max(
-    1,
-    ...weeks.map((week) => week.reviews + week.letters + week.copywork + week.map + week.other),
-  );
+  const count = weekTotal(selected);
+  const busiest = Math.max(1, ...weeks.map(weekTotal));
   return (count / busiest) * 100;
 }
 
-function ActivityStatsArea() {
+export function ActivityStatsArea() {
   const [overview, setOverview] = useState<ActivityOverview | null>(() => kept(() => api.adminActivityOverview()) ?? null);
   const [page, setPage] = useState(1);
   // Each page is its own address, so the rows carry the page they were read for and show only under that page: from
@@ -459,7 +250,7 @@ function ActivityStatsArea() {
               role="list"
             >
               {person.weeks.map((week) => {
-                const count = week.reviews + week.letters + week.copywork + week.map + week.other;
+                const count = weekTotal(week);
                 return (
                   <div
                     className="ad-activity-week"
@@ -479,10 +270,10 @@ function ActivityStatsArea() {
               })}
             </div>
             <ul className="ad-activity-mix">
-              <li><strong>{person.totals.reviews}</strong> memory cards</li>
-              <li><strong>{Number(person.totals.minutes.toFixed(1))}</strong> study minutes</li>
-              <li><strong>{person.totals.letters}</strong> letters</li>
-              <li><strong>{person.totals.map}</strong> Map changes</li>
+              <li><strong>{person.totals.tasks}</strong> in Tasks</li>
+              <li><strong>{person.totals.calendar}</strong> on the calendar</li>
+              <li><strong>{person.totals.groceries}</strong> in Groceries</li>
+              <li><strong>{person.totals.house}</strong> in the house</li>
               <li><strong>{person.totals.other}</strong> other changes</li>
             </ul>
           </article>
@@ -504,7 +295,7 @@ function ActivityStatsArea() {
               <li key={item.id}>
                 <span aria-hidden="true">{item.glyph}</span>
                 <p><strong>{item.name}</strong> {item.what}</p>
-                <time dateTime={item.when}>{formatCopyworkMoment(item.when)}</time>
+                <time dateTime={item.when}>{formatMoment(item.when)}</time>
               </li>
             ))}
           </ol>
@@ -580,7 +371,7 @@ function PeopleRoster({
   });
 }
 
-function PeopleArea() {
+export function PeopleArea() {
   const [people, setPeople] = useState<AdminPerson[] | null>(() => kept(() => api.adminPeople()) ?? null);
   const [scopeOptions, setScopeOptions] = useState<ScopeOption[]>(() => kept(() => api.adminScopes()) ?? []);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -1209,448 +1000,7 @@ function SecretPanel({
   );
 }
 
-function RemembrallArea() {
-  const [overview, setOverview] = useState<AdminOverview[] | null>(() => kept(() => api.adminOverview()) ?? null);
-  const [decks, setDecks] = useState<Deck[]>(() => kept(() => api.decks()) ?? []);
-  // The person showing first is the one the effect below would pick from the same answer (its first row).
-  const [selected, setSelected] = useState(() => overview?.[0]?.id ?? '');
-  const [prefs, setPrefs] = useState<SchedulerPrefs | null>(() => {
-    const user = selected;
-    return user ? kept(() => api.prefs(user)) ?? null : null;
-  });
-  const [ladder, setLadder] = useState<LadderPassage[] | null>(() => (
-    selected ? kept(() => api.ladder(selected))?.ladder ?? null : null
-  ));
-  // The scheduler set and the bulk deck hold only what the grown-up chose (draft.ts): the fields show this person's
-  // server value, or the first deck, until then, so no read and no other dial's save replaces a choice.
-  const [paramsEdit, setParamsEdit] = useState<Edit<string>>(null);
-  const params = shown(paramsEdit, prefs?.params_id ?? '');
-  const [pendingBulk, setPendingBulk] = useState<PendingBulk | null>(null);
-  const [bulkDeckEdit, setBulkDeckEdit] = useState<Edit<string>>(null);
-  // A chosen deck that is no longer on the shelf is not a choice any more.
-  const bulkDeck = shown(
-    bulkDeckEdit !== null && decks.some((deck) => deck.slug === bulkDeckEdit.value) ? bulkDeckEdit : null,
-    decks[0]?.slug ?? '',
-  );
-  const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
-  const selectedRef = useRef('');
-  const savingRef = useRef(false);
-  // An answer to a read sent before the last successful write here never lands: it is read again (draft.ts).
-  const saves = useRef(0);
-
-  function loadOverview() {
-    readSince(saves, () => api.adminOverview())
-      .then((rows) => {
-        setOverview(rows);
-        if (!selectedRef.current && rows[0]) {
-          selectedRef.current = rows[0].id;
-          setSelected(rows[0].id);
-        }
-      })
-      .catch((error: unknown) => {
-        if (isRefusal(error)) setOverview(null);     // a refused page comes down; any other failure keeps it (ISC-94, ISC-36)
-        setNotice(message(error));
-      });
-  }
-
-  useEffect(() => {
-    loadOverview();
-    api.decks()
-      .then((rows) => {
-        setDecks(rows);
-      })
-      .catch((error: unknown) => {
-        if (isRefusal(error)) setDecks([]);
-        setNotice(message(error));
-      });
-  }, []);
-
-  useEffect(() => {
-    if (!selected) {
-      setPrefs(null);
-      setLadder(null);
-      return;
-    }
-    const user = selected;
-    selectedRef.current = user;
-    // No blanking here: the first visit's copy stays up until the answers replace it, and the picker (and the first
-    // selection) have already put this person's copy, or nothing, in place before this runs (ISC-87, ISC-102).
-    readSince(saves, () => api.prefs(user))
-      .then((next) => {
-        if (selectedRef.current !== user) return;
-        setPrefs(next);
-      })
-      .catch((error: unknown) => {
-        if (selectedRef.current !== user) return;
-        if (isRefusal(error)) setPrefs(null);
-        setNotice(message(error));
-      });
-    readSince(saves, () => api.ladder(selected))
-      .then((result) => {
-        if (selectedRef.current !== user) return;
-        setLadder(result.ladder);
-      })
-      .catch((error: unknown) => {
-        if (selectedRef.current !== user) return;
-        if (isRefusal(error)) setLadder(null);
-        setNotice(message(error));
-      });
-  }, [selected]);
-
-  async function changePrefs(patch: Partial<Omit<SchedulerPrefs, 'user_id'>>, sent: Edit<string> = null) {
-    if (!selected || savingRef.current) return;
-    const user = selected;
-    savingRef.current = true;
-    setSaving(true);
-    setNotice(null);
-    try {
-      const next = await api.setPrefs(patch, user);
-      saveLanded(saves);
-      if (selectedRef.current !== user) return;
-      setPrefs(next);
-      if (patch.params_id !== undefined) setParamsEdit((current) => afterSave(current, sent));
-      setNotice(`${selectedPerson()?.name ?? 'Those'} dials are saved.`);
-      if (patch.gate_days === undefined) return;
-      try {
-        const ladderResult = await api.ladder(user);
-        if (selectedRef.current !== user) return;
-        setLadder(ladderResult.ladder);
-      } catch {
-        if (selectedRef.current !== user) return;
-      }
-    } catch (error) {
-      if (selectedRef.current !== user) return;
-      setNotice(message(error));
-    } finally {
-      savingRef.current = false;
-      setSaving(false);
-    }
-  }
-
-  async function runBulk() {
-    if (!pendingBulk || !selected || savingRef.current) return;
-    savingRef.current = true;
-    setSaving(true);
-    setNotice(null);
-    try {
-      const result = await api.adminBulk(selected, pendingBulk.action, pendingBulk.deck);
-      saveLanded(saves);
-      setNotice(`${plural(result.acted, 'card')} changed for ${selectedPerson()?.name ?? 'that person'}.`);
-      setPendingBulk(null);
-      loadOverview();
-    } catch (error) {
-      setNotice(message(error));
-    } finally {
-      savingRef.current = false;
-      setSaving(false);
-    }
-  }
-
-  function selectedPerson() {
-    return overview?.find((person) => person.id === selected);
-  }
-
-  const person = selectedPerson();
-  const chosenDeck = decks.find((deck) => deck.slug === (pendingBulk?.deck ?? bulkDeck));
-
-  return (
-    <section className="ad-section" aria-labelledby="ad-memory-heading">
-      <div className="ad-section-head">
-        <div>
-          <p className="label">The Remembrall</p>
-          <h1 id="ad-memory-heading">Everybody's shelf, one at a time</h1>
-        </div>
-      </div>
-      {notice ? <p className="ad-notice" aria-live="polite">{notice}</p> : null}
-
-      <div className="card ad-card ad-person-picker">
-        <label className="ad-field">
-          <span>Whose shelf</span>
-          <select
-            value={selected}
-            disabled={saving}
-            onChange={(event) => {
-              if (savingRef.current) return;
-              const user = event.currentTarget.value;
-              selectedRef.current = user;
-              // This person's copy if one is kept, otherwise nothing: never the last person's dials (ISC-87).
-              const copy = kept(() => api.prefs(user));
-              setPrefs(copy ?? null);
-              setParamsEdit(null);
-              setLadder(kept(() => api.ladder(user))?.ladder ?? null);
-              setSelected(user);
-            }}
-          >
-            {(overview ?? []).map((row) => <option value={row.id} key={row.id}>{row.name}</option>)}
-          </select>
-        </label>
-      </div>
-
-      {prefs && person ? (
-        <div className="card ad-card ad-dials">
-          <div className="ad-card-title">
-            <div>
-              <p className="label">{person.name}'s dials{saving ? ' · saving' : ''}</p>
-              <h2>How much comes back, and when</h2>
-            </div>
-            <span className="ad-person-glyph" aria-hidden="true">{person.glyph}</span>
-          </div>
-          <GuidedSettings key={selected} keeper user={selected} />
-          <AdminDial label="How often to remember" value={`${Math.round(prefs.desired_retention * 100)}%`}>
-            <input
-              className="slider"
-              type="range"
-              min={70}
-              max={98}
-              step={1}
-              value={Math.round(prefs.desired_retention * 100)}
-              onChange={(event) => void changePrefs({ desired_retention: Number(event.currentTarget.value) / 100 })}
-            />
-          </AdminDial>
-          <AdminDial label="New cards a day" value={String(prefs.new_per_day)}>
-            <input
-              className="slider"
-              type="range"
-              min={0}
-              max={40}
-              step={1}
-              value={prefs.new_per_day}
-              onChange={(event) => void changePrefs({ new_per_day: Number(event.currentTarget.value) })}
-            />
-          </AdminDial>
-          <AdminDial label="Most reviews in a day" value={String(prefs.max_reviews_per_day)}>
-            <input
-              className="slider"
-              type="range"
-              min={5}
-              max={200}
-              step={5}
-              value={prefs.max_reviews_per_day}
-              onChange={(event) => void changePrefs({ max_reviews_per_day: Number(event.currentTarget.value) })}
-            />
-          </AdminDial>
-          <div className="ad-dial-pair">
-            <AdminDial label="When a card becomes tricky" value={`${prefs.leech_threshold} misses`}>
-              <input
-                className="slider"
-                type="range"
-                min={2}
-                max={24}
-                step={1}
-                value={prefs.leech_threshold}
-                onChange={(event) => void changePrefs({ leech_threshold: Number(event.currentTarget.value) })}
-              />
-            </AdminDial>
-            <AdminDial label="When the next level appears" value={plural(prefs.gate_days, 'day')}>
-              <input
-                className="slider"
-                type="range"
-                min={1}
-                max={21}
-                step={1}
-                value={prefs.gate_days}
-                onChange={(event) => void changePrefs({ gate_days: Number(event.currentTarget.value) })}
-              />
-            </AdminDial>
-          </div>
-
-          {/*
-            How many verses she may MEET for the first time today. It lives here,
-            beside the gate, because it is the same kind of choice and a
-            grown-up's for the same reason: it is not a comfort setting, it is
-            how much scripture a child is handed. Zero is legitimate — a
-            fortnight away, or a hard week. The server refuses it from anyone
-            who is not a grown-up.
-          */}
-          <AdminDial label="New verses a day" value={String(prefs.new_verses_per_day)}>
-            <input
-              className="slider"
-              type="range"
-              min={0}
-              max={20}
-              step={1}
-              value={prefs.new_verses_per_day}
-              onChange={(event) =>
-                void changePrefs({ new_verses_per_day: Number(event.currentTarget.value) })
-              }
-            />
-          </AdminDial>
-
-          <div className="ad-dial">
-            <p className="label">Lighter days</p>
-            <div className="days">
-              {DAY_NAMES.map((day, index) => {
-                const level = prefs.easy_days[index] ?? 0;
-                return (
-                  <button
-                    className={`day l${level}`}
-                    type="button"
-                    key={day}
-                    aria-pressed={level > 0}
-                    onClick={() => {
-                      const next = [...prefs.easy_days] as DayLoad[];
-                      next[index] = ((level + 1) % 3) as DayLoad;
-                      void changePrefs({ easy_days: next });
-                    }}
-                  >
-                    <span className="dn">{day}</span>
-                    <span className="dl">{['normal', 'lighter', 'least'][level]}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="ad-dial">
-            <label className="ad-field">
-              <span>Fitted scheduler set</span>
-              <input
-                value={params}
-                placeholder="Stock settings"
-                onChange={(event) => setParamsEdit(edited(event.currentTarget.value))}
-              />
-            </label>
-            <p className="meta">Leave blank for the stock scheduler. A fitted set must belong to this person.</p>
-            <button
-              className="ad-button ad-button-primary btn"
-              type="button"
-              disabled={saving}
-              onClick={() => void changePrefs({ params_id: params.trim() || null }, paramsEdit)}
-            >
-              Save scheduler set
-            </button>
-          </div>
-        </div>
-      ) : null}
-
-      {ladder && person ? (
-        <section className="card ad-card ad-ladder" aria-labelledby="ad-ladder-heading">
-          <div className="ad-card-title">
-            <div>
-              <p className="label">Passage ladders</p>
-              <h2 id="ad-ladder-heading">Where {person.name}'s verses are growing</h2>
-            </div>
-          </div>
-          <div className="ad-ladder-list">
-            {ladder.length === 0 ? (
-              <p className="ad-ladder-empty">No verse passages are on this shelf yet.</p>
-            ) : null}
-            {ladder.map((passage) => (
-              <LadderPassageRow passage={passage} key={passage.passage_key} />
-            ))}
-          </div>
-        </section>
-      ) : null}
-
-      {person ? (
-        <div className="card ad-card ad-bulk">
-          <p className="label">Whole-shelf actions</p>
-          <h2>Nothing moves without a second press</h2>
-          <div className="ad-bulk-grid">
-            <div className="ad-bulk-deck">
-              <label className="ad-field">
-                <span>Deck</span>
-                <select value={bulkDeck} onChange={(event) => setBulkDeckEdit(edited(event.currentTarget.value))}>
-                  {decks.map((deck) => <option value={deck.slug} key={deck.id}>{deck.name}</option>)}
-                </select>
-              </label>
-              <button
-                className="ad-button btn btn-quiet"
-                type="button"
-                disabled={!bulkDeck}
-                onClick={() => setPendingBulk({ action: 'forget-deck', deck: bulkDeck })}
-              >
-                Put this deck back to new
-              </button>
-            </div>
-            <button className="ad-button btn btn-quiet" type="button" onClick={() => setPendingBulk({ action: 'forget-all' })}>
-              Put every card back to new
-            </button>
-            <button className="ad-button btn btn-quiet" type="button" onClick={() => setPendingBulk({ action: 'unsuspend-all' })}>
-              Return every put-away card
-            </button>
-            <button className="ad-button btn btn-quiet" type="button" onClick={() => setPendingBulk({ action: 'clear-leeches' })}>
-              Clear every tricky flag
-            </button>
-            <button className="ad-button btn btn-quiet" type="button" onClick={() => setPendingBulk({ action: 'unbury-all' })}>
-              Bring every buried card back
-            </button>
-          </div>
-        </div>
-      ) : null}
-
-      {pendingBulk && person ? (
-        <aside className="card ad-card ad-confirm">
-          <p className="label">Confirm the whole-shelf action</p>
-          <h2>For {person.name}</h2>
-          <p className="ad-confirm-copy">
-            {bulkConfirmation(pendingBulk.action, person.name, chosenDeck?.name)}
-          </p>
-          <div className="ad-actions">
-            <button className="ad-button ad-button-primary btn" type="button" disabled={saving} onClick={runBulk}>
-              {saving ? 'Working…' : 'Yes, do exactly this'}
-            </button>
-            <button className="ad-button btn btn-quiet" type="button" onClick={() => setPendingBulk(null)}>Leave it alone</button>
-          </div>
-        </aside>
-      ) : null}
-
-      <OverviewTable rows={overview} />
-    </section>
-  );
-}
-
-function AdminDial({ label, value, children }: { label: string; value: string; children: React.ReactNode }) {
-  return (
-    <label className="ad-dial">
-      <span className="ad-dial-head">
-        <span>{label}</span>
-        <strong>{value}</strong>
-      </span>
-      {children}
-    </label>
-  );
-}
-
-function OverviewTable({ rows }: { rows: AdminOverview[] | null }) {
-  return (
-    <div className="card ad-card">
-      <p className="label">Where everyone stands</p>
-      <div className="ad-table-wrap">
-        <table className="ad-table">
-          <thead>
-            <tr>
-              <th>Person</th>
-              <th>Due</th>
-              <th>Known</th>
-              <th>Studied today</th>
-              <th>Tricky</th>
-              <th>Retention</th>
-              <th>Last review</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows?.map((row) => (
-              <tr key={row.id}>
-                <th><span aria-hidden="true">{row.glyph}</span> {row.name}</th>
-                <td>{row.due}</td>
-                <td>{row.mastered}</td>
-                <td>{formatStudiedToday(row.studied_today)}</td>
-                <td>{row.leeches}</td>
-                <td>{row.retention.all.retention === null ? '—' : `${Math.round(row.retention.all.retention * 100)}%`}</td>
-                <td>{row.last_review ? ageSince(row.last_review) : '—'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {rows === null ? <p className="meta">Opening the family shelves…</p> : null}
-    </div>
-  );
-}
-
-function SessionsLogArea() {
+export function SessionsLogArea() {
   const [sessions, setSessions] = useState<AdminSession[] | null>(() => kept(() => api.adminSessions()) ?? null);
   const [rows, setRows] = useState<AuditRow[] | null>(null);
   const [action, setAction] = useState('');
@@ -1708,7 +1058,6 @@ function SessionsLogArea() {
       </div>
       {notice ? <p className="ad-notice" aria-live="polite">{notice}</p> : null}
 
-      <IlluminatorAdminBlock />
 
       <div className="card ad-card">
         <p className="label">Live sessions</p>
@@ -1768,112 +1117,6 @@ function SessionsLogArea() {
   );
 }
 
-function IlluminatorAdminBlock() {
-  const [settings, setSettings] = useState<AdminIlluminator | null>(() => kept(() => api.adminIlluminator()) ?? null);
-  // Only the limit the grown-up dialled is held; the dial shows the server's limit until then (draft.ts).
-  const [capEdit, setCapEdit] = useState<Edit<number>>(null);
-  const cap = shown(capEdit, settings?.image_daily_cap ?? 20);
-  const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
-  const savingRef = useRef(false);
-  // An answer to a read sent before the last successful save of the limit never lands: it is read again (draft.ts).
-  const saves = useRef(0);
-
-  useEffect(() => {
-    let live = true;
-    readSince(saves, () => api.adminIlluminator())
-      .then((next) => {
-        if (!live) return;
-        setSettings(next);
-      })
-      .catch((error: unknown) => {
-        if (!live) return;
-        if (isRefusal(error)) setSettings(null);
-        setNotice(message(error));
-      });
-    return () => {
-      live = false;
-    };
-  }, []);
-
-  async function saveCap() {
-    if (savingRef.current || cap === settings?.image_daily_cap) return;
-    const sent = capEdit;
-    savingRef.current = true;
-    setSaving(true);
-    setNotice(null);
-    try {
-      const next = await api.adminSetIlluminatorCap(cap);
-      saveLanded(saves);
-      setSettings(next);
-      setCapEdit((current) => afterSave(current, sent));
-      setNotice('The next painting will use this daily limit.');
-    } catch (error) {
-      setCapEdit(null);                       // a limit that did not save goes back to the server's, as it always did
-      setNotice(message(error));
-    } finally {
-      savingRef.current = false;
-      setSaving(false);
-    }
-  }
-
-  return (
-    <div className="card ad-card ad-dials ad-illuminator">
-      <div className="ad-card-title">
-        <div>
-          <p className="label">The Illuminator</p>
-          <h2>Today&apos;s painting desk</h2>
-        </div>
-      </div>
-      {notice ? <p className="ad-notice" aria-live="polite">{notice}</p> : null}
-      <AdminDial label="Images per person each day" value={String(cap)}>
-        <input
-          className="slider"
-          type="range"
-          min={0}
-          max={100}
-          step={1}
-          value={cap}
-          disabled={!settings || saving}
-          onChange={(event) => setCapEdit(edited(Number(event.currentTarget.value)))}
-        />
-      </AdminDial>
-      <div className="ad-actions">
-        <button
-          className="ad-button ad-button-primary btn"
-          type="button"
-          disabled={!settings || saving || cap === settings.image_daily_cap}
-          onClick={() => void saveCap()}
-        >
-          {saving ? 'Setting the dial…' : 'Set the dial'}
-        </button>
-      </div>
-      <div className="ad-table-wrap">
-        <table className="ad-table ad-illuminator-table">
-          <thead>
-            <tr>
-              <th>Person</th>
-              <th>Successful paintings today</th>
-            </tr>
-          </thead>
-          <tbody>
-            {settings?.usage.map((row) => (
-              <tr key={row.user_id}>
-                <th><span aria-hidden="true">{row.glyph}</span> {row.name}</th>
-                <td>{row.generated}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {settings === null ? <p className="meta">Opening the painting ledger…</p> : null}
-      <p className="meta">
-        Every generation and its prompt is in the audit trail below. Set the actions filter to <code>ai.</code>
-      </p>
-    </div>
-  );
-}
-
 type AgentTokenPerson = Pick<
   AdminPerson,
   'id' | 'name' | 'role' | 'disabled_at'
@@ -1921,7 +1164,7 @@ export function AgentTokenBindingDisplay({ token }: { token: AgentToken }) {
   );
 }
 
-function AgentKeysArea() {
+export function AgentKeysArea() {
   const [tokens, setTokens] = useState<AgentToken[] | null>(() => kept(() => api.adminTokens()) ?? null);
   const [scopes, setScopes] = useState<ScopeOption[]>(() => visibleScopeOptions(kept(() => api.adminScopes()) ?? []));
   const [people, setPeople] = useState<AdminPerson[]>(() => kept(() => api.adminPeople()) ?? []);

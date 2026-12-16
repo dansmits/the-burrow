@@ -9,9 +9,9 @@ import { join } from 'node:path';
 import { KoinShopPage, KoinShopView } from '../client/src/wall/koin/KoinShop.tsx';
 import { askWords, itemWords, unseenAnswer, type WallShop } from '../client/src/wall/koin/koin-wall.ts';
 import { installTinyDom } from './fixtures/tiny-dom.ts';
-import { ShopView, type ShopDraft } from '../client/src/screens/wall-settings/koin/ShopSection.tsx';
-import { AsksView } from '../client/src/screens/wall-settings/koin/AsksSection.tsx';
-import { answerReplyWords, answeredWords, priceCheck } from '../client/src/screens/wall-settings/koin/koin-client.ts';
+import { ShopView, type ShopDraft } from '../client/src/screens/settings/koin/ShopSection.tsx';
+import { AsksView } from '../client/src/screens/settings/koin/AsksSection.tsx';
+import { answerReplyWords, answeredWords, priceCheck } from '../client/src/screens/settings/koin/koin-client.ts';
 import { TaskPin } from '../client/src/screens/TaskPin.tsx';
 import { KoinTabs } from '../client/src/screens/TasksWall.tsx';
 import { isShopPicture, SHOP_PICTURE_FALLBACK, SHOP_PICTURES, shopPictureKey } from '../shared/koin-shop.ts';
@@ -234,7 +234,7 @@ describe('the parents\' phone: the asks (ISC-83, ISC-140)', () => {
   });
 
   test('the pages ask nothing extra: a yes or a no sends no body', () => {
-    const client = readFileSync(join(import.meta.dir, '../client/src/screens/wall-settings/koin/koin-client.ts'), 'utf8');
+    const client = readFileSync(join(import.meta.dir, '../client/src/screens/settings/koin/koin-client.ts'), 'utf8');
     expect(client).toContain("call<AnswerReply>(`/api/m/tasks/koin/requests/${seq}/${yes ? 'yes' : 'no'}`, { method: 'POST' })");
   });
 });
@@ -255,7 +255,7 @@ describe('her PIN and her pages at the wall', () => {
 });
 
 test('the shop\'s styles: tokens only, no transition, text at least 20 px, a button at least 64 px', () => {
-  for (const file of ['client/src/wall/koin/koin-wall.css', 'client/src/screens/wall-settings/koin/koin-settings.css']) {
+  for (const file of ['client/src/wall/koin/koin-wall.css', 'client/src/screens/settings/koin/koin-settings.css']) {
     const css = readFileSync(join(import.meta.dir, '..', file), 'utf8');
     expect(css, file).not.toMatch(/transition\s*:/);
     expect(css, file).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i);

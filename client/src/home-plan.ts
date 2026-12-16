@@ -6,12 +6,10 @@ import type {
   GringottsWidget,
   GroceryWidget,
   HomeWidgets,
-  OwleryWidget,
   Person,
   PrayerWidget,
   SchoolState,
   SchoolWidget,
-  ScriptoriumWidget, AnkiWidget, StudyWidget,
   TellyState,
 } from './api.ts';
 import type { IconName } from './icons.tsx';
@@ -33,7 +31,7 @@ export type Slot = 'morning' | 'any' | 'evening';
 
 export type HomeItem = {
   /** Stable: one per module line, used as the React key and by the tests. */
-  key: 'bread' | 'letters' | 'verses' | 'copywork' | 'school' | 'prayer'
+  key: 'bread' | 'copywork' | 'school' | 'prayer'
     | 'keeper-bread' | 'keeper-school' | 'keeper-grocery' | 'keeper-telly' | 'keeper-gringotts' | 'keeper-wall';
   icon: IconName;
   title: string;
@@ -44,8 +42,7 @@ export type HomeItem = {
   cta: string;
   /** One more sentence the Up next card may carry. */
   note?: string;
-  letter?: boolean;
-  /** Still opens its page from the Done today fold (the new Remembrall's line, ISC-18). */
+  /** Still opens its page from the Done today fold. */
   opens?: boolean;
 };
 
@@ -82,8 +79,8 @@ type Line = { pending?: HomeItem; done?: HomeItem };
 
 /** Morning before anything, anything before evening. */
 const SLOT_ORDER: Record<Slot, number> = { morning: 0, any: 1, evening: 2 };
-/** Within a slot: the reading first, then letters, verses, copywork, School, prayer. */
-const TASK_ORDER: HomeItem['key'][] = ['bread', 'letters', 'verses', 'copywork', 'school', 'prayer'];
+/** Within a slot: the reading first, then copywork, School, prayer. */
+const TASK_ORDER: HomeItem['key'][] = ['bread', 'copywork', 'school', 'prayer'];
 
 function plural(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
@@ -131,94 +128,6 @@ function breadLine(widget: DevotionsWidget | undefined, bread: DevotionToday | n
     item.note = `${joinWords(others.map((face) => face.name))} ${others.length === 1 ? 'has' : 'have'} read it today.`;
   }
   return { pending: item };
-}
-
-function lettersLine(widget: OwleryWidget | undefined): Line {
-  // Reading is private: the Owlery never says a letter was opened, so a letter
-  // is never "done" here — it simply stops waiting.
-  if (!widget || widget.sealed <= 0) return {};
-  const one = widget.sealed === 1;
-  return {
-    pending: {
-      key: 'letters',
-      icon: 'letter',
-      title: one ? 'A letter is waiting for you' : `${widget.sealed} letters are waiting for you`,
-      meta: 'in the Owlery',
-      href: '/owlery',
-      slot: 'any',
-      cta: one ? 'Open your letter' : 'Open your letters',
-      letter: true,
-    },
-  };
-}
-
-/** Something to do in this deck today: cards due, or guided parts to practise. */
-function deckHasWork(deck: ScriptoriumWidget['decks'][number]): boolean {
-  return deck.due > 0 || (deck.guided ?? 0) > 0;
-}
-
-function versesLine(widget: ScriptoriumWidget | AnkiWidget | StudyWidget | undefined): Line {
-  if (!widget) return {};
-  if (widget.mode === 'study') return studyLine(widget);
-  if (widget.mode === 'anki') return { pending: {
-    key: 'verses', icon: 'orb', title: 'Your verses in Anki',
-    meta: widget.due === null ? ('state' in widget.status && widget.status.state === 'switching' ? 'Moving to Anki' : 'Anki is not connected') : `${widget.due} waiting in Anki`,
-    href: '/remembrall', slot: 'any', cta: 'Open the Remembrall',
-  } };
-  // A recitation keeps its own minutes, so it can have parts waiting after the
-  // shared day is spent and the global count reads zero (Review.ts, 2026-11-12).
-  const waiting = widget.due > 0 ? widget.due : widget.decks.reduce((n, deck) => n + (deck.guided ?? 0), 0);
-  if (waiting > 0) {
-    const decks = widget.decks.filter(deckHasWork).map((deck) => deck.name);
-    // With more than one deck the button opens the shelf's picker (Study
-    // everything, or one deck on its own), never straight into everything:
-    // Maya could not reach her recitation from here (2026-11-12).
-    const choose = widget.decks.length > 1;
-    return {
-      pending: {
-        key: 'verses',
-        icon: 'orb',
-        title: 'Your verses',
-        meta: decks.length > 0 ? `${waiting} waiting · ${joinWords(decks)}` : `${waiting} waiting`,
-        href: choose ? '/remembrall' : '/review',
-        slot: 'any',
-        cta: choose ? 'Choose what to study' : 'Begin',
-      },
-    };
-  }
-  // Nothing due and nothing studied: the verses have nothing to say today.
-  if (widget.studied_today.reviews <= 0) return {};
-  return {
-    done: {
-      key: 'verses',
-      icon: 'orb',
-      title: 'Your verses',
-      meta: `${widget.studied_today.reviews} reviewed`,
-      href: '/remembrall',
-      slot: 'any',
-      cta: 'Begin',
-    },
-  };
-}
-
-/**
- * The new Remembrall's line (tracked issue ISC-18): the sum of her deck list numbers, New, Learn and
- * Due over every deck she studies, and the deck list's door. With nothing waiting it folds into
- * Done today; with no deck it says nothing.
- */
-function studyLine(widget: StudyWidget): Line {
-  if (widget.decks === 0) return {};
-  const line: HomeItem = {
-    key: 'verses',
-    icon: 'orb',
-    title: 'Remembrall',
-    meta: `${widget.waiting} waiting`,
-    href: widget.href,
-    slot: 'any',
-    cta: 'Open the Remembrall',
-    opens: true,
-  };
-  return widget.waiting > 0 ? { pending: line } : { done: line };
 }
 
 function copyworkLine(widget: CopyworkWidget | undefined): Line {
@@ -352,11 +261,11 @@ function keeperLines(
     out.push({
       key: 'keeper-wall',
       icon: 'door',
-      title: 'The kitchen wall',
-      meta: `${asksWaiting} ${asksWaiting === 1 ? 'ask' : 'asks'} waiting in the shop`,
-      href: '/wall-settings/asks',
+      title: 'Coin requests',
+      meta: `${asksWaiting} ${asksWaiting === 1 ? 'request' : 'requests'} waiting from the kids`,
+      href: '/settings/coin-requests',
       slot: 'any',
-      cta: 'Answer asks',
+      cta: 'Answer requests',
     });
   }
   return out;
@@ -393,8 +302,6 @@ export function planDay(input: DayInput): DayPlan {
   const { widgets } = input;
   const lines: Line[] = [
     breadLine(widgets.devotions, input.bread, input.userId),
-    lettersLine(widgets.owlery),
-    versesLine(widgets.scriptorium),
     copyworkLine(widgets.copywork),
     schoolLine(widgets.school, input.school, input.now),
     prayerLine(widgets.prayer),
@@ -414,12 +321,11 @@ export function planDay(input: DayInput): DayPlan {
 /** How each finished line is named in the all-done sentence, and whether it takes "are". */
 const DONE_WORDS: Partial<Record<HomeItem['key'], { words: string; plural: boolean }>> = {
   bread: { words: 'your reading', plural: false },
-  verses: { words: 'your verses', plural: true },
   school: { words: 'your narration', plural: false },
   prayer: { words: 'today’s prayers', plural: true },
 };
 
-/** "Your reading and your verses are done." */
+/** "Your reading and your narration are done." */
 export function doneLine(done: readonly HomeItem[]): string {
   if (done.length === 0) return '';
   const named = done.map((item) => DONE_WORDS[item.key] ?? { words: item.title.toLocaleLowerCase(), plural: false });

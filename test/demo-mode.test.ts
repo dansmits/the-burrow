@@ -75,7 +75,7 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
       };
       expect(body.branding.houseName).toBe('The Burrow');
 
-      for (const id of ['scriptorium', 'owlery', 'grocery', 'calendar', 'pensieve', 'tasks', 'map']) {
+      for (const id of ['owlery', 'grocery', 'calendar', 'pensieve', 'tasks', 'map']) {
         expect(body.blocks).toHaveProperty(id);
         expect(body.blocks[id]).not.toBeNull();
       }

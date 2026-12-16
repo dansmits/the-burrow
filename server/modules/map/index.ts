@@ -5,6 +5,7 @@ import type { DB } from '../../db.ts';
 import { json } from '../../lib/http.ts';
 import { inNets, wallNets } from '../../lib/nets.ts';
 import { exportLook, lookRoutes, lookSeason, restoreLook } from './look.ts';
+import { exportFamilyName, familyNameRoutes, restoreFamilyName } from './family-name.ts';
 import { exportPacks, lookPackPanelApi, lookPackRoutes, restorePacks, wornPackView } from './look-pack.ts';
 import type { BurrowModule, ExportFile, PanelApiCtx, ViewCtx } from '../../module.ts';
 import { configureHomeAssistant } from '../../ha.ts';
@@ -68,11 +69,12 @@ DROP TABLE IF EXISTS map_oath;`,
 };
 
 function exportHouseModule(db: DB): ExportFile[] {
-  return [...exportLook(db), ...exportPacks(db), ...exportHouse(db)];
+  return [...exportLook(db), ...exportFamilyName(db), ...exportPacks(db), ...exportHouse(db)];
 }
 
 function restoreHouseModule(db: DB, files: readonly ExportFile[]): void {
   restoreLook(db, files);
+  restoreFamilyName(db, files);
   restorePacks(db, files);
   restoreHouse(db, files);
 }
@@ -115,6 +117,10 @@ export const map: BurrowModule = {
       name: 'map/016_look_packs.sql',
       sql: readFileSync(join(import.meta.dir, 'migrations', '016_look_packs.sql'), 'utf8'),
     },
+    {
+      name: 'map/017_family_name.sql',
+      sql: readFileSync(join(import.meta.dir, 'migrations', '017_family_name.sql'), 'utf8'),
+    },
   ],
 
   // The house's look (Wall settings → Theme) is the season every surface wears.
@@ -130,6 +136,7 @@ export const map: BurrowModule = {
       handler: async (ctx) => ({ dinner: dinnerControl(ctx, await homeAssistant().catch(() => undefined)) ?? null }),
     },
     ...lookRoutes,
+    ...familyNameRoutes,
     ...lookPackRoutes,
     ...houseRoutes({ homeAssistant }),
   ],

@@ -6,11 +6,11 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PayView } from '../client/src/screens/wall-settings/koin/PaySection.tsx';
-import { EarnersView } from '../client/src/screens/wall-settings/koin/EarnersSection.tsx';
-import { GiveView, type GiveDraft } from '../client/src/screens/wall-settings/koin/GiveSection.tsx';
-import { entryWords, handCheck, koinWords, payWords, stepPay, tasksOf, type KoinFamily } from '../client/src/screens/wall-settings/koin/koin-client.ts';
-import { WALL_SETTINGS_PATH, WALL_SETTINGS_SECTIONS, wallSettingsPage } from '../client/src/screens/wall-settings/sections.ts';
+import { PayView } from '../client/src/screens/settings/koin/PaySection.tsx';
+import { EarnersView } from '../client/src/screens/settings/koin/EarnersSection.tsx';
+import { GiveView, type GiveDraft } from '../client/src/screens/settings/koin/GiveSection.tsx';
+import { entryWords, handCheck, koinWords, payWords, stepPay, tasksOf, type KoinFamily } from '../client/src/screens/settings/koin/koin-client.ts';
+import { SETTINGS_PATH, SETTINGS_SECTIONS, settingsPage } from '../client/src/screens/settings/sections.tsx';
 
 const FAMILY: KoinFamily = {
   people: [
@@ -104,18 +104,18 @@ describe('the pages', () => {
     expect(take).toContain('Cora has 16. Taking can&#x27;t put her below zero.');
   });
 
-  // Restated for release G4 (2026-11-22): the shop and the asks are on now.
-  test('the five Koin pages are on in the parents\' hub, for a parent only', () => {
-    // Lane G's own sections, exactly; the other lanes' sections are pinned by test/wall-beats-places.test.ts.
-    expect(WALL_SETTINGS_SECTIONS.filter((s) => s.lane === 'G').map((s) => s.id)).toEqual(['asks', 'give', 'pay', 'shop', 'earners']);
-    expect(WALL_SETTINGS_SECTIONS.filter((s) => s.lane === 'G' && s.ready).map((s) => s.id)).toEqual(['asks', 'give', 'pay', 'shop', 'earners']);
-    for (const id of ['asks', 'give', 'pay', 'shop', 'earners']) expect(wallSettingsPage(`/wall-settings/${id}`, 'admin')).toBe(id);
-    for (const role of ['member', 'guest'] as const) expect(wallSettingsPage('/wall-settings/give', role)).toBeNull();
-    expect(readFileSync(join(import.meta.dir, '../client/src/screens/wall-settings/koin/KoinParts.tsx'), 'utf8')).toContain(`const WALL_SETTINGS_PATH = '${WALL_SETTINGS_PATH}';`);
+  // Restated for Settings (2026-12-16): coin requests are their own row; the other four pages share the Coins row's tabs.
+  test('the coin pages are on in Settings, for a parent only', async () => {
+    expect(SETTINGS_SECTIONS.filter((s) => s.group === 'family').map((s) => s.id)).toEqual(['tasks', 'coin-requests', 'coins']);
+    for (const id of ['coin-requests', 'coins']) expect(settingsPage(`/settings/${id}`, 'admin')).toBe(id);
+    for (const role of ['member', 'guest'] as const) expect(settingsPage('/settings/coins', role)).toBeNull();
+    const { COIN_TABS } = await import('../client/src/screens/settings/koin/CoinsSection.tsx');
+    expect(COIN_TABS.map((t) => t.id)).toEqual(['pay', 'shop', 'earners', 'give']);
+    expect(readFileSync(join(import.meta.dir, '../client/src/screens/settings/koin/KoinParts.tsx'), 'utf8')).toContain(`const SETTINGS_PATH = '${SETTINGS_PATH}';`);
   });
 
   test('the pages call only the parents\' phone routes', () => {
-    const client = readFileSync(join(import.meta.dir, '../client/src/screens/wall-settings/koin/koin-client.ts'), 'utf8');
+    const client = readFileSync(join(import.meta.dir, '../client/src/screens/settings/koin/koin-client.ts'), 'utf8');
     const addresses = [...client.matchAll(/`?['`](\/api\/[^'`$]+)/g)].map((m) => m[1]);
     expect(addresses.length).toBeGreaterThanOrEqual(4);
     for (const address of addresses) expect(address!.startsWith('/api/m/tasks/koin/'), address).toBe(true);
@@ -127,7 +127,7 @@ describe('when a send fails, the page says whether it knows', () => {
   // may have been saved. Only an answer from the house refusing it is a definite no.
   const SECTIONS = ['GiveSection', 'PaySection', 'EarnersSection'];
   test('a refusal the house answered is a definite no; a lost answer is "not sure", never "not saved"', async () => {
-    const words = (await import('../client/src/screens/wall-settings/koin/koin-client.ts') as Record<string, unknown>).sendFailureWords as (error: unknown, retry: string) => string;
+    const words = (await import('../client/src/screens/settings/koin/koin-client.ts') as Record<string, unknown>).sendFailureWords as (error: unknown, retry: string) => string;
     expect(typeof words).toBe('function');
     const refused = Object.assign(new Error('switch her on to earn Koin first'), { status: 400 });
     expect(words(refused, 'Tap again.')).toBe('switch her on to earn Koin first That was not saved.');
@@ -140,7 +140,7 @@ describe('when a send fails, the page says whether it knows', () => {
   });
   test('each of the three pages says it through those words', () => {
     for (const section of SECTIONS) {
-      const source = readFileSync(join(import.meta.dir, `../client/src/screens/wall-settings/koin/${section}.tsx`), 'utf8');
+      const source = readFileSync(join(import.meta.dir, `../client/src/screens/settings/koin/${section}.tsx`), 'utf8');
       expect(source, section).toContain('sendFailureWords(');
       expect(source, section).not.toContain('not saved');
     }

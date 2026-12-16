@@ -21,9 +21,9 @@ import { TODAY_BUDGET_WITH_DINNER, WALL_PLACES, wallPlacesOn } from '../client/s
 import { DinnerLine, READY as LINE_READY } from '../client/src/wall/dinner/DinnerLine.tsx';
 import { DayDinner, READY as DAY_READY } from '../client/src/wall/dinner/DayDinner.tsx';
 import { DISH_SIZES, dinnerOn } from '../client/src/wall/dinner/dinner.ts';
-import { DinnerSectionView, READY as SECTION_READY, type DinnerSectionViewProps } from '../client/src/screens/wall-settings/DinnerSection.tsx';
-import { DINNER_HUB, DISH_LETTERS, addedLine, cookBody, dayName, dayNeeds, dayTile, itemChoices, letterOf, typedDish, weekToBuy, type DinnerPage } from '../client/src/screens/wall-settings/dinner-days.ts';
-import { WALL_SETTINGS_PATH, WALL_SETTINGS_SECTIONS, wallSettingsPage } from '../client/src/screens/wall-settings/sections.ts';
+import { DinnerSectionView, READY as SECTION_READY, type DinnerSectionViewProps } from '../client/src/screens/settings/DinnerSection.tsx';
+import { DINNER_HUB, DISH_LETTERS, addedLine, cookBody, dayName, dayNeeds, dayTile, itemChoices, letterOf, typedDish, weekToBuy, type DinnerPage } from '../client/src/screens/settings/dinner-days.ts';
+import { SETTINGS_PATH, SETTINGS_SECTIONS, settingsPage } from '../client/src/screens/settings/sections.tsx';
 import { DISH_MAX } from '../server/modules/grocery/dinner.ts';
 
 /** The look's dinner graphic as LookGlyph opens it, in Everyday. */
@@ -217,7 +217,7 @@ describe('ISC-93 no carry over: a day with no dinner says nothing; yesterday\'s 
     expect(compared).toBe(15 * 2 * 3 * 2 * 2 * 3 * 2 * KOIN_BOARDS.length);
     expect(KOIN_BOARDS.length).toBe(3);
     expect(todayCard({ date: DAY, events: Array.from({ length: 14 }, (_, index) => event(index)), stale: false, feeds: [feed], synced_at: null, pill: { kind: 'unknown', label: 'Dad', until: null, until_label: null, text: '' } }, AT).hidden).toBeGreaterThan(0);
-  });
+  }, 30_000); // over 58,000 comparisons: about five seconds on its own, more under a full run
 
   test('no carry over: a panel held from yesterday, after the wall lost the house overnight, shows no dinner', () => {
     // The house built it last night, when last night's dinner was "today's".
@@ -236,7 +236,7 @@ describe('ISC-93 no carry over: a day with no dinner says nothing; yesterday\'s 
 
 describe('the dinner line keeps the wall\'s rules and fits its place', () => {
   const wallCss = source('client/src/wall/dinner/wall-dinner.css').replace(/\/\*[\s\S]*?\*\//g, '');
-  const phoneCss = source('client/src/screens/wall-settings/dinner-section.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const phoneCss = source('client/src/screens/settings/dinner-section.css').replace(/\/\*[\s\S]*?\*\//g, '');
   const rule = (css: string, selector: string) => {
     const match = css.match(new RegExp(`(?:^|\\})\\s*${selector.replace(/[.[\]"=]/g, (c) => `\\${c}`)}\\s*\\{([^}]*)\\}`));
     expect(match, selector).not.toBeNull();
@@ -293,7 +293,7 @@ describe('the dinner line keeps the wall\'s rules and fits its place', () => {
   test('tokens only, nothing transitions, no text under 20 px, no picture, no emoji, no hover', () => {
     const files = [
       'client/src/wall/dinner/DinnerLine.tsx', 'client/src/wall/dinner/DayDinner.tsx', 'client/src/wall/dinner/dinner.ts',
-      'client/src/screens/wall-settings/DinnerSection.tsx', 'client/src/screens/wall-settings/dinner-days.ts',
+      'client/src/screens/settings/DinnerSection.tsx', 'client/src/screens/settings/dinner-days.ts',
     ];
     for (const css of [wallCss, phoneCss]) {
       expect(css).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|oklch\(\s*[\d.]|\b(white|black)\b(?!-)/i);
@@ -340,12 +340,12 @@ describe('ISC-91: the parents\' Dinner page on a signed-in phone', () => {
   }));
 
   test('set: the page is a parent\'s, at /wall-settings/dinner, and listed on the hub', () => {
-    expect(WALL_SETTINGS_SECTIONS.find(({ id }) => id === 'dinner')?.ready).toBe(true);
-    expect(wallSettingsPage('/wall-settings/dinner', 'admin')).toBe('dinner');
-    expect(wallSettingsPage('/wall-settings', 'admin')).toBe('hub');
-    for (const role of ['member', 'guest'] as const) expect(wallSettingsPage('/wall-settings/dinner', role)).toBeNull();
+    expect(SETTINGS_SECTIONS.find(({ id }) => id === 'dinner')?.ready).toBe(true);
+    expect(settingsPage('/settings/dinner', 'admin')).toBe('dinner');
+    expect(settingsPage('/settings', 'admin')).toBe('hub');
+    for (const role of ['member', 'guest'] as const) expect(settingsPage('/settings/dinner', role)).toBeNull();
     // Two numbers the page keeps beside their homes, held to them.
-    expect(DINNER_HUB).toBe(WALL_SETTINGS_PATH);
+    expect(DINNER_HUB).toBe(SETTINGS_PATH);
     expect(DISH_LETTERS).toBe(DISH_MAX);
   });
 

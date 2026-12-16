@@ -21,13 +21,11 @@ const offlineWebSocket = class {
 
 const MEMBER_NAV = [
   { label: 'Home', glyph: '🏠', href: '/', order: 10 },
-  { label: 'The Calendar', glyph: '🗓', href: '/calendar', order: 18 },
-  { label: 'Remembrall', glyph: '📖', href: '/remembrall', order: 20 },
-  { label: 'The Owlery', glyph: '✉', href: '/owlery', order: 40 },
+  { label: 'Calendar', glyph: '🗓', href: '/calendar', order: 18 },
   { label: 'Music', glyph: '♫', href: '/music', order: 61 },
   { label: 'Tasks', glyph: '✅', href: '/tasks', order: 72 },
   { label: 'Groceries', glyph: '🧺', href: '/grocery', order: 74 },
-  { label: 'Pensieve', glyph: '🌀', href: '/pensieve', order: 77 },
+  { label: 'Photos', glyph: '🖼', href: '/photos', order: 77 },
   { label: 'Family', glyph: '🃏', href: '/family', order: 90 },
 ];
 
@@ -35,6 +33,7 @@ const EVERYDAY_SEASON = { name: 'base', theme: 'base' };
 const BRANDING = {
   houseName: 'The Burrow',
   dailyTitle: 'The Daily Burrow',
+  familyName: null,
   coinName: 'Burrow Koin',
   wallTitle: 'The Burrow',
   assistantName: 'Pat',
@@ -42,14 +41,7 @@ const BRANDING = {
 };
 
 const MEMBER_WIDGETS = {
-  scriptorium: {
-    due: 0,
-    mastered: 0,
-    studied_today: { reviews: 0, minutes: 0 },
-    decks: [],
-    verses: 0,
-  },
-  owlery: { sealed: 0 },
+  owlery: { quiet: true },
   map: { quiet: true },
   music: { room: null },
   pensieve: { status: 'not_connected', asOf: null, total: 0, dayYears: [], years: [] },
@@ -267,8 +259,7 @@ describe('guest RBAC and Keeper API', () => {
     expect((await app.fetch(request('/api/m/map/dinner', { method: 'POST', cookie: guestCookie, body: {} }))).status).toBe(403);
 
     for (const path of [
-      '/api/m/owlery/mailbox',
-      '/api/m/scriptorium/queue',
+      '/api/m/owlery/note',
       '/api/admin/people',
     ]) {
       expect((await app.fetch(request(path, { cookie: guestCookie }))).status).toBe(403);

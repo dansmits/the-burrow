@@ -5,12 +5,9 @@ import { join } from 'node:path';
 import { createApp } from '../server/app.ts';
 import { COOKIE } from '../server/auth.ts';
 import { rid, sha256 } from '../server/lib/ids.ts';
-import { claimOwl, sendLetter } from '../server/modules/owlery/index.ts';
 import { FAMILY, seedUsers, userId } from '../server/seed.ts';
-import type { Letter, Mailbox, OutboxLetter, Person } from '../client/src/api.ts';
-import { familySendState, formatBirthday } from '../client/src/screens/Family.tsx';
-import { requestedRecipient } from '../client/src/screens/Owlery.tsx';
-import { formatJoined, lettersBetween } from '../client/src/screens/Profile.tsx';
+import { formatBirthday } from '../client/src/screens/Family.tsx';
+import { formatJoined } from '../client/src/screens/Profile.tsx';
 
 type App = ReturnType<typeof createApp>;
 let tmp: string;
@@ -84,122 +81,15 @@ describe('family profile privacy contracts', () => {
     expect(people.every((person) => !Number.isNaN(Date.parse(person.created_at)))).toBe(true);
   });
 
-  test('/api/panel contains no profile or personal-letter fixture content', async () => {
+  test('/api/panel contains no profile fixture content', async () => {
     const { app } = household();
     const profileBlurb = 'PROFILE-BLURB-MUST-STAY-OFF-PANEL';
-    const letterBody = 'PERSONAL-LETTER-MUST-STAY-OFF-PANEL';
     app.db.query('UPDATE users SET blurb = ? WHERE id = ?').run(profileBlurb, userId('Nora'));
-    claimOwl(app.db, userId('Maya'), 2, 'Juniper');
-    sendLetter(
-      app.db,
-      userId('Maya'),
-      { audience: userId('Leo'), body_text: letterBody },
-      new Date('2026-07-20T12:00:00Z'),
-      120,
-    );
 
     const response = await app.fetch(req('/api/panel'));
     expect(response.status).toBe(200);
     const serialized = JSON.stringify(await response.json());
     expect(serialized).not.toContain(profileBlurb);
-    expect(serialized).not.toContain(letterBody);
-  });
-
-  test('chest and outbox filters expose no letter between two other people', async () => {
-    const { app, cookies } = household();
-    const thirdPartyBody = 'THIRD-PARTY-CORRESPONDENCE-FIXTURE';
-    claimOwl(app.db, userId('Maya'), 1, 'Pippin');
-    sendLetter(
-      app.db,
-      userId('Maya'),
-      { audience: userId('Leo'), body_text: thirdPartyBody },
-      new Date('2026-07-20T12:00:00Z'),
-      120,
-    );
-    expect(
-      app.db
-        .query<{ n: number }, []>(
-          'SELECT COUNT(*) AS n FROM owlery_letters WHERE body_text IS NOT NULL',
-        )
-        .get()!.n,
-    ).toBeGreaterThan(0);
-
-    const [chestResponse, outboxResponse] = await Promise.all([
-      app.fetch(
-        req(`/api/m/owlery/chest?with=${encodeURIComponent(userId('Maya'))}`, {
-          cookie: cookies.Nora,
-        }),
-      ),
-      app.fetch(
-        req(`/api/m/owlery/outbox?to=${encodeURIComponent(userId('Leo'))}`, {
-          cookie: cookies.Nora,
-        }),
-      ),
-    ]);
-    expect(chestResponse.status).toBe(200);
-    expect(outboxResponse.status).toBe(200);
-    expect(JSON.stringify(await chestResponse.json())).not.toContain(thirdPartyBody);
-    expect(JSON.stringify(await outboxResponse.json())).not.toContain(thirdPartyBody);
-  });
-
-  test('profile correspondence narrows even an admin-readable chest to the viewer pair', () => {
-    const viewer = userId('Alex');
-    const subject = userId('Maya');
-    const leo = userId('Leo');
-    const received = [
-      letter('from-maya', subject, viewer, '2026-07-22T12:00:00Z'),
-      letter('third-party', subject, leo, '2026-07-23T12:00:00Z'),
-    ];
-    const sent = [
-      {
-        ...letter('to-maya', viewer, subject, '2026-07-24T12:00:00Z'),
-        status: 'landed',
-      },
-    ] as OutboxLetter[];
-
-    expect(lettersBetween(viewer, subject, received, sent).map((row) => row.letter.id)).toEqual([
-      'to-maya',
-      'from-maya',
-    ]);
-    expect(lettersBetween(viewer, viewer, received, sent)).toEqual([]);
-  });
-
-  test('card addressing accepts one real other person, never self, unknown, or everyone', () => {
-    const me = profilePerson('me', 'Me');
-    const leo = profilePerson('leo', 'Leo');
-    const people = [me, leo];
-    expect(requestedRecipient('?to=leo', people, me.id)).toBe(leo.id);
-    expect(requestedRecipient('?to=me', people, me.id)).toBeNull();
-    expect(requestedRecipient('?to=unknown', people, me.id)).toBeNull();
-    expect(requestedRecipient('?to=everyone', people, me.id)).toBeNull();
-  });
-
-  test('send state hides self and never enables before successful mailbox truth', () => {
-    const unclaimed = mailbox(null);
-    const home = mailbox({ user_id: 'me', portrait: 2, name: 'Juniper' });
-    const away = mailbox({ user_id: 'me', portrait: 2, name: 'Juniper' }, true);
-
-    expect(familySendState('me', 'me', { kind: 'loading' })).toEqual({ kind: 'none' });
-    expect(familySendState('me', 'leo', { kind: 'loading' })).toEqual({
-      kind: 'disabled',
-      label: 'The Owlery is opening…',
-    });
-    expect(familySendState('me', 'leo', { kind: 'failed' })).toEqual({
-      kind: 'disabled',
-      label: 'The Owlery could not open — try again soon',
-    });
-    expect(familySendState('me', 'leo', { kind: 'ready', mailbox: unclaimed })).toEqual({
-      kind: 'send',
-      label: '✉ Send a letter',
-    });
-    expect(familySendState('me', 'leo', { kind: 'ready', mailbox: home })).toEqual({
-      kind: 'send',
-      label: '✉ Send a letter',
-    });
-    expect(familySendState('me', 'leo', { kind: 'ready', mailbox: away })).toEqual({
-      kind: 'disabled',
-      label: 'Juniper is out carrying a letter — back soon',
-    });
   });
 
   test('unknown dates stay honest and recorded dates use the family-facing format', () => {
@@ -225,41 +115,3 @@ describe('family profile privacy contracts', () => {
   });
 });
 
-function letter(id: string, sender: string, audience: string, sent_at: string): Letter {
-  return {
-    id,
-    sender,
-    audience,
-    body_text: id,
-    ink: null,
-    stamps: null,
-    voice: null,
-    carried_by: 'Juniper',
-    sent_at,
-    deliver_at: sent_at,
-  };
-}
-
-function profilePerson(id: string, name: string): Person {
-  return {
-    id,
-    name,
-    username: `${name.toLowerCase()}.local`,
-    glyph: '❧',
-    role: 'member',
-    auth_kind: 'password',
-  };
-}
-
-function mailbox(owl: Mailbox['owl'], owl_away = false): Mailbox {
-  return {
-    owl,
-    care: null,
-    owl_away,
-    flying_to: owl_away ? 'Leo' : null,
-    flights_in: 0,
-    sealed: [],
-    broadcasts: [],
-    chest_count: 0,
-  };
-}

@@ -5,10 +5,10 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { createElement } from 'react';
 import type { Person } from '../client/src/api.ts';
-import { GiveSection } from '../client/src/screens/wall-settings/koin/GiveSection.tsx';
-import { PaySection } from '../client/src/screens/wall-settings/koin/PaySection.tsx';
-import { ShopSection } from '../client/src/screens/wall-settings/koin/ShopSection.tsx';
-import { newRequestKey, type KoinFamily } from '../client/src/screens/wall-settings/koin/koin-client.ts';
+import { GiveSection } from '../client/src/screens/settings/koin/GiveSection.tsx';
+import { PaySection } from '../client/src/screens/settings/koin/PaySection.tsx';
+import { ShopSection } from '../client/src/screens/settings/koin/ShopSection.tsx';
+import { newRequestKey, type KoinFamily } from '../client/src/screens/settings/koin/koin-client.ts';
 import { STAMP, freshDocument, json, openAs } from './fixtures/smooth-document.ts';
 import { installTinyDom, type TinyDom, type TinyElement } from './fixtures/tiny-dom.ts';
 

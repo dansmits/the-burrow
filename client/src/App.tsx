@@ -5,8 +5,6 @@ import {
   api,
   type HouseBranding,
   type NavItem,
-  type Perch as PerchState,
-  type PerchChannel,
   type Person,
   type SessionPayload,
 } from './api.ts';
@@ -24,28 +22,19 @@ import {
 } from './nav.ts';
 import { SignIn } from './screens/SignIn.tsx';
 import { Home } from './screens/Home.tsx';
-import { Owlery } from './screens/Owlery.tsx';
-import { Review } from './screens/Review.tsx';
 import { makeSessionReader } from './live-session.ts';
 import { Family } from './screens/Family.tsx';
 import { Profile } from './screens/Profile.tsx';
 import { Panel } from './screens/Panel.tsx';
-import { Shelf } from './screens/Shelf.tsx';
-import { DeckBrowser } from './screens/DeckBrowser.tsx';
-import { Stats } from './screens/Stats.tsx';
-import { Admin } from './screens/Admin.tsx';
-import { RemembrallRouter } from './screens/remembrall/Router.tsx';
-import { oldRemembrallPath, remembrallDoor, switchedRemembrall } from './screens/remembrall/door.ts';
-import { Illuminator } from './screens/Illuminator.tsx';
 import { Tasks } from './screens/Tasks.tsx';
 import { TasksKeeperArea } from './screens/TasksKeeper.tsx';
 import { TasksFamily } from './screens/TasksFamily.tsx';
 import { TasksWall } from './screens/TasksWall.tsx';
 import { Grocery } from './screens/Grocery.tsx';
 import { Calendar } from './screens/Calendar.tsx';
-import { CalendarKeeper, canOpenCalendarKeeper } from './screens/CalendarKeeper.tsx';
-import { WallSettings } from './screens/wall-settings/WallSettings.tsx';
-import { wallSettingsPage } from './screens/wall-settings/sections.ts';
+import { Settings } from './screens/settings/Settings.tsx';
+import { FamilyNamePrompt, wordmarkName } from './screens/settings/FamilyNameSection.tsx';
+import { settingsPage, settingsRedirect } from './screens/settings/sections.tsx';
 import { Music } from './screens/Music.tsx';
 import { Pensieve } from './screens/Pensieve.tsx';
 import './grocery.css';
@@ -60,24 +49,11 @@ type LegacyLocation = Pick<Location, 'pathname' | 'search' | 'hash'>;
 
 export { MOBILE_PINNED_HREFS };
 
-export function remembrallUsesAnki(path: string, me: Pick<Person, 'anki' | 'role' | 'remembrall'>): boolean {
-  if (switchedRemembrall(me)) return false;
-  return me.role !== 'guest' && me.anki !== undefined && (path === '/review' || path === '/remembrall' || path.startsWith('/remembrall/') || path.startsWith('/decks/'));
-}
-
-export function perchChannelsToMark(_data: PerchState | null): PerchChannel[] {
-  return [];
-}
-
 export function navHrefIsActive(href: string, path: string): boolean {
   return (
     href === path ||
     (href === '/family' && path.startsWith('/family/')) ||
-    (href === '/remembrall' &&
-      (path.startsWith('/decks/') ||
-        path.startsWith('/remembrall/') ||
-        path === '/illuminator')) ||
-    (['/calendar', '/tasks', '/wall-settings'].includes(href) && path.startsWith(`${href}/`))
+    (['/calendar', '/tasks', '/settings'].includes(href) && path.startsWith(`${href}/`))
   );
 }
 
@@ -182,16 +158,10 @@ export function familyMoreDialogKey(
   }
 }
 
-/** Keep old bookmarks alive without treating similarly named paths as ours. */
-export function remembrallRedirect(location: LegacyLocation): string | null {
-  const { pathname, search, hash } = location;
-  if (pathname !== '/scriptorium' && !pathname.startsWith('/scriptorium/')) return null;
-  return `/remembrall${pathname.slice('/scriptorium'.length)}${search}${hash}`;
-}
-
+/** The address to draw; an older one (`/admin`, `/wall-settings`, `/pensieve`…) is first moved to where it lives now. */
 function routedPath(): string {
-  const redirect = remembrallRedirect(window.location);
-  if (redirect) window.history.replaceState(window.history.state, '', redirect);
+  const moved = settingsRedirect(window.location.pathname, window.location.hash);
+  if (moved) window.history.replaceState(window.history.state, '', moved);
   return window.location.pathname;
 }
 
@@ -237,8 +207,6 @@ export function App() {
   const [nav, setNav] = useState<NavItem[]>([]);
   const [branding, setBranding] = useState<HouseBranding | undefined>(undefined);
   const [impersonating, setImpersonating] = useState<SessionPayload['impersonating']>(undefined);
-  const [perch, setPerch] = useState<PerchState | null>(null);
-  const [perchOpen, setPerchOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [season, setSeason] = useState<SeasonPayload>(() => seasonFromDocument());
   const [seasonHeard, setSeasonHeard] = useState(false);
@@ -292,69 +260,19 @@ export function App() {
     const refresh = () => { void loadSession(); };
     refresh();
     window.addEventListener('focus', refresh);
-    const inRemembrall = !switchedRemembrall(me) && (path === '/review' || path === '/remembrall' || path.startsWith('/remembrall/') || path.startsWith('/decks/'));
-    const timer = inRemembrall ? setInterval(refresh, 5000) : undefined;
-    return () => { sessionReader.invalidate(); clearInterval(timer); window.removeEventListener('focus', refresh); };
+    return () => { sessionReader.invalidate(); window.removeEventListener('focus', refresh); };
   }, [path, me?.id]);
 
   useEffect(() => {
-    if (path !== '/admin' || !me || me.role === 'admin') return;
+    if (!(path === '/settings' || path.startsWith('/settings/')) || !me || settingsPage(path, me.role) !== null) return;
     window.history.replaceState({}, '', '/');
     restamp();
     setPath('/');
   }, [me, path]);
-
-  useEffect(() => {
-    if (path !== '/illuminator' || !me || me.role === 'admin') return;
-    window.history.replaceState({}, '', '/');
-    restamp();
-    setPath('/');
-  }, [me, path]);
-
-  useEffect(() => {
-    const to = me ? remembrallDoor(path, window.location.search, me)?.replace : null;
-    if (!to) return;
-    window.history.replaceState({}, '', to);
-    restamp();
-    setPath(to);
-  }, [me, path]);
-
-  useEffect(() => {
-    if (path !== '/calendar/keeper' || !me || canOpenCalendarKeeper(me.role)) return;
-    window.history.replaceState({}, '', '/');
-    restamp();
-    setPath('/');
-  }, [me, path]);
-
-  useEffect(() => {
-    if (!me) {
-      setPerch(null);
-      setPerchOpen(false);
-      return;
-    }
-    let mounted = true;
-    setPerchOpen(false);
-    const refresh = () => {
-      api
-        .perch()
-        .then((next) => { if (mounted) setPerch(next); })
-        .catch(() => undefined);
-    };
-    refresh();
-    const timer = window.setInterval(refresh, 120_000);
-    return () => {
-      mounted = false;
-      window.clearInterval(timer);
-    };
-  }, [me?.id, path]);
 
   useEffect(() => onRefusedCopy(() => flushSync(() => setScreenGen((n) => n + 1))), []);
 
   useEffect(() => install({ go }), []);
-
-  function togglePerch() {
-    setPerchOpen((current) => !current);
-  }
 
   async function exitImpersonation() {
     await api.endImpersonation();
@@ -389,64 +307,44 @@ export function App() {
     return <SignIn onDone={loadSession} />;
   }
 
-  const door = oldRemembrallPath(path) ? remembrallDoor(path, window.location.search, me) : null;
-
-  if (!door && path === '/review') return <Review onLeave={() => go('/')} />;
-
-  const deckSlug = path.startsWith('/decks/') ? path.slice('/decks/'.length) : null;
   const familySlug = path.startsWith('/family/') ? safeSegment(path.slice('/family/'.length)) : null;
 
   const active = (href: string) => navHrefIsActive(href, path);
-  const wallSettings = wallSettingsPage(path, me.role);
+  const settings = settingsPage(path, me.role);
   const visibleNav = nav;
   const { groups: navGroups, keeper: keeperNav } = groupNavigation(visibleNav);
 
-  const routed = (door ? (
-    <RemembrallRouter me={me} path={door.path} search={door.search} go={go} />
-  ) : null) ?? (
+  const routed = (
     path === '/family' ? (
       <Family me={me} go={go} seenAs={!!impersonating} />
     ) : familySlug ? (
       <Profile me={me} slug={familySlug} go={go} />
-    ) : path === '/owlery' ? (
-      <Owlery me={me} />
     ) : path === '/music' && me.role !== 'guest' ? (
       <Music key={me.id} me={me} go={go} />
-    ) : path === '/pensieve' && me.role !== 'guest' ? (
+    ) : path === '/photos' && me.role !== 'guest' ? (
       <Pensieve key={me.id} />
     ) : path === '/tasks/family' && me.role === 'admin' ? (
       <TasksFamily key={me.id} go={go} />
     ) : path === '/tasks/keeper' && me.role === 'admin' ? (
       <TasksKeeperArea key={new URLSearchParams(window.location.search).get('user') ?? ''} initialUser={new URLSearchParams(window.location.search).get('user') ?? ''} onLeave={() => back('/tasks/family', go)} />
-    ) : wallSettings !== null ? (
-      <WallSettings key={me.id} me={me} page={wallSettings} go={go} coinName={branding?.coinName} />
+    ) : settings !== null ? (
+      <Settings key={me.id} me={me} page={settings} go={go} coinName={branding?.coinName} />
     ) : path === '/tasks' && me.role !== 'guest' ? (
       <Tasks me={me} go={go} />
     ) : path === '/grocery' ? (
       <Grocery me={me} />
-    ) : path === '/calendar/keeper' && canOpenCalendarKeeper(me.role) ? (
-      <CalendarKeeper />
     ) : path === '/calendar' ? (
       <Calendar me={me} go={go} />
-    ) : path === '/remembrall/stats' ? (
-      <Stats me={me} />
-    ) : deckSlug ? (
-      <DeckBrowser slug={deckSlug} me={me} go={go} />
-    ) : path === '/remembrall' ? (
-      <Shelf go={go} me={me} />
-    ) : path === '/illuminator' && me.role === 'admin' ? (
-      <Illuminator go={go} />
-    ) : path === '/admin' && me.role === 'admin' ? (
-      <Admin remembrall={me.remembrall} />
     ) : null);
 
   const screen = routed ?? (
     <HomeDoor path={path} land={() => { window.history.replaceState({}, '', '/'); setPath('/'); }}>
-      <Home key={`${me.id}:${me.anki ?? 'off'}`} me={me} go={go} />
+      <Home key={me.id} me={me} go={go} />
     </HomeDoor>
   );
   const screenKey = `${me.id}|${impersonating?.real.id ?? '-'}|${impersonating?.as.id ?? '-'}|${me.role}|${screenGen}`;
-  const houseName = branding?.houseName ?? 'The Burrow';
+  const houseName = wordmarkName(branding);
+  const askFamilyName = me.role === 'admin' && !impersonating && branding !== undefined && !branding.familyName;
 
   return (
     <div className="app">
@@ -457,20 +355,13 @@ export function App() {
       <div className="shell">
         <aside className="side desk-only">
           <p className="wordmark">
-            {houseName === 'The Burrow' ? <>The <span className="drop">Burrow</span></> : houseName}
+            {houseName.startsWith('The ') ? <>The <span className="drop">{houseName.slice(4)}</span></> : houseName}
           </p>
           <nav aria-label={houseName} ref={sideDoors}>
             {navGroups.map((group) => (
               <SideGroup key={group.id} group={group} active={active} go={go} />
             ))}
           </nav>
-          <PerchBell
-            data={perch}
-            open={perchOpen}
-            onToggle={togglePerch}
-            onLetters={() => { setPerchOpen(false); go('/owlery'); }}
-            className="perch-desk desk-only"
-          />
           <div className="side-foot">
             {keeperNav ? (
               <nav aria-label="For the Keepers">
@@ -487,17 +378,9 @@ export function App() {
           </div>
         </aside>
 
-        <div className="main perch-clearance" ref={regionRef}><Fragment key={screenKey}>{screen}</Fragment></div>
+        <div className="main" ref={regionRef}><Fragment key={screenKey}>{screen}</Fragment></div>
         <PageMark visit={currentVisit()} />
       </div>
-
-      <PerchBell
-        data={perch}
-        open={perchOpen}
-        onToggle={togglePerch}
-        onLetters={() => { setPerchOpen(false); go('/owlery'); }}
-        className="perch-touch touch-only"
-      />
 
       <MobileNavigation
         nav={visibleNav}
@@ -509,6 +392,7 @@ export function App() {
           go(next);
         }}
       />
+      {askFamilyName ? <FamilyNamePrompt onSaved={() => { sessionReader.invalidate(); void loadSession(); }} /> : null}
       <EarlierCopyLine />
       {signOutFailed ? <p className="signout-failed" role="alert">The Burrow couldn't sign you out. You're still signed in.</p> : null}
     </div>
@@ -714,51 +598,6 @@ export function MobileNavigation({
         </div>
       ) : null}
     </>
-  );
-}
-
-function PerchBell({
-  data,
-  open,
-  onToggle,
-  onLetters,
-  className,
-}: {
-  data: PerchState | null;
-  open: boolean;
-  onToggle: () => void;
-  onLetters: () => void;
-  className: string;
-}) {
-  const letters = data?.letters ?? 0;
-  const waiting = letters > 0;
-  return (
-    <div className={`perch-shell ${className} ${waiting ? 'perch-waiting' : 'perch-quiet'}`}>
-      <button
-        className="perch-trigger"
-        type="button"
-        aria-label={waiting ? 'Open The Perch; something waits' : 'Open The Perch; all is well'}
-        aria-expanded={open}
-        onClick={onToggle}
-      >
-        <span className="perch-branch" aria-hidden="true">
-          {waiting ? <Icon name="owl" className="i perch-owl" /> : null}
-        </span>
-      </button>
-      {open ? (
-        <div className="perch-popover">
-          {letters > 0 ? (
-            <button className="perch-line perch-letter-line" type="button" onClick={onLetters}>
-              {letters === 1
-                ? '1 letter waits in the Owlery'
-                : `${letters} letters wait in the Owlery`}
-            </button>
-          ) : (
-            <p className="perch-line">Nothing waits. All is well.</p>
-          )}
-        </div>
-      ) : null}
-    </div>
   );
 }
 

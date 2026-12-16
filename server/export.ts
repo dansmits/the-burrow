@@ -18,7 +18,6 @@ import { TextNormalization } from './lib/text.ts';
 import { PERSON_WORDS_MARKER } from './lib/person-words.ts';
 import { mediaPath, referencedMedia, type MediaRow } from './media.ts';
 import { assertNoAnkiRuntime } from '../tools/lib/anki-export-safety.ts';
-import { carriedAnkiManifest, publishAnkiManifest } from './lib/anki-manifest.ts';
 import { sidecarExportPath } from './lib/export-differences.ts';
 
 const EXPORT_DIR = process.env.BURROW_EXPORT ?? join(import.meta.dir, '..', 'export');
@@ -99,8 +98,6 @@ export function collectExport(db: DB, mods = MODULES, priorDir?: string): Export
     mediaFiles.push(rel);
   }
 
-  const anki = carriedAnkiManifest(priorDir);
-  if (anki !== undefined) files.push({ path: 'anki/manifest.txt', content: anki });
   for (const file of files) {
     assertNoAnkiRuntime('export/' + file.path,
       file.bytes ?? Buffer.from(file.content ?? '', 'utf8'));
@@ -140,14 +137,9 @@ export function writeExport(db: DB, dir = EXPORT_DIR): string[] {
   const prune = existsSync(join(dir, 'manifest.json'));
 
   const files = collectExport(db, MODULES, dir);
-  const anki = files.find(f => f.path === 'anki/manifest.txt');
-  if (anki && !publishAnkiManifest(dir, anki.content!)) {
-    files.splice(files.indexOf(anki), 1);
-  }
   const written: string[] = [];
   for (const f of files) {
     const target = join(dir, f.path);
-    if (f.path === 'anki/manifest.txt') { written.push(target); continue; }
     mkdirSync(dirname(target), { recursive: true });
     if (f.bytes) writeFileSync(target, f.bytes);
     else writeFileSync(target, f.content ?? '', 'utf8');

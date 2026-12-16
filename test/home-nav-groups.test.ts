@@ -24,32 +24,32 @@ const MEMBER_NAV: NavItem[] = navigation(MODULES, { admin: false, family: true }
 const EMOJI = /\p{Extended_Pictographic}/u;
 
 describe('ISC-18 the desk sidebar, grouped', () => {
-  test('the Pensieve has its own basin icon and hangs in Together', () => {
-    expect(navIcon('/pensieve')).toBe('basin');
-    expect(NAV_GROUPS.find((group) => group.id === 'together')!.hrefs).toEqual(['/owlery', '/pensieve', '/family']);
-    const door: NavItem = { label: 'Pensieve', glyph: '', href: '/pensieve', order: 0 };
-    const together = groupNavigation([...ADMIN_NAV.filter(({ href }) => href !== '/pensieve'), door]).groups.find((group) => group.title === 'Together')!;
-    expect(together.items.map(({ href }) => href)).toEqual(['/owlery', '/pensieve', '/family']);
+  test('Photos has its own photo icon and hangs in Family', () => {
+    expect(navIcon('/photos')).toBe('photo');
+    expect(NAV_GROUPS.find((group) => group.id === 'family')!.hrefs).toEqual(['/photos', '/family']);
+    const door: NavItem = { label: 'Photos', glyph: '', href: '/photos', order: 0 };
+    const family = groupNavigation([...ADMIN_NAV.filter(({ href }) => href !== '/photos'), door]).groups.find((group) => group.title === 'Family')!;
+    expect(family.items.map(({ href }) => href)).toEqual(['/photos', '/family']);
   });
-  test('Today on top, then the family groups in order, Keeper apart for admins', () => {
+  test('Today on top, then the family groups in order, Settings apart for admins', () => {
     const { groups, keeper } = groupNavigation(ADMIN_NAV);
-    expect(groups.map((group) => group.title)).toEqual([null, 'Memory', 'The house', 'Together']);
+    expect(groups.map((group) => group.title)).toEqual([null, 'Home', 'Family']);
     expect(groups[0]!.items.map(navLabel)).toEqual(['Today']);
-    expect(groups[1]!.items.map(({ href }) => href)).toEqual(['/remembrall']);
-    expect(groups[2]!.items.map(({ href }) => href)).toEqual(['/calendar', '/music', '/tasks', '/grocery', '/wall-settings']);
-    expect(groups[3]!.items.map(({ href }) => href)).toEqual(['/owlery', '/pensieve', '/family']);
+    expect(groups[1]!.items.map(({ href }) => href)).toEqual(['/calendar', '/tasks', '/grocery', '/music']);
+    expect(groups[2]!.items.map(({ href }) => href)).toEqual(['/photos', '/family']);
     expect(keeper?.href).toBe(KEEPER_HREF);
+    expect(KEEPER_HREF).toBe('/settings');
     expect(groups.flatMap((group) => group.items).some(({ href }) => href === KEEPER_HREF)).toBe(false);
   });
 
-  test('a member gets the same groups and no Keeper door at all', () => {
+  test('a member gets the same groups and no Settings door at all', () => {
     const { groups, keeper } = groupNavigation(MEMBER_NAV);
     expect(keeper).toBeNull();
-    expect(groups.map((group) => group.title)).toEqual([null, 'Memory', 'The house', 'Together']);
-    expect(MEMBER_NAV.some(({ href }) => href === '/wall-settings')).toBe(false);
-    expect(navIcon('/wall-settings')).toBe('tv');
-    expect(navHrefIsActive('/wall-settings', '/wall-settings')).toBe(true);
-    expect(navHrefIsActive('/wall-settings', '/wall-settings/asks')).toBe(true);
+    expect(groups.map((group) => group.title)).toEqual([null, 'Home', 'Family']);
+    expect(MEMBER_NAV.some(({ href }) => href === '/settings')).toBe(false);
+    expect(navIcon('/settings')).toBe('gear');
+    expect(navHrefIsActive('/settings', '/settings')).toBe(true);
+    expect(navHrefIsActive('/settings', '/settings/note')).toBe(true);
   });
 
   test('an empty group is dropped rather than drawn as a bare heading', () => {
@@ -63,7 +63,7 @@ describe('ISC-18 the desk sidebar, grouped', () => {
       .map((group) => renderToStaticMarkup(createElement(SideGroup, { group, active: (href: string) => href === '/', go: () => undefined })))
       .join('');
     expect(html.length).toBeGreaterThan(0);
-    for (const title of ['Memory', 'The house', 'Together']) {
+    for (const title of ['Home', 'Family']) {
       expect(html).toContain(`<p class="navgroup-title" aria-hidden="true">${title}</p>`);
     }
     const doors = groups.flatMap((group) => group.items);
@@ -81,14 +81,14 @@ describe('ISC-18 the desk sidebar, grouped', () => {
 });
 
 describe('ISC-19 the phone bar: five slots, short words, the same for everyone', () => {
-  test('Today, Anki, Tasks, Letters and More', () => {
-    expect([...MOBILE_PINNED_HREFS]).toEqual(['/', '/remembrall', '/tasks', '/owlery']);
-    expect(MOBILE_PINNED_HREFS.map((href) => BAR_LABELS[href])).toEqual(['Today', 'Anki', 'Tasks', 'Letters']);
+  test('Today, Tasks, Dates, Photos and More', () => {
+    expect([...MOBILE_PINNED_HREFS]).toEqual(['/', '/tasks', '/calendar', '/photos']);
+    expect(MOBILE_PINNED_HREFS.map((href) => BAR_LABELS[href])).toEqual(['Today', 'Tasks', 'Dates', 'Photos']);
     const html = renderToStaticMarkup(createElement(MobileNavigation, {
       nav: MEMBER_NAV, path: '/', open: false, onOpenChange: () => undefined, onNavigate: () => undefined,
     }));
     expect(html.match(/class="family-mobile-nav-item/g)).toHaveLength(5);
-    expect([...html.matchAll(/<span class="nm">([^<]*)<\/span>/g)].map((m) => m[1])).toEqual(['Today', 'Anki', 'Tasks', 'Letters', 'More']);
+    expect([...html.matchAll(/<span class="nm">([^<]*)<\/span>/g)].map((m) => m[1])).toEqual(['Today', 'Tasks', 'Dates', 'Photos', 'More']);
     expect(html).toContain('href="/" class="family-mobile-nav-item on" aria-current="page"');
     expect(html).not.toMatch(EMOJI);
   });
@@ -120,7 +120,7 @@ describe('ISC-19 the phone bar: five slots, short words, the same for everyone',
 
 describe('ISC-20 every module in the registry keeps a door', () => {
   test('every registry module hangs in the sidebar groups, and in the More sheet', () => {
-    expect(MODULES.length).toBe(8);
+    expect(MODULES.length).toBe(7);
     const desk = groupNavigation(ADMIN_NAV);
     const deskHrefs = new Set([...desk.groups.flatMap((group) => group.items), ...(desk.keeper ? [desk.keeper] : [])].map(({ href }) => href));
     const sheet = renderToStaticMarkup(createElement(MobileNavigation, {

@@ -1,10 +1,9 @@
 import { badRequest } from '../../lib/http.ts';
 
 /**
- * The Owlery's ink points (D7): one stroke's points, each a pair of whole
- * numbers from 0 to 1000 across and down its sheet. A letter's drawing and the
- * family's note on the kitchen wall (note.ts) are both written in it, so both
- * read their points through this one check.
+ * The note board's ink points (D7): one stroke's points, each a pair of whole
+ * numbers from 0 to 1000 across and down its sheet. The family's note on the
+ * kitchen wall (note.ts) reads every point through this one check.
  */
 export function inkPoints(raw: unknown): [number, number][] {
   if (!Array.isArray(raw) || raw.length === 0) throw badRequest('the drawing is malformed');

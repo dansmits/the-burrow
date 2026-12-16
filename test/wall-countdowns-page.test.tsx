@@ -10,9 +10,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { AddCountdown, CountdownRow, CountdownsSection, READY as SECTION } from '../client/src/screens/wall-settings/CountdownsSection.tsx';
-import { countdownsApi, dayTile, dayWords, fromWords, lastDay, type CountdownsPage } from '../client/src/screens/wall-settings/countdowns-api.ts';
-import { WALL_SETTINGS_SECTIONS, wallSettingsPage } from '../client/src/screens/wall-settings/sections.ts';
+import { AddCountdown, CountdownRow, CountdownsSection, READY as SECTION } from '../client/src/screens/settings/CountdownsSection.tsx';
+import { countdownsApi, dayTile, dayWords, fromWords, lastDay, type CountdownsPage } from '../client/src/screens/settings/countdowns-api.ts';
+import { SETTINGS_SECTIONS, settingsPage } from '../client/src/screens/settings/sections.tsx';
 import type { CountdownsPage as ServerCountdownsPage } from '../server/modules/calendar/countdowns.ts';
 import { element, mounted } from './fixtures/prayer-session-harness.ts';
 
@@ -51,9 +51,9 @@ describe('the section is on, for a parent only', () => {
   test('the hub lists Countdowns and its address is a page for a parent alone', () => {
     expect(SECTION).toBe(true);
     expect(SAME).toBe(true);
-    expect(WALL_SETTINGS_SECTIONS.find((section) => section.id === 'countdowns')?.ready).toBe(true);
-    expect(wallSettingsPage('/wall-settings/countdowns', 'admin')).toBe('countdowns');
-    for (const role of ['member', 'guest'] as const) expect(wallSettingsPage('/wall-settings/countdowns', role)).toBeNull();
+    expect(SETTINGS_SECTIONS.find((section) => section.id === 'countdowns')?.ready).toBe(true);
+    expect(settingsPage('/settings/countdowns', 'admin')).toBe('countdowns');
+    for (const role of ['member', 'guest'] as const) expect(settingsPage('/settings/countdowns', role)).toBeNull();
   });
 });
 
@@ -72,8 +72,8 @@ describe('a parent picks on a phone (ISC-35)', () => {
       expect(html).toMatch(/<b>Ice skating<\/b>.*<span>said to Pat<\/span>/s);
       expect(html).toMatch(/data-hidden="true".*<span>comes by itself · hidden from the wall<\/span>.*>Show<\/button>/s);
       expect(html).toContain('Birthdays show the days left, never an age.');
-      element(h.ui.render(), (c) => c.props?.label === 'Back to the kitchen wall')!.props.onBack();
-      expect(h.went).toEqual(['/wall-settings']);
+      element(h.ui.render(), (c) => c.props?.label === 'Back to Settings')!.props.onBack();
+      expect(h.went).toEqual(['/settings']);
     } finally {
       h.restore();
       h.ui.close();
@@ -162,7 +162,7 @@ describe('a parent picks on a phone (ISC-35)', () => {
   });
 
   test('the page\'s files hold no colour literal, no text under 20 px and no control under 64 px', () => {
-    const css = source('client/src/screens/wall-settings/countdowns.css').replace(/\/\*[\s\S]*?\*\//g, '');
+    const css = source('client/src/screens/settings/countdowns.css').replace(/\/\*[\s\S]*?\*\//g, '');
     expect(css).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|(?<![-\w])(white|black)(?![-\w])/i);
     expect([...css.matchAll(/font-size:\s*(\d+)px/g)].map((m) => Number(m[1])).filter((n) => n < 20)).toEqual([]);
     expect([...css.matchAll(/min-(?:height|width):\s*(\d+)px/g)].map((m) => Number(m[1])).filter((n) => n < 64)).toEqual([]);

@@ -4,34 +4,15 @@ A locally hosted family operating system. Its words for the family's durable rec
 
 ## Language
 
-### Features (The 8 Starter Modules)
+### Features (The 7 Starter Modules)
 
 **Module**:
-One family feature (`scriptorium`, `owlery`, `grocery`, `calendar`, `music`, `pensieve`, `tasks`, `map`), owning its own shared content and each person's interaction with it.
+One family feature (`owlery`, `grocery`, `calendar`, `music`, `pensieve`, `tasks`, `map`), owning its own shared content and each person's interaction with it.
 _Avoid_: app, plugin, section
 
-**The Remembrall** (`scriptorium`):
-The scripture-, quote-, and catechism-memory module; every person keeps their own FSRS-6.0 schedule over the shared verses and cards. It studies the way Anki does, by design: Anki's deck list, study screen, words, and scheduling, in The Burrow's look.
-_Avoid_: scriptorium (its machine name only), flashcards
-
-**Deck**:
-A named set of cards the family shares, such as Family Verses or Catechism, carrying study options (new cards a day, reviews a day, learning steps). A person studies the decks they are a member of; their deck list shows each with its New, Learn, and Due numbers.
-_Avoid_: course, set, collection
-
-**Card**:
-One prompt and its answer that a person studies on its own: the front, Show Answer, the back, then Again, Hard, Good, or Easy. Shared by the family; each person keeps an independent schedule for it.
-_Avoid_: flashcard, item, level
-
-**Pile**:
-All the cards of one verse in its deck, in their order: single words hidden, then phrases, then the whole verse from its reference, then the verse back to its reference, then meaning cards. Adding a verse builds a pile for a parent to check before it is saved.
-_Avoid_: ladder, lesson, set
-
-**Meaning card**:
-A card that asks what a verse means, in a parent's words. The Burrow may draft one; nobody studies it until a parent has read and approved it.
-_Avoid_: question note, quiz, comprehension check
-
-**The Owlery** (`owlery`):
-The family mail and kitchen wall Note Board module (`owlery_letters`, `owlery_note_sheets`). Delivery is known; reading is private.
+**Note board** (`owlery`):
+The kitchen wall's finger-drawn note (`owlery_note_sheets`). Its family letters and owls were retired on 2026-12-16; it keeps the machine id `owlery`.
+_Avoid_: Owlery, letters, mail
 
 **Groceries & Dinner** (`grocery`):
 The shared household shopping list (`grocery_items`) and daily dinner line (`grocery_dinners`).
@@ -42,11 +23,19 @@ The shared household schedule (`calendar_events`) and countdowns (`calendar_coun
 **Music** (`music`):
 Shared household favorite tracks and playlists (`music_hearts`) and per-person default room speakers (`music_home_speakers`).
 
-**Pensieve & The Daily Burrow** (`pensieve`):
-On-This-Day family photo memories, face rings (`pensieve_faces`), and the moving-photo broadsheet front page on the kitchen wall.
+**Photos & The Daily Burrow** (`pensieve`):
+On-This-Day family photo memories, face rings (`pensieve_faces`), and the moving-photo broadsheet front page on the kitchen wall. The page is `/photos`; the machine id stays `pensieve`.
+_Avoid_: Pensieve
 
 **The House** (`map`):
-The house's look (`map_look`), the wall's House dashboard of Home Assistant entities (`map_house`), the parents' dinner call, timers, and header weather. The Marauder's Map that once lived here was retired.
+The house's look (`map_look`), the family's surname (`map_family_name`), the wall's House dashboard of Home Assistant entities (`map_house`), the parents' dinner call, timers, and header weather. The Marauder's Map that once lived here was retired.
+
+**Settings**:
+The one page where a parent sets everything (`/settings`), grouped the way the wall is laid out. It replaced the Keeper's Desk (`/admin`) and the kitchen wall settings (`/wall-settings`).
+_Avoid_: Keeper's Desk, admin page, wall settings
+
+**Family name**:
+The family's surname, shown at the top of every page ("The Smits"). Set by `BURROW_FAMILY_NAME` or by the first parent to sign in.
 
 ### Tasks & Burrow Koin (`tasks`)
 

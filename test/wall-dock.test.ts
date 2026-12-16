@@ -289,15 +289,15 @@ describe('ISC-29 and ISC-30 each door opens a full-stage view with one Home cont
 });
 
 describe('ISC-33 THE DAY opens today\'s calendar with the Pensieve\'s photos and the house list', () => {
-  test('day: calendar with its who-is-home line, photos, bread, groceries, post, copywork, stickers', () => {
+  test('day: calendar with its who-is-home line, photos, bread, groceries, and no post', () => {
     const html = render('day');
     expect(html).toContain('class="cal-panel"');
     expect(html).toContain('Dad is free');
     expect(html).toContain('class="pv-panel"');
     expect(html).toContain('class="bread-panel"');
     expect(html).toContain('Groceries · 2 needed');
-    expect(html).toContain('An owl is winging its way to Leo');
-    expect(html).toContain('The Quill');
+    expect(html).not.toContain('An owl is winging its way to Leo');
+    expect(html).not.toContain('ow-panel-post');
   });
 
   test('day: on the kitchen kiosk (?voice=1), which has no keyboard, the grocery list has no text box', () => {
@@ -332,17 +332,9 @@ describe('ISC-32 FAMILY opens the tasks board for every child, ticking behind he
     expect(html).toContain('Open Nora’s list with a PIN');
     expect(html).toContain('Open Eli’s list with a PIN');
     expect(html).toContain('Tap your face, then your PIN, to tick your list.');
-    expect(html).toContain('aria-label="The Remembrall"');
-    expect(html).toContain('3 <small>due</small>');
-    expect(html).toContain('5 · 4 min');
-    expect(html).toContain('telly-panel');
-    expect(html).toMatch(/data-wall-page="more"/);
-  });
-
-  test('family: the page buttons tell the page shown by a word, not colour alone', () => {
-    const html = render('family');
-    expect(html).toMatch(/aria-pressed="true"[^>]*data-wall-page="tasks"[^>]*><span>Tasks<\/span><small>showing<\/small>/);
-    expect(html).toMatch(/aria-pressed="false"[^>]*data-wall-page="more"[^>]*><span>[^<]+<\/span><small>tap to show<\/small>/);
+    // The Remembrall's second page was retired (2026-12-16): one page, so no page buttons.
+    expect(html).not.toContain('The Remembrall');
+    expect(html).not.toMatch(/data-wall-page=/);
   });
 });
 
@@ -391,7 +383,7 @@ describe('ISC-13 each block behind a door is on that door', () => {
         checked++;
       }
     }
-    expect(checked).toBeGreaterThan(4);
+    expect(checked).toBeGreaterThanOrEqual(4);
   });
 
   test('reachable: THE HOUSE before the house has answered says so in words instead of an empty stage', () => {

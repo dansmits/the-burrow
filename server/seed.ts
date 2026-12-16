@@ -1,21 +1,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join } from 'node:path';
 import { openDb, defaultDbPath, type DB } from './db.ts';
 import { allMigrations } from './modules/index.ts';
-import {
-  addMember,
-  ensureStates,
-  ensureVerseStates,
-  upsertDeck,
-  upsertNote,
-} from './modules/scriptorium/index.ts';
 import { did, now, slugify } from './lib/ids.ts';
 import { setSecret } from './auth.ts';
 import { seedTasks } from './modules/tasks/seed.ts';
-
-function repoRoot(): string {
-  return resolve(import.meta.dir, '..');
-}
 
 export type RawFamilyRole = 'admin' | 'member' | 'parent' | 'child' | 'guest';
 
@@ -51,22 +40,6 @@ export function familyConfigPath(): string {
   return resolveFamilyConfigPath();
 }
 
-/**
- * A house's own memory material, found the way its roster is: next to the
- * database first (the Docker volume), then in data/. Absent, the tracked demo
- * files are used. A house that brings its own `family-verses.local.md` (for
- * example a quote of the week: `## Author` then the quote) does not inherit the
- * demo catechism: it gets one only from its own `family-catechism.local.md`.
- */
-export function resolveMemoryFiles(): { verses: string; catechism: string | null; local: boolean } {
-  const dataDir = join(repoRoot(), 'data');
-  const dbDir = dirname(process.env.BURROW_DB || join(import.meta.dir, '../var/burrow.sqlite'));
-  const local = (name: string) => [join(dbDir, name), join(dataDir, name)].find((p) => existsSync(p)) ?? null;
-  const verses = local('family-verses.local.md');
-  if (!verses) return { verses: join(dataDir, 'family-verses.md'), catechism: join(dataDir, 'family-catechism.md'), local: false };
-  return { verses, catechism: local('family-catechism.local.md'), local: true };
-}
-
 export type SeedUser = {
   name: string;
   username: string;
@@ -76,7 +49,8 @@ export type SeedUser = {
   birthday: string | null;
   blurb: string;
   sort: number;
-  deck: boolean;
+  /** A child who cannot read yet: Tasks reads her list aloud. Older rosters said `deck: false` for this. */
+  readAloud?: boolean;
   pronoun?: 'him' | 'her' | null;
   called?: string;
   pin?: string;
@@ -102,6 +76,8 @@ export type FamilyConfig = {
 
 export type HouseBranding = {
   houseName: string;
+  /** The family's surname for the top of every page (BURROW_FAMILY_NAME, or set by a parent); null until set. */
+  familyName?: string | null;
   dailyTitle: string;
   coinName: string;
   wallTitle: string;
@@ -172,7 +148,7 @@ export function readFamilyConfig(configPath = resolveFamilyConfigPath()): Family
         birthday: m.birthday ?? null,
         blurb: typeof m.blurb === 'string' ? m.blurb : '',
         sort: typeof m.sort === 'number' ? m.sort : (idx + 1) * 10,
-        deck: m.deck ?? true,
+        ...(m.readAloud === true || (m as { deck?: unknown }).deck === false ? { readAloud: true } : {}),
         ...(pronoun ? { pronoun } : {}),
         ...(m.called ? { called: m.called } : {}),
         ...(m.pin ? { pin: m.pin } : {}),
@@ -261,7 +237,7 @@ export function readExportText(escaped: boolean, text: string): string {
   return escaped ? unescapeExportText(text) : text;
 }
 
-/** Parse the `## Reference` / body shape used by the verse list. */
+/** Parse the `## Reference` / body shape used by people.md. */
 export function parseSections(markdown: string, allowEmptyHeading = false): { heading: string; body: string }[] {
   return markdown
     .split(/^## /m)
@@ -273,82 +249,8 @@ export function parseSections(markdown: string, allowEmptyHeading = false): { he
     .filter((s) => (s.heading || allowEmptyHeading) && s.body);
 }
 
-/**
- * The catechism file writes its questions as `**1. Question?**`, not `## `.
- * A single shared parser returned zero for it and the zero was swallowed by a
- * catch meant for a missing file — so both got their own handling.
- */
-export function parseCatechism(markdown: string): { heading: string; body: string }[] {
-  // A capturing split yields [prefix, q1, body1, q2, body2, …].
-  const parts = markdown.split(/^\*\*\s*(?:\d+\.\s*)?(.+?)\s*\*\*\s*$/gm);
-  const out: { heading: string; body: string }[] = [];
-  for (let i = 1; i + 1 < parts.length; i += 2) {
-    const heading = parts[i]?.trim();
-    const body = parts[i + 1]?.trim();
-    if (heading && body) out.push({ heading, body });
-  }
-  return out;
-}
-
-export function seedContent(db: DB): { verses: number; catechism: number } {
-  const members = readFamilyConfig().members;
-  const files = resolveMemoryFiles();
-  const verseDeck = upsertDeck(
-    db,
-    'Family Verses',
-    'What the family is memorising together.',
-  );
-  const sections = parseSections(readFileSync(files.verses, 'utf8'));
-  sections.forEach((s, i) => {
-    upsertNote(db, verseDeck, {
-      reference: s.heading,
-      text: s.body.replace(/\s+/g, ' ').trim(),
-      kind: 'verse',
-      source: files.local ? 'family-verses.local.md' : 'family-verses.md',
-      sort: i,
-    });
-  });
-
-  // The catechism file may legitimately be absent. It may NOT be present and
-  // silently parse to nothing — that swallowed a real bug the first time.
-  let catechism = 0;
-  let catechismRaw: string | null = null;
-  try {
-    if (files.catechism) catechismRaw = readFileSync(files.catechism, 'utf8');
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
-  }
-  if (catechismRaw !== null) {
-    const qs = parseCatechism(catechismRaw);
-    if (qs.length === 0) {
-      throw new Error(`${files.catechism} exists but no questions parsed out of it — check the format`);
-    }
-    const catDeck = upsertDeck(db, 'Catechism', 'Questions and answers.');
-    qs.forEach((s, i) => {
-      upsertNote(db, catDeck, {
-        prompt: s.heading,
-        text: s.body.replace(/\s+/g, ' ').trim(),
-        kind: 'basic',
-        source: files.local ? 'family-catechism.local.md' : 'family-catechism.md',
-        sort: i,
-      });
-      catechism++;
-    });
-    for (const u of members.filter((f) => f.deck)) addMember(db, catDeck, userId(u.name));
-  }
-
-  for (const u of members.filter((f) => f.deck)) {
-    addMember(db, verseDeck, userId(u.name));
-    ensureStates(db, userId(u.name));
-    ensureVerseStates(db, userId(u.name));
-  }
-
-  return { verses: sections.length, catechism };
-}
-
-export function seed(db: DB): { verses: number; catechism: number } {
+export function seed(db: DB): void {
   seedUsers(db);
-  return seedContent(db);
 }
 
 // ── first-run credentials ────────────────────────────────────────────────────
@@ -444,13 +346,10 @@ if (import.meta.main) {
   }
 
   const members = readFamilyConfig().members;
-  const counts = seed(db);
+  seed(db);
   const issued = await issueSecrets(db);
 
-  console.log(`Seeded ${members.length} people, ${counts.verses} verses, ${counts.catechism} catechism questions.`);
-  const cards = db.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM cards').get()?.n ?? 0;
-  const states = db.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM review_state').get()?.n ?? 0;
-  console.log(`${cards} shared cards → ${states} personal review states.`);
+  console.log(`Seeded ${members.length} people.`);
 
   if (issued.length) {
     const credentialsPath = initialCredentialsPath(dbPath);

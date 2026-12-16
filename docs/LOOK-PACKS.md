@@ -2,7 +2,7 @@
 
 Status: **built** (`feat/look-packs`). Server: `server/modules/map/look-pack.ts`; shared rules:
 `shared/look-packs.ts`; wall: `client/src/wall/look/pack.ts`; settings:
-`client/src/screens/wall-settings/LookPacks.tsx`.
+`client/src/screens/settings/LookPacks.tsx`.
 
 A *look* is a set of colour tokens and drawn ornament in `design/tokens.css`. Every look the
 Burrow ships is original work and lives in the public repo. A **look pack** is a household's own

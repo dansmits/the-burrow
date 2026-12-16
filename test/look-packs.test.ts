@@ -17,7 +17,7 @@ import { referencedMedia } from '../server/media.ts';
 import { allMigrations } from '../server/modules/index.ts';
 import { installPack, parsePackSpec, readPackZip, restorePacks, wearPack, wornPackView } from '../server/modules/map/look-pack.ts';
 import { contentDifferences, restore as drillRestore } from '../server/restore-drill.ts';
-import { seedContent, seedUsers } from '../server/seed.ts';
+import { seedUsers } from '../server/seed.ts';
 import { isolatedKey } from './fixtures/isolated-env.ts';
 
 const cleanups: Array<() => void> = [];
@@ -198,7 +198,7 @@ describe('a pack survives an export and a restore', () => {
     const live = openDb(join(dir, 'live.sqlite'), allMigrations());
     cleanups.push(() => live.close());
     seedUsers(live);
-    seedContent(live);
+
     await installPack(live, PACK(), null);
     wearPack(live, 'rose-evening');
     const ids = wornPackViewIds(live);
@@ -225,7 +225,7 @@ describe('the pack on the page and on the wall', () => {
   test('the settings card lists a pack in words, and the wall draws its picture for a graphic', async () => {
     const { createElement } = await import('react');
     const { renderToStaticMarkup } = await import('react-dom/server');
-    const { LookPacksView, packWords } = await import('../client/src/screens/wall-settings/LookPacks.tsx');
+    const { LookPacksView, packWords } = await import('../client/src/screens/settings/LookPacks.tsx');
     const { LookGlyph } = await import('../client/src/wall/look/LookGlyph.tsx');
     const { LookPackContext } = await import('../client/src/wall/look/pack.ts');
     const pack = { id: 'rose-evening', name: 'Rose evening', base: 'fairytale', tokens: 1, assistant: { name: 'Merry', orb: 'fairies' as const }, slots: ['background.wall', 'icons.house'] as never, worn: true, installed_at: '2026-12-15T00:00:00.000Z' };

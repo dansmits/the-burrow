@@ -1,0 +1,83 @@
+/* ============================================================
+   SETTINGS — the hub (approved mockup mockups/settings-redesign.html).
+
+   The heading sits on the jewel ground (.page-head, --on-* inks); the wall
+   in miniature sits on the ground too, its parts as cream tiles (--ink inks)
+   and its dock doors in the accent. Each group is one cream card. Tokens
+   only, nothing transitions a colour, every row at least 64 px tall.
+   ============================================================ */
+
+.settings-hub {
+  display: grid; gap: 26px; width: 100%; max-width: 980px; box-sizing: border-box;
+  margin: 0 auto; padding: 4px var(--page-gutter) 32px;
+}
+
+/* ── the wall in miniature ── */
+.settings-wallmap {
+  position: relative; width: 100%; max-width: 640px; aspect-ratio: 1920 / 1080; justify-self: center;
+  background-color: var(--bg-2); border: var(--border) solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-sm);
+}
+.settings-zone {
+  position: absolute; box-sizing: border-box; overflow: hidden; display: grid; align-content: start; gap: 1px;
+  padding: 4px 6px; border: 1.5px solid var(--line-soft); border-radius: var(--radius-sm);
+  background-color: var(--surface); color: var(--ink); text-decoration: none; line-height: 1.25;
+}
+.settings-zone:visited { color: var(--ink); }
+.settings-zone b { font: 600 11px/1.2 var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--accent-ink); }
+.settings-zone span { font-size: 11px; color: var(--ink-2); }
+.settings-zone:hover { border-color: var(--accent); }
+.settings-zone:focus-visible { outline: 3px solid var(--on-accent); outline-offset: 1px; }
+.settings-zone-door { background-color: var(--accent); border-color: var(--line); }
+.settings-zone-door b { color: var(--on-accent); }
+.settings-zone-door span { color: var(--on-accent); }
+.settings-zone-off { opacity: .55; }
+
+/* ── the groups ── */
+.settings-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 18px; align-items: start; }
+.settings-group-household { grid-column: 1 / -1; }
+.settings-group { display: grid; gap: 8px; scroll-margin-top: 16px; }
+.settings-group h2 {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+  margin: 0; padding: 0 4px; color: var(--on-bg-2);
+  font: 400 13px/1.4 var(--display); letter-spacing: .2em; text-transform: uppercase;
+}
+.settings-group h2 small { font: italic 400 14px/1.4 var(--body); letter-spacing: 0; text-transform: none; color: var(--on-bg-2); }
+
+.settings-list {
+  list-style: none; margin: 0; padding: 0 16px;
+  background-color: var(--surface);
+  background-image: linear-gradient(180deg, var(--surface), var(--surface-2));
+  border: var(--border) solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-sm);
+}
+.settings-list li + li { border-top: 1.5px solid var(--surface-3); }
+
+.settings-list a {
+  display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 8px 0;
+  color: var(--ink); text-decoration: none;
+}
+.settings-list a:visited { color: var(--ink); }
+.settings-list a:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 2px; border-radius: var(--radius-sm); }
+
+.settings-words { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.settings-words b { font-size: 20px; font-weight: 600; line-height: 1.2; }
+.settings-words span { font-size: 16px; font-style: italic; line-height: 1.3; color: var(--ink-2); }
+
+.settings-go { flex: none; font-size: 28px; line-height: 1; color: var(--gold-ink); }
+
+.settings-badge {
+  flex: none; min-width: 28px; padding: 2px 9px; box-sizing: border-box; border-radius: var(--radius-pill);
+  background: var(--accent); color: var(--surface); font-size: 16px; font-weight: 700; text-align: center;
+}
+
+/* ── a section with no head of its own ── */
+.settings-section { display: grid; gap: 14px; width: 100%; box-sizing: border-box; padding: 16px var(--page-gutter) 0; }
+.settings-section-head { display: flex; align-items: center; gap: 12px; max-width: 980px; width: 100%; margin: 0 auto; }
+.settings-section-head .page-title { margin: 0; }
+.settings-crumbs { margin: 0; font-size: 14px; color: var(--on-bg-2); }
+.settings-back { min-height: 48px; min-width: 64px; }
+
+/* A phone: the lists alone, one column; the miniature wall is too small to tap. */
+@media (max-width: 760px) {
+  .settings-wallmap { display: none; }
+  .settings-groups { grid-template-columns: minmax(0, 1fr); }
+}

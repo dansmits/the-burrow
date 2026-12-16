@@ -104,13 +104,12 @@ test('an export of every module comes back byte-identical after a restore, the m
 test('words edited by hand around untouched markers are named by the round trip', () => {
   const { db, dir } = everyModuleHouse();
   writeExport(db, dir);
-  const edited = ['grocery/list.md', 'owlery/letters.md', 'tasks/list.md'];
+  const edited = ['grocery/list.md', 'tasks/list.md'];
   for (const path of edited) appendFileSync(join(dir, path), '\nA line someone typed into the archive by hand.\n');
 
   const { exitCode, out } = roundtrip(dir);
   expect(differing(out)).toEqual([
     '✗ grocery/list.md  differs',
-    '✗ owlery/letters.md  differs',
     '✗ tasks/list.md  differs',
   ]);
   expect(out).toContain('ROUND TRIP FAILED');

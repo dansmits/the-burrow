@@ -136,7 +136,7 @@ describe('ISC-27, ISC-48, ISC-50 verify-custom customization & documentation val
     }
   });
 
-  test('ISC-48: docs/AGENT-API.md, GLOSSARY.md, PROMPTS.md, README.md, and SECURITY.md match the 8 starter modules', () => {
+  test('ISC-48: docs/AGENT-API.md, GLOSSARY.md, PROMPTS.md, README.md, and SECURITY.md match the 7 starter modules', () => {
     const agentApi = readFileSync(join(ROOT, 'docs/AGENT-API.md'), 'utf8');
     const glossary = readFileSync(join(ROOT, 'GLOSSARY.md'), 'utf8');
     const prompts = readFileSync(join(ROOT, 'PROMPTS.md'), 'utf8');
@@ -153,10 +153,6 @@ describe('ISC-27, ISC-48, ISC-50 verify-custom customization & documentation val
     expect(prompts).toContain('client/src/screens/Home.tsx');
 
     expect(readme).toContain('data/family.local.json');
-    expect(readme).toContain('server/ai.ts');
-    expect(readme).toContain('ANTHROPIC_API_KEY');
-    expect(readme).toContain('OPENAI_API_KEY');
-    expect(readme).toContain('GEMINI_API_KEY');
 
     expect(security).toContain('x-forwarded-for');
     expect(security).toContain('BURROW_TRUST_PROXY=1');

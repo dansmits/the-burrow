@@ -14,9 +14,7 @@ import { join } from 'node:path';
 import { createApp } from '../server/app.ts';
 import { rid } from '../server/lib/ids.ts';
 import { referencedMedia, sweepUnreferencedMedia } from '../server/media.ts';
-import { addNote } from '../server/modules/scriptorium/study/edit.ts';
-import { insertDeck, noteMedia } from '../server/modules/scriptorium/study/store.ts';
-import { seedUsers, userId } from '../server/seed.ts';
+import { seedUsers } from '../server/seed.ts';
 
 /**
  * THE NIGHTLY MEDIA SWEEP (#64).
@@ -69,27 +67,14 @@ function plantMedia(
   return { id, path };
 }
 
-function plantVoiceLetter(
-  app: ReturnType<typeof createApp>,
-  mediaId: string,
-  audience: string,
-): void {
+/** Referenced the way a look pack holds a picture (map/look-pack.ts). */
+function plantLookPicture(app: ReturnType<typeof createApp>, mediaId: string): void {
   app.db
     .query(
-      `INSERT INTO owlery_letters
-         (id, sender, audience, body_text, ink_json, stamps_json, objects_json,
-          voice_media_id, voice_seconds, sent_at, deliver_at, opened_at)
-       VALUES (?, ?, ?, NULL, NULL, NULL, NULL, ?, ?, ?, ?, NULL)`,
+      `INSERT INTO map_look_packs (id, name, base, tokens, assistant, images, worn, installed_at)
+       VALUES (?, 'Picture pack', 'base', '{}', '{}', ?, 0, ?)`,
     )
-    .run(
-      rid('letter'),
-      userId('Alex'),
-      audience,
-      mediaId,
-      8,
-      '2026-08-01T12:00:00.000Z',
-      '2026-08-01T12:00:00.000Z',
-    );
+    .run(rid('pack'), JSON.stringify({ 'background.wall': mediaId }), '2026-08-01T12:00:00.000Z');
 }
 
 describe('sweepUnreferencedMedia', () => {
@@ -98,9 +83,9 @@ describe('sweepUnreferencedMedia', () => {
     seedUsers(app.db);
     const mediaDir = join(tmp, rid('media'));
 
-    // Referenced exactly the way the Owlery references a voice letter.
+    // Referenced exactly the way a look pack references its picture.
     const kept = plantMedia(app, mediaDir, 'kept', '2020-01-01T00:00:00.000Z');
-    plantVoiceLetter(app, kept.id, userId('Sam'));
+    plantLookPicture(app, kept.id);
 
     const aged = plantMedia(app, mediaDir, 'aged', new Date(NOW - 48 * HOUR).toISOString());
     const fresh = plantMedia(app, mediaDir, 'fresh', new Date(NOW - 1 * HOUR).toISOString());
@@ -133,49 +118,11 @@ describe('sweepUnreferencedMedia', () => {
     const mediaDir = join(tmp, rid('media'));
 
     const kept = plantMedia(app, mediaDir, 'ancient', '1999-01-01T00:00:00.000Z');
-    plantVoiceLetter(app, kept.id, 'everyone');
+    plantLookPicture(app, kept.id);
 
     expect(referencedMedia(app.db)).toContain(kept.id);
     expect(sweepUnreferencedMedia(app.db, { mediaDir, now: NOW })).toEqual([]);
     expect(existsSync(kept.path)).toBe(true);
-
-    app.db.close();
-  });
-
-  test('keeps an old picture that only a new Remembrall card uses ', () => {
-    const app = createApp(join(tmp, `${rid('sweep-study')}.sqlite`));
-    seedUsers(app.db);
-    const mediaDir = join(tmp, rid('media'));
-    const at = '2026-11-15T12:00:00.000Z';
-
-    const picture = plantMedia(app, mediaDir, 'study-card', '2020-01-01T00:00:00.000Z');
-    const orphan = plantMedia(app, mediaDir, 'study-orphan', '2020-01-01T00:00:00.000Z');
-    app.db
-      .query(
-        `INSERT INTO scriptorium_switch (id, switched_at, switched_by, code_commit, snapshot_sha256, counts)
-         VALUES (1, ?, ?, 'sweep-test', 'sweep-test', '{}')`,
-      )
-      .run(at, userId('Alex'));
-    const deck = insertDeck(app.db, { name: 'Sweep Deck', kind: 'plain', sort: 0, createdBy: null, at });
-    // The real add-a-card path, so the note's media list is the one the store writes.
-    const note = addNote(app.db, {
-      deck,
-      kind: 'basic',
-      fields: { front: ['Front', { t: 'img', m: picture.id }], back: ['Back'] },
-      person: userId('Alex'),
-      at,
-    });
-
-    // The corpus is real: the picture is named by the new card and nothing else.
-    expect(noteMedia(app.db, note.id)).toEqual([picture.id]);
-    expect(
-      app.db.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM notes WHERE media IS NOT NULL').get()!.n,
-    ).toBe(0);
-    expect(referencedMedia(app.db)).toContain(picture.id);
-
-    expect(sweepUnreferencedMedia(app.db, { mediaDir, now: NOW })).toEqual([orphan.id]);
-    expect(existsSync(picture.path)).toBe(true);
-    expect(app.db.query('SELECT id FROM media WHERE id = ?').get(picture.id)).not.toBeNull();
 
     app.db.close();
   });

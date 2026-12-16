@@ -94,7 +94,7 @@ export function seedTasks(db: DB): void {
     });
     for (const p of people) {
       const cfgMember = config.members.find((m) => m.name === p.name);
-      const readAloud = p.role === 'member' && cfgMember?.deck === false ? 1 : 0;
+      const readAloud = p.role === 'member' && cfgMember?.readAloud ? 1 : 0;
       db.query('INSERT OR IGNORE INTO tasks_people(user_id,read_aloud) VALUES (?,?)').run(p.id, readAloud);
     }
     for (const [uid, hash] of pinHashes) {

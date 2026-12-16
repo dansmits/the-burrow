@@ -13,7 +13,7 @@ import { calledWord } from './person-words.ts';
  *    Dad, Sam: Mom). Render-only: parents, guests, the bare wall and the
  *    export keep real names, and nothing written to a row ever carries it.
  *
- * Named-person Keeper views (copywork ?user= and /ladder?user=) deliberately
+ * Named-person Keeper views (copywork ?user=) deliberately
  * show the selected guest by the principal's decision, outside these helpers.
  */
 export function guestVisible(db: DB, personId: string | null, viewerId: string | null): boolean {

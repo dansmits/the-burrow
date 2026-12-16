@@ -116,9 +116,9 @@ describe('The Calendar registers, and unregisters, cleanly', () => {
 
     expect(MODULES.filter(({ id }) => id === 'calendar')).toEqual([calendar]);
     expect(calendar.id).toBe('calendar');
-    expect(calendar.title).toBe('The Calendar');
+    expect(calendar.title).toBe('Calendar');
     expect(calendar.nav).toEqual({
-      label: 'The Calendar',
+      label: 'Calendar',
       glyph: '🗓',
       href: '/calendar',
       order: 18,

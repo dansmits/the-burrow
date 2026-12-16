@@ -157,7 +157,7 @@ function HomeRow({ item, go, end }: { item: HomeItem; go: (href: string) => void
   return (
     <li>
       <button
-        className={`home-row${item.letter ? ' home-row-letter' : ''}`}
+        className="home-row"
         type="button"
         data-href={item.href}
         data-item={item.key}

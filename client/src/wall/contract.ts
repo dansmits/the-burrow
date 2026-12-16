@@ -27,7 +27,7 @@ export type WallPanel = Awaited<ReturnType<typeof api.panel>>;
 /** The dock, left to right (ISC-28). pat is her button, not a view. */
 export const WALL_DOCK = [
   { id: 'day', label: 'THE DAY', sub: 'calendar · photos' },
-  { id: 'family', label: 'FAMILY', sub: 'tasks · memory' },
+  { id: 'family', label: 'FAMILY', sub: 'tasks · coins' },
   { id: 'pat', label: 'PAT', sub: 'say "Hey Pat" or tap' },
   { id: 'house', label: 'THE HOUSE', sub: 'cameras · lights · climate' },
 ] as const;
@@ -38,11 +38,10 @@ export const WALL_BLOCK_PLACES: Record<string, readonly WallView[]> = {
   pensieve: ['home', 'day'],
   // The home board carries tonight's dinner (grocery) once its lane is on (F10).
   grocery: ['home', 'day'],
-  // The Owlery's approved position is behind THE DAY (test/owlery.test.ts pins this line); the home board
-  // also carries the family's note from this block (F6, lane E), which moved that pin with this line.
-  owlery: ['home', 'day'],
+  // The note board (`owlery`) is pinned on the home board beside the photo (F6, lane E). THE DAY carried
+  // the post until letters and owls were retired (2026-12-16), so the note has no door of its own.
+  owlery: ['home'],
   tasks: ['home', 'family'],
-  scriptorium: ['home', 'family'],
   map: ['home', 'house'],
 };
 

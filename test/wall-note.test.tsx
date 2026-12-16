@@ -11,7 +11,7 @@ import { NOTE_INKS, NOTE_SHEET, type NoteStroke } from '../client/src/wall/note/
 import { NoteSlip } from '../client/src/wall/note/NoteSlip.tsx';
 import { WallNote } from '../client/src/wall/note/WallNote.tsx';
 import { undoLeftWords } from '../client/src/wall/note/words.ts';
-import { NoteSection, whenWords } from '../client/src/screens/wall-settings/NoteSection.tsx';
+import { NoteSection, whenWords } from '../client/src/screens/settings/NoteSection.tsx';
 import { WALL_PLACES } from '../client/src/wall/home/places.ts';
 import * as server from '../server/modules/owlery/note.ts';
 import { line, note, rig, source } from './wall-note-rig.ts';
@@ -164,7 +164,7 @@ describe('the note small on the home board (ISC-52, ISC-56)', () => {
 describe('a parent\'s phone: the last cleared note, for a day (ISC-55)', () => {
   test('the section is a parent\'s page section that reads the note first', () => {
     const page = renderToStaticMarkup(createElement(NoteSection, { me: { id: 'u-sam', role: 'admin' } as never, go: () => {} }));
-    expect(page).toContain('<h1>The note</h1>');
+    expect(page).toContain('<h1>Note board</h1>');
     expect(page).toContain('Reading the note.');
   });
 
@@ -174,14 +174,14 @@ describe('a parent\'s phone: the last cleared note, for a day (ISC-55)', () => {
     expect(whenWords('2026-11-23T15:14:00.000Z', now)).toBe('9:14 AM tomorrow');
   });
 
-  test('its Back goes to the hub sections.ts names', async () => {
-    const { HUB } = await import('../client/src/screens/wall-settings/NoteSection.tsx');
-    const { WALL_SETTINGS_PATH } = await import('../client/src/screens/wall-settings/sections.ts');
-    expect(HUB).toBe(WALL_SETTINGS_PATH);
+  test('its Back goes to the hub sections.tsx names', async () => {
+    const { HUB } = await import('../client/src/screens/settings/NoteSection.tsx');
+    const { SETTINGS_PATH } = await import('../client/src/screens/settings/sections.tsx');
+    expect(HUB).toBe(SETTINGS_PATH);
   });
 
   test('its routes are a parent\'s and named once', () => {
-    const section = source('client/src/screens/wall-settings/NoteSection.tsx');
+    const section = source('client/src/screens/settings/NoteSection.tsx');
     expect(section).toContain("const ROUTE = '/api/m/owlery/note';");
     expect(section).toContain('`${ROUTE}/restore`');
     expect(server.NOTE_ROUTES.map((route) => `${route.method} ${route.path} ${route.admin}`)).toEqual(['GET /note true', 'POST /note/restore true']);

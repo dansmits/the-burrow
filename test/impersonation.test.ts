@@ -425,18 +425,17 @@ describe('impersonation routes and payloads', () => {
     expect(homePayload.nav.some(({ href }) => href === '/admin')).toBe(false);
     expect(homePayload.impersonating).toEqual(sessionPayload.impersonating);
 
-    const deckRes = await app.fetch(
-      request('/api/m/scriptorium/decks', {
+    const favorite = await app.fetch(
+      request('/api/m/music/favorites', {
         method: 'POST',
         cookie: alex.cookie,
         body: {
-          name: 'The route contract',
-          description: 'Wisdom for the impersonation route',
+          item: { id: 'spotify:track:1234567890123456789012', type: 'track', title: 'The route contract', subtitle: 'Impersonation', art: null },
+          saved: true,
         },
       }),
     );
-    expect(deckRes.status).toBe(200);
-    const deckId = (await json<{ id: string }>(deckRes)).id;
+    expect(favorite.status).toBe(200);
 
     const grocery = await app.fetch(
       request('/api/m/grocery/items', {
@@ -450,11 +449,11 @@ describe('impersonation routes and payloads', () => {
 
     expect(
       app.db
-        .query<{ created_by: string }, [string]>(
-          'SELECT created_by FROM decks WHERE id = ?',
+        .query<{ user_id: string }, [string]>(
+          'SELECT user_id FROM music_hearts WHERE spotify_id = ?',
         )
-        .get(deckId),
-    ).toEqual({ created_by: userId('Nora') });
+        .get('spotify:track:1234567890123456789012'),
+    ).toEqual({ user_id: userId('Nora') });
     expect(
       app.db
         .query<{ added_by: string | null }, [string]>(
@@ -466,13 +465,13 @@ describe('impersonation routes and payloads', () => {
       app.db
         .query<{ action: string; actor: string; via: string | null }, []>(
           `SELECT action, actor, via FROM audit_log
-            WHERE action IN ('scriptorium.deck.create', 'grocery.item.add')
+            WHERE action IN ('music.heart', 'grocery.item.add')
             ORDER BY id`,
         )
         .all(),
     ).toEqual([
       {
-        action: 'scriptorium.deck.create',
+        action: 'music.heart',
         actor: `user:${userId('Nora')}`,
         via: `user:${userId('Alex')}`,
       },
@@ -811,7 +810,7 @@ describe('impersonation client', () => {
     const start = sourceBetween(source, 'impersonate: (userId: string)', 'endImpersonation:', 'start impersonation API');
     expect(start).toContain('encodeURIComponent(userId)');
     expect(start).toContain("method: 'POST'");
-    const end = sourceBetween(source, 'endImpersonation:', 'perch:', 'end impersonation API');
+    const end = sourceBetween(source, 'endImpersonation:', 'home:', 'end impersonation API');
     expect(end).toContain("'/api/admin/impersonate'");
     expect(end).toContain("method: 'DELETE'");
   });
@@ -848,8 +847,8 @@ describe('impersonation client', () => {
     expect(positions[1]!).toBeLessThan(positions[2]!);
 
     expect(source).toContain("if (path === '/panel') return <Panel />;");
-    // Before the Remembrall's switch the old review is still its own chromeless screen (no door opened).
-    expect(source).toContain("if (!door && path === '/review') return <Review onLeave={() => go('/')} />;");
+    // The Remembrall's chromeless review screen was retired with it (2026-12-16).
+    expect(source).not.toContain('<Review ');
   });
 
   test('the person editor offers safe impersonation only for enabled non-admin people', () => {
@@ -902,42 +901,12 @@ describe('impersonation client', () => {
     expect(quiet).toMatch(/color:\s*var\(--[^)]+\)/);
   });
 
-  test('the touch banner reserves the fixed Perch footprint and can wrap at phone width', () => {
+  test('the touch banner wraps at phone width and reserves no corner since the Perch was retired', () => {
     const css = clientSource('app.css');
-    expect(css.length, 'responsive CSS source corpus is non-empty').toBeGreaterThan(0);
-    const banner = sourceBetween(
-      css,
-      '.impersonation-banner {',
-      '/* Chrome-free screens only',
-      'responsive banner CSS',
-    );
-    const perch = sourceBetween(css, '.perch-touch {', '}', 'touch Perch CSS');
+    const banner = sourceBetween(css, '.impersonation-banner {', '/* Chrome-free screens only', 'responsive banner CSS');
     expect(banner.length, 'responsive banner corpus is non-empty').toBeGreaterThan(0);
-    expect(perch.length, 'touch Perch corpus is non-empty').toBeGreaterThan(0);
-
-    const perchWidth = Number(perch.match(/width:\s*(\d+)px/)?.[1]);
-    const perchInset = Number(perch.match(/right:\s*(\d+)px/)?.[1]);
-    const separationGap = 10;
-    expect([perchWidth, perchInset, separationGap].every(Number.isFinite), 'reservation inputs are non-empty').toBe(true);
-    expect(perchWidth).toBe(70);
-    expect(perchInset).toBe(16);
-
-    const responsive = banner.match(
-      /@media\s*\(max-width:\s*1099px\)\s*\{([\s\S]*?)\}/,
-    )?.[1] ?? '';
-    expect(responsive.length, 'touch reservation is non-empty').toBeGreaterThan(0);
-    const reservation = responsive.match(
-      /padding-right:\s*calc\(\s*(\d+)px\s*\+\s*(\d+)px\s*\+\s*(\d+)px\s*\)/,
-    );
-    expect(reservation, 'touch reservation names Perch width, inset, and gap').not.toBeNull();
-    const parts = reservation?.slice(1).map(Number) ?? [];
-    expect(parts.length, 'reservation parts are non-empty').toBe(3);
-    expect(parts[0]).toBeGreaterThanOrEqual(perchWidth);
-    expect(parts[1]).toBeGreaterThanOrEqual(perchInset);
-    expect(parts[2]).toBeGreaterThanOrEqual(separationGap);
-    expect(parts.reduce((sum, part) => sum + part, 0)).toBeGreaterThanOrEqual(
-      perchWidth + perchInset + separationGap,
-    );
     expect(banner).toMatch(/flex-wrap:\s*wrap/);
+    expect(banner).not.toMatch(/padding-right:\s*calc/);
+    expect(css).not.toContain('.perch-touch');
   });
 });
