@@ -114,7 +114,7 @@
 }
 .wall-dinner-field > i { flex: none; width: 3px; height: 48px; margin-left: 4px; background: var(--ink); }
 .wall-dinner-hint { font-weight: 400; font-style: italic; color: var(--ink-2); }
-.wall-dinner-picks { flex: none; display: flex; flex-wrap: nowrap; gap: 12px; margin-bottom: 18px; overflow: clip; }
+.wall-dinner-picks { position: relative; flex: none; display: flex; flex-wrap: nowrap; gap: 12px; margin-bottom: 18px; overflow: clip; }
 .wall-dinner-pick {
   flex: none; min-height: 64px; max-width: 360px; padding: 0 24px; border: 2px solid var(--line); border-radius: 999px;
   background: var(--surface-2); color: var(--ink); font: inherit; font-size: 24px; white-space: nowrap; overflow: clip; text-overflow: ellipsis;
@@ -220,3 +220,8 @@
 
 /* The Today line's cook: their mark before THE WEEK ▸ (the name is in the button's words). */
 .wall-dinner-cookmark { flex: none; display: flex; }
+
+/* ---------- long need lists (approved mockup dinner-more, 2026-12-15) ---------- */
+/* A chip off the row's turn keeps its size, unseen and untouchable, so the row can measure it (NeedsRow). */
+.wall-dinner-pick[data-off="true"] { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; }
+.wall-dinner-turn { width: 288px; max-width: none; background: var(--surface); font-weight: 700; color: var(--accent); }

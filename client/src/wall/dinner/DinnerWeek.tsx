@@ -15,8 +15,8 @@
  * takes it only from its own network. It closes by itself after the wall's
  * idle wait and holds the wall from reloading while open.
  */
-import { useEffect, useRef, useState } from 'react';
-import { api, type DinnerCook, type DinnerCookChoice, type WallDinnerState } from '../../api.ts';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { api, type DinnerCook, type DinnerCookChoice, type DinnerNeed, type WallDinnerState } from '../../api.ts';
 import { useWallHold } from '../hold.ts';
 import { Keyboard } from '../kit/Keyboard.tsx';
 import { LookGlyph } from '../look/LookGlyph.tsx';
@@ -26,7 +26,7 @@ import { PersonMark } from '../people/PersonMark.tsx';
 import { WALL_IDLE_MS } from '../views/auto-view.ts';
 import {
   ADDED_MS, DISH_MAX, FRESH_MS, NEEDS_MAX, addedWords, boardList, boardShopping, cookWords, dayShopping, dayTitle,
-  dinnerPicks, dishDraft, editorTitle, needState, needsNewestFirst, suggestNeeds, weekColumns,
+  dinnerPicks, dishDraft, editorTitle, needPages, needState, needsNewestFirst, suggestNeeds, weekColumns,
 } from './week.ts';
 import '../people/people.css';
 
@@ -52,6 +52,56 @@ type View =
   | { kind: 'day'; day: string }
   | { kind: 'dish'; day: string }
   | { kind: 'item'; day: string };
+
+/**
+ * The item keyboard's row of what a dinner needs, newest first (approved mockup
+ * var/mockup-dinner-more.html, 2026-12-15). The screen has room for one row:
+ * when the chips do not all fit whole, it shows as many as fit and a chip that
+ * says how many are left, which turns the row to the rest and, on the last
+ * turn, back to the first. Chips off the turn keep their size, unseen, so the
+ * row can measure them; it measures again whenever the list changes.
+ */
+export function NeedsRow({ needs, fresh, busy, onForget }: {
+  needs: readonly DinnerNeed[]; fresh: string; busy: boolean; onForget: (name: string) => void;
+}) {
+  const row = useRef<HTMLDivElement>(null);
+  const [pages, setPages] = useState<[number, number][]>([[0, needs.length]]);
+  const [turn, setTurn] = useState(0);
+  const listed = needs.map((need) => need.norm).join('|');
+  useLayoutEffect(() => {
+    const box = row.current;
+    if (!box) return;
+    const widths = box.querySelectorAll<HTMLElement>('[data-dinner="forget"]');
+    setPages(needPages([...widths].map((chip) => chip.offsetWidth || 0), box.clientWidth || 0));
+    setTurn(0);
+  }, [listed]);
+  const at = Math.min(turn, pages.length - 1);
+  const [start, end] = pages[at] ?? [0, needs.length];
+  const last = at >= pages.length - 1;
+  const left = Math.max(0, needs.length - end);
+  return (
+    <div className="wall-dinner-picks" role="group" aria-label="What it needs now: tap one to forget it" ref={row}>
+      {needs.length === 0 ? <span className="wall-dinner-hint wall-dinner-picks-none">Each thing you add is remembered for this dinner.</span> : null}
+      {needs.map((need, index) => {
+        const off = index < start || index >= end;
+        return (
+          <button key={need.norm} type="button" className="wall-dinner-pick" data-dinner="forget" data-fresh={need.norm === fresh ? 'true' : undefined}
+            data-off={off ? 'true' : undefined} aria-hidden={off || undefined} tabIndex={off ? -1 : undefined}
+            aria-label={`Forget ${need.name}`} disabled={busy} onClick={() => onForget(need.name)}>
+            {need.name} <span aria-hidden="true">✕</span>
+          </button>
+        );
+      })}
+      {pages.length > 1 ? (
+        <button type="button" className="wall-dinner-pick wall-dinner-turn" data-dinner="more"
+          aria-label={last ? 'Back to the first things it needs' : `${left} more things it needs`}
+          onClick={() => setTurn(last ? 0 : at + 1)}>
+          {last ? '‹ Back to the first' : `+${left} more`}
+        </button>
+      ) : null}
+    </div>
+  );
+}
 
 /** A cook's mark: the person's face or letter, the family's ring, or the dinner mark for eating out. */
 export function CookMark({ cook, size }: { cook: DinnerCook; size: FaceRingSize }) {
@@ -191,14 +241,7 @@ export function DinnerWeek({ onClose, onChanged, calls = HOUSE }: { onClose: () 
             <i aria-hidden="true" />
           </p>
           {suggestions === null ? (
-            <div className="wall-dinner-picks" role="group" aria-label="What it needs now: tap one to forget it">
-              {needs.length === 0 ? <span className="wall-dinner-hint wall-dinner-picks-none">Each thing you add is remembered for this dinner.</span> : null}
-              {needsNewestFirst(needs).map((need) => (
-                <button key={need.norm} type="button" className="wall-dinner-pick" data-dinner="forget" data-fresh={need.norm === fresh ? 'true' : undefined} aria-label={`Forget ${need.name}`} disabled={busy} onClick={() => send(() => calls.forget(day, need.name))}>
-                  {need.name} <span aria-hidden="true">✕</span>
-                </button>
-              ))}
-            </div>
+            <NeedsRow needs={needsNewestFirst(needs)} fresh={fresh} busy={busy} onForget={(name) => send(() => calls.forget(day, name))} />
           ) : (
             <div className="wall-dinner-picks" role="group" aria-label="Bought before: tap one to add it">
               {suggestions.length === 0 ? (
