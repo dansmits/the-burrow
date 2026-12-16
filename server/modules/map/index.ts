@@ -18,6 +18,7 @@ import * as weather from './weather.ts';
 import { exportHouse, HOUSE_MIGRATION, housePanelApi, houseRoutes, restoreHouse } from './house.ts';
 import { dinnerControl, dinnerRoute } from './dinner.ts';
 import { exportIntercom, INTERCOM_MIGRATION, intercomPanelApi, intercomRoutes, restoreIntercom } from './intercom.ts';
+import { exportSounds, readSounds, restoreSounds, SOUNDS_MIGRATION, soundsRoutes } from './sounds.ts';
 
 /**
  * THE HOUSE: the module that holds what the household shares about its home,
@@ -25,7 +26,7 @@ import { exportIntercom, INTERCOM_MIGRATION, intercomPanelApi, intercomRoutes, r
  * the wall's House dashboard of Home Assistant entities (house.ts), the
  * parents' dinner call (dinner.ts), the wall's timers (timer-start.ts) and the
  * header weather (weather.ts); the household's own look packs (look-pack.ts)
- * and the wall's intercom to the Echos (intercom.ts).
+ * the wall's intercom to the Echos (intercom.ts), and its tap sounds (sounds.ts).
  *
  * It keeps the id `map` from the days it was the Marauder's Map: its routes
  * (`/api/m/map/*`), its scopes (`map:*`) and its export folder (`map/`) are
@@ -68,7 +69,7 @@ DROP TABLE IF EXISTS map_oath;`,
 };
 
 function exportHouseModule(db: DB): ExportFile[] {
-  return [...exportLook(db), ...exportPacks(db), ...exportHouse(db), ...exportIntercom(db)];
+  return [...exportLook(db), ...exportPacks(db), ...exportHouse(db), ...exportIntercom(db), ...exportSounds(db)];
 }
 
 function restoreHouseModule(db: DB, files: readonly ExportFile[]): void {
@@ -76,6 +77,7 @@ function restoreHouseModule(db: DB, files: readonly ExportFile[]): void {
   restorePacks(db, files);
   restoreHouse(db, files);
   restoreIntercom(db, files);
+  restoreSounds(db, files);
 }
 
 async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
@@ -117,6 +119,7 @@ export const map: BurrowModule = {
       sql: readFileSync(join(import.meta.dir, 'migrations', '016_look_packs.sql'), 'utf8'),
     },
     INTERCOM_MIGRATION,
+    SOUNDS_MIGRATION,
   ],
 
   // The house's look (Wall settings → Theme) is the season every surface wears.
@@ -135,6 +138,7 @@ export const map: BurrowModule = {
     ...lookPackRoutes,
     ...houseRoutes({ homeAssistant }),
     ...intercomRoutes({ homeAssistant }),
+    ...soundsRoutes,
   ],
 
   widget: (_ctx: ViewCtx) => ({ quiet: true }),
@@ -146,7 +150,9 @@ export const map: BurrowModule = {
     const state = withLaneFields({}, [['weather', weather, () => weather.panelWeather(ctx.db, client, ctx.today)]]);
     // The look pack the house wears, if any (look-pack.ts): its colours, assistant and picture addresses.
     const pack = wornPackView(ctx.db);
-    return pack ? { ...state, look_pack: pack } : state;
+    // How the wall answers a press (sounds.ts): always sent, so a change reaches the wall at its next read.
+    const withSounds = { ...state, tap_sounds: readSounds(ctx.db) };
+    return pack ? { ...withSounds, look_pack: pack } : withSounds;
   },
 
   panelApi,

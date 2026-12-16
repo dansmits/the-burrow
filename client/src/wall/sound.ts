@@ -15,7 +15,10 @@
  *
  * The browser only lets a page make sound after a gesture; a tap IS that
  * gesture, so the audio context is made on the first one and kept.
- * `localStorage['burrow.wall.sounds'] = 'off'` silences the wall.
+ * A parent sets them in Wall settings → Tap sounds (server/modules/map/sounds.ts):
+ * on or off, the look's own sound or one pinned sound, and quiet in the night
+ * hours. That choice reaches the wall on the Map's panel block (`wallVoice`).
+ * `localStorage['burrow.wall.sounds'] = 'off'` still silences one wall by itself.
  */
 
 export type TapVoice = 'click' | 'hud' | 'yard' | 'chime' | 'off';
@@ -34,6 +37,23 @@ export function voiceFor(theme: string | undefined, stored: string | null): TapV
   if (stored === 'off') return 'off';
   if (stored === 'click' || stored === 'hud' || stored === 'yard' || stored === 'chime') return stored;
   return LOOK_VOICE[theme ?? ''] ?? 'click';
+}
+
+/** The house's choice, as the Map's panel block carries it (`tap_sounds`). */
+export type TapSettings = { on: boolean; voice: 'look' | Exclude<TapVoice, 'off'>; quiet_at_night: boolean };
+
+/**
+ * The voice for one press: this wall's own silence first, then the house's
+ * choice (off, or quiet in the night hours), then a voice pinned on this wall
+ * or by the house, then the look's own. A wall with no choice yet sounds as
+ * it always has.
+ */
+export function wallVoice(theme: string | undefined, stored: string | null, settings: TapSettings | undefined, night: boolean): TapVoice {
+  if (stored === 'off') return 'off';
+  if (settings && !settings.on) return 'off';
+  if (settings?.quiet_at_night && night) return 'off';
+  const pinned = settings && settings.voice !== 'look' ? settings.voice : null;
+  return voiceFor(theme, stored ?? pinned);
 }
 
 /** What counts as a press: a real button or something that says it is one, not a disabled one. */
@@ -176,14 +196,20 @@ function stored(): string | null {
 /**
  * Listen for presses on the wall and answer each with the look's tap. One
  * capturing listener on the document, so every button on every card and
- * sheet sounds without each component knowing. Returns the uninstall.
+ * sheet sounds without each component knowing. `house` is read at each
+ * press, so a new choice or the turn of the night needs no reinstall.
+ * Returns the uninstall.
  */
-export function installTapSounds(doc: Document = document): () => void {
+export function installTapSounds(
+  doc: Document = document,
+  house: () => { settings: TapSettings | undefined; night: boolean } = () => ({ settings: undefined, night: false }),
+): () => void {
   const onDown = (event: PointerEvent) => {
     if (event.button !== 0 && event.pointerType === 'mouse') return;
     const target = event.target instanceof Element ? event.target.closest(PRESSABLE) : null;
     if (!target) return;
-    playTap(voiceFor(doc.documentElement.dataset.theme, stored()));
+    const { settings, night } = house();
+    playTap(wallVoice(doc.documentElement.dataset.theme, stored(), settings, night));
   };
   doc.addEventListener('pointerdown', onDown, { capture: true, passive: true });
   return () => doc.removeEventListener('pointerdown', onDown, { capture: true });
