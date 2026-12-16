@@ -25,7 +25,6 @@ import * as wallEvents from '../server/modules/calendar/wall-events.ts';
 import * as week from '../server/modules/calendar/week.ts';
 import * as wallWrite from '../server/modules/calendar/write/index.ts';
 import { map } from '../server/modules/map/index.ts';
-import * as timerStart from '../server/modules/map/timer-start.ts';
 import * as weather from '../server/modules/map/weather.ts';
 import { pensieve } from '../server/modules/pensieve/index.ts';
 import * as faces from '../server/modules/pensieve/faces.ts';
@@ -246,13 +245,13 @@ describe('the calendar seams, while their lanes are off', () => {
 
 describe('the Pensieve and Map seams, while their lanes are off', () => {
   test('each stub is off and answers nothing', async () => {
-    // Lane F's motion read is on (release Fb, test/wall-motion-server.test.ts holds it whole) and lane I's timer start/cancel is on (test/wall-touch-timer.test.tsx holds it whole); neither adds a table or answers another route.
-    expect([motion.READY, timerStart.READY]).toEqual([true, true]);
+    // Lane F's motion read is on (release Fb, test/wall-motion-server.test.ts holds it whole); the wall's timers are the Burrow's own (test/wall-touch-timer.test.tsx holds them whole).
+    expect(motion.READY).toBe(true);
     // Lane D3 is on (beats/weather, joined); with no house client its field is still nothing (test/map-weather.test.ts holds it whole).
     expect(weather.READY).toBe(true);
     expect([motion.MIGRATIONS]).toEqual([[]]);
     expect(weather.panelWeather(null as never, undefined, new Date())).toBeUndefined();
-    for (const api of [motion.motionPanelApi, timerStart.timerStartPanelApi]) expect(await api(panelCtx('/x'))).toBeNull();
+    expect(await motion.motionPanelApi(panelCtx('/x'))).toBeNull();
   });
 
   test('lane F (release Fa) is on: the night hours\' table, the parents\' two routes, its one file, and the panel\'s front with no moving photograph', () => {
@@ -297,7 +296,6 @@ describe('the Pensieve and Map seams, while their lanes are off', () => {
     expect(Object.keys(blocks.map)).not.toContain('weather');
     const wall = (path: string, method = 'GET') =>
       app.fetch(new Request(`http://burrow.local/api/panel/m${path}`, { method }), '192.0.2.42').then((res) => res.status);
-    if (!timerStart.READY) expect(await wall('/map/timer-start', 'POST')).toBe(404);
     if (!faces.READY) expect(await wall(`/pensieve/face/${userId('Nora')}`)).toBe(404);
     // On or off, a motion id that is no slide of today's answers 404.
     expect(await wall('/pensieve/motion/00000000-0000-4000-8000-000000000000')).toBe(404);

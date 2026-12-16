@@ -152,7 +152,27 @@ export interface TimersState {
   lastEvent: string;
   /** When the previous frame was a cancel (a `timer_updated` with nothing left), its time; else null (ISC-189). */
   cancelAt: number | null;
+  /** How long a done timer rings before it stops by itself: the house's choice (Wall settings → Timers). */
+  ringLimitMs: number;
+  /** The Burrow's timers this page stopped or dismissed, so a server read a moment old never brings one back. */
+  stoppedIds: string[];
 }
+
+/** A timer the Burrow keeps (server/modules/map/timers.ts), as the wall reads it. */
+export interface ServerTimer {
+  id: string;
+  name: string | null;
+  total_seconds: number;
+  seconds_left: number;
+}
+
+/** True for a timer the Burrow keeps, started on a wall; false for one the voice service's feed told the page of. */
+export function isBurrowTimer(id: string): boolean {
+  return id.startsWith('t_');
+}
+
+/** How many stopped ids the page remembers: far more than run at once. */
+const STOPPED_KEPT = 50;
 
 export type TimersInput =
   | { kind: 'frame'; raw: unknown }
@@ -171,7 +191,9 @@ export type TimersInput =
   /** The wall stopped showing the home board, where the list lives. */
   | { kind: 'leave-home' }
   | { kind: 'cancel'; id: string }
-  | { kind: 'dismiss' };
+  | { kind: 'dismiss' }
+  /** The Burrow's running timers and its ring length, read from the server. */
+  | { kind: 'sync'; timers: readonly ServerTimer[]; ringSeconds: number };
 
 export type TimersCommand = 'stop_timer_ringing';
 
@@ -184,7 +206,7 @@ export interface TimersStep {
 const LIST_CLOSED: TimersState['list'] = { open: false, page: 0, until: 0 };
 
 export function initialTimersState(now: number): TimersState {
-  return { now, timers: [], due: [], pop: null, list: LIST_CLOSED, ringing: null, missed: null, replayUntil: null, lastEvent: '', cancelAt: null };
+  return { now, timers: [], due: [], pop: null, list: LIST_CLOSED, ringing: null, missed: null, replayUntil: null, lastEvent: '', cancelAt: null, ringLimitMs: TIMER_TIMING.ringLimitMs, stoppedIds: [] };
 }
 
 // ---------------------------------------------------------------- words
@@ -424,7 +446,7 @@ function ring(state: TimersState, timers: TimerRing, stop: AlarmFacts = state.ri
   // service rings once for all of them. It is named on the card now, not when its own wait runs out (ISC-183). Only
   // one whose zero is before this alarm's limit, though: one at or after it is a new alarm and goes on waiting out
   // its own wait (ISC-211).
-  const limit = timers.startedAt + TIMER_TIMING.ringLimitMs;
+  const limit = timers.startedAt + state.ringLimitMs;
   const all = addToRing(timers, state.due.filter((d) => d.timer.endsAt < limit).map((d) => d.timer), timers.startedAt);
   // A Stop tapped with the link down was for the timers on the card then. One joining before it goes out is
   // forgotten, so the card offers STOP again and the reconnect silences nothing nobody asked it to (ISC-185).
@@ -486,7 +508,13 @@ function reachZero(input: TimersState, reached: (timer: WallTimer) => boolean, n
   const state = { ...input, timers: input.timers.filter((t) => !reached(t)) };
   // While one rings the service says nothing of another finishing (ISC-123): it joins the card now.
   if (state.ringing) return ring(state, addToRing(state.ringing, ended, now));
-  return { ...state, due: [...state.due, ...ended.map((timer) => ({ timer, by: timer.endsAt + TIMER_TIMING.ringGraceMs }))] };
+  // A timer the Burrow keeps has no feed to wait for: the page rings it at its zero.
+  const burrow = ended.filter((t) => isBurrowTimer(t.id));
+  const fed = ended.filter((t) => !isBurrowTimer(t.id));
+  const waiting = { ...state, due: [...state.due, ...fed.map((timer) => ({ timer, by: timer.endsAt + TIMER_TIMING.ringGraceMs }))] };
+  if (!burrow.length) return waiting;
+  const first = Math.min(...burrow.map((t) => t.endsAt));
+  return ring(waiting, addToRing(null, burrow, first), NEW_ALARM, burrow.map((t) => t.id));
 }
 
 /**
@@ -496,7 +524,7 @@ function reachZero(input: TimersState, reached: (timer: WallTimer) => boolean, n
  */
 function ringOut(state: TimersState, now: number): TimersState {
   const gone = state.ringing;
-  if (!gone || now < gone.startedAt + TIMER_TIMING.ringLimitMs) return state;
+  if (!gone || now < gone.startedAt + state.ringLimitMs) return state;
   return alarmEnded(state, now);
 }
 
@@ -522,7 +550,7 @@ function settle(input: TimersState, now: number): TimersState {
   // A Stop owed across a dropped link, and the new connection brought no replay in its window: the service named no
   // alarm, so nothing is sent and the card someone answered goes (ISC-207).
   if (state.ringing?.stopOwed && state.replayUntil !== null && now >= state.replayUntil) state = { ...alarmEnded(state, now), replayUntil: null };
-  const limit = state.ringing ? state.ringing.startedAt + TIMER_TIMING.ringLimitMs : null;
+  const limit = state.ringing ? state.ringing.startedAt + state.ringLimitMs : null;
   if (limit !== null && limit <= now) {
     // The alarm's limit falls inside this step, so it ends first, at its limit: a timer that reached zero before
     // that instant was part of it, one that reached zero at or after it is a new alarm with its own card (ISC-184).
@@ -536,7 +564,7 @@ function settle(input: TimersState, now: number): TimersState {
   // alarm with its own card, and the alarm passed over ends first, as one that rang out does (ISC-211).
   while (late.length) {
     const first = late[0]!.endsAt;
-    const limit = first + TIMER_TIMING.ringLimitMs;
+    const limit = first + state.ringLimitMs;
     const alarm = late.filter((t) => t.endsAt < limit);
     late = late.filter((t) => t.endsAt >= limit);
     state = ringOut(ring(state, addToRing(state.ringing, alarm, first), state.ringing ?? NEW_ALARM, alarm.map((t) => t.id)), now);
@@ -544,7 +572,8 @@ function settle(input: TimersState, now: number): TimersState {
   // An alarm the page has just rung from an old zero can be past its limit already.
   state = ringOut(state, now);
   // The list closes with its last timer, or when nobody has touched it for the doors' idle wait.
-  if (state.list.open && (state.timers.length === 0 || now >= state.list.until)) state = { ...state, list: LIST_CLOSED };
+  // The list closes when nobody has touched it for the doors' idle wait; with no timer left it says so and offers a new one.
+  if (state.list.open && now >= state.list.until) state = { ...state, list: LIST_CLOSED };
   else if (state.list.open) state = { ...state, list: { ...state.list, page: timerListPage(state).page } };
   return state;
 }
@@ -638,6 +667,46 @@ function owe(state: TimersState, ringing: TimerRinging): TimersState {
   return { ...state, replayUntil: null, ringing: { ...ringing, stopAsked: true, stopOwed: true } };
 }
 
+/** Ids the page stopped, newest last, at most STOPPED_KEPT. */
+function remember(kept: readonly string[], ids: readonly string[]): string[] {
+  return [...kept.filter((id) => !ids.includes(id)), ...ids].slice(-STOPPED_KEPT);
+}
+
+/**
+ * The Burrow's timers as the server has them. One the server no longer has
+ * was stopped elsewhere (another wall, a phone) and goes from the list and
+ * the done card. One new to the page is added; started in the last few
+ * seconds it gets the "Timer set" card. One the page knows keeps its own
+ * count unless the server's differs by more than two seconds. One the page
+ * stopped itself stays gone, however stale the read.
+ */
+function synced(input: TimersState, server: readonly ServerTimer[], ringSeconds: number, now: number): TimersState {
+  const ringLimitMs = Number.isFinite(ringSeconds) && ringSeconds > 0 ? ringSeconds * 1000 : input.ringLimitMs;
+  let state: TimersState = { ...input, ringLimitMs };
+  const live = server.filter((t) => typeof t.id === 'string' && isBurrowTimer(t.id) && !state.stoppedIds.includes(t.id));
+  const ids = new Set(live.map((t) => t.id));
+  for (const t of [...state.timers, ...state.due.map((d) => d.timer), ...(state.ringing?.timers ?? [])]) {
+    if (isBurrowTimer(t.id) && !ids.has(t.id)) state = offTheAlarms(without(state, t.id), t.id);
+  }
+  for (const t of live) {
+    if (!Number.isFinite(t.total_seconds) || !Number.isFinite(t.seconds_left) || t.total_seconds <= 0) continue;
+    const left = Math.max(0, t.seconds_left);
+    const endsAt = now + left * 1000;
+    const running = state.timers.find((k) => k.id === t.id);
+    if (running) {
+      if (Math.abs(running.endsAt - endsAt) > 2_000) state = { ...state, timers: state.timers.map((k) => (k.id === t.id ? { ...k, endsAt } : k)).sort(byEnd) };
+      continue;
+    }
+    const elsewhere = state.due.some((d) => d.timer.id === t.id) || state.ringing?.timers.some((k) => k.id === t.id) || state.missed?.timers.some((k) => k.id === t.id);
+    if (elsewhere) continue;
+    const timer: WallTimer = { id: t.id, name: cleanTimerName(t.name ?? ''), totalSeconds: t.total_seconds, endsAt };
+    state = { ...state, timers: [...state.timers, timer].sort(byEnd) };
+    if (left > 0 && t.total_seconds - left <= 5 && !state.ringing) state = { ...state, pop: { timer, until: now + TIMER_TIMING.setCardMs } };
+  }
+  // A timer the server says is already done rings now, as one counted to zero here does.
+  return reachZero(state, (t) => t.endsAt <= now, now);
+}
+
 /** The one transition function. Every time in it comes from `now`. */
 export function timersStep(input: TimersState, step: TimersInput, now: number): TimersStep {
   const state = settle(input, now);
@@ -650,7 +719,7 @@ export function timersStep(input: TimersState, step: TimersInput, now: number): 
       if (!state.ringing) return { state, command: null };
       // Sent: the card goes at once (ISC-121). Not sent: a broken link is not proof the alarm stopped, so the card
       // stays and the stop is owed to the next connection (ISC-151).
-      if (step.sent) return { state: stopped(state), command: null };
+      if (step.sent) return { state: { ...stopped(state), stoppedIds: remember(state.stoppedIds, state.ringing.timers.filter((t) => isBurrowTimer(t.id)).map((t) => t.id)) }, command: null };
       return { state: owe(state, state.ringing), command: null };
     case 'unsent':
       if (!state.ringing) return { state, command: null };
@@ -662,7 +731,7 @@ export function timersStep(input: TimersState, step: TimersInput, now: number): 
       if (!state.ringing?.stopAsked || state.ringing.stopOwed) return { state, command: null };
       return { state: stopped(state), command: null };
     case 'open-list':
-      if (state.ringing || state.timers.length === 0) return { state, command: null };
+      if (state.ringing) return { state, command: null };
       return { state: { ...state, list: { open: true, page: 0, until: now + WALL_IDLE_MS } }, command: null };
     case 'close-list':
     case 'leave-home':
@@ -679,11 +748,13 @@ export function timersStep(input: TimersState, step: TimersInput, now: number): 
       return { state: { ...state, list: { ...state.list, until: now + WALL_IDLE_MS } }, command: null };
     case 'cancel': {
       const next = without(state, step.id);
-      const list = next.list.open && next.timers.length === 0 ? LIST_CLOSED : next.list.open ? { ...next.list, page: timerListPage(next).page } : next.list;
-      return { state: { ...next, list }, command: null };
+      const list = next.list.open ? { ...next.list, page: timerListPage(next).page } : next.list;
+      return { state: { ...offTheAlarms({ ...next, list }, step.id), stoppedIds: remember(next.stoppedIds, [step.id]) }, command: null };
     }
     case 'dismiss':
       return { state: { ...state, missed: null }, command: null };
+    case 'sync':
+      return { state: synced(state, step.timers, step.ringSeconds, now), command: null };
   }
 }
 
@@ -701,7 +772,7 @@ export function timersNextDeadline(state: TimersState): number | null {
   }
   if (state.pop) times.push(state.pop.until);
   for (const d of state.due) times.push(d.by);
-  if (state.ringing) times.push(state.ringing.startedAt + TIMER_TIMING.ringLimitMs);
+  if (state.ringing) times.push(state.ringing.startedAt + state.ringLimitMs);
   if (state.ringing?.stopOwed && state.replayUntil !== null) times.push(state.replayUntil);
   if (state.missed) times.push(state.missed.until);
   if (state.list.open) times.push(state.list.until);

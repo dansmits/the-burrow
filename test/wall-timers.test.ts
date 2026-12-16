@@ -47,7 +47,7 @@ import {
   type TimerRing,
   type TimerMissed,
 } from '../client/src/wall/timers/model.ts';
-import { cancelAskFor, missedButton, pillButtons, TimerPillsView, TimersLayerView, TimersShow, timersNowOf } from '../client/src/wall/timers/Timers.tsx';
+import { missedButton, pillButtons, TimerPillsView, TimersLayerView, TimersShow, timersNowOf } from '../client/src/wall/timers/Timers.tsx';
 
 const ROOT = join(import.meta.dir, '..');
 const source = (path: string) => readFileSync(join(ROOT, path), 'utf8');
@@ -444,11 +444,9 @@ describe('ISC-117, ISC-118: the list of every timer', () => {
     expect(html).toContain('aria-modal="true"');
     expect(html.match(/data-timers="row"/g)?.length).toBe(3);
     for (const words of ['Pasta timer', '7:42', 'of 10:00', 'Cookies timer', '11:05', 'of 12:00', '45 minute timer', '44:10', 'of 45:00']) expect(html).toContain(words);
-    // Each running timer row carries a touch Cancel button (>= 64 px) while Add remains absent.
-    expect(html).toContain('Say “Hey Pat, cancel the pasta timer” or “add five minutes to the pasta timer”');
-    expect(html.match(/data-timers="cancel"/g)?.length).toBe(3);
-    expect(html).toContain('>Cancel</button>');
-    expect(html).not.toMatch(/>\s*Add\b/);
+    // Timers the voice service keeps are stopped by voice: their rows say so and carry no Dismiss.
+    expect(html.match(/set by voice/g)?.length).toBe(3);
+    expect(html).not.toContain('data-timers="cancel"');
     expect(px(rule('.wall-timer-row-cancel'), 'height')).toBeGreaterThanOrEqual(64);
     // One tap on Close, or one on the dimmed board around it, closes it.
     for (const part of ['close', 'backdrop']) {
@@ -462,20 +460,20 @@ describe('ISC-117, ISC-118: the list of every timer', () => {
     expect(layer(r.timers.state(), false)).not.toContain('data-timers="list"');
   });
 
-  test('list cancel: tapping Cancel removes the timer without ever sending a custom spoken name (ISC-20, ISC-95)', () => {
+  test('list dismiss: a Burrow timer\'s row carries Dismiss; tapping it removes the timer and the list stays open', () => {
     const r = rig();
-    ticking(r, 't1', 'dinner', 600, 500);
-    ticking(r, 't2', 'grandma birthday cake', 900, 800);
+    r.timers.sync([
+      { id: 't_dinner01', name: 'Dinner', total_seconds: 600, seconds_left: 500 },
+      { id: 't_cake0001', name: 'Grandma cake', total_seconds: 900, seconds_left: 800 },
+    ], 120);
     r.timers.openList();
-    // Preset names pass through normalized; custom spoken names are stripped to null so they never leave the screen.
-    const [dinner, cake] = r.timers.state().timers;
-    expect(cancelAskFor(dinner!)).toEqual({ seconds: 600, name: 'dinner' });
-    expect(cancelAskFor(cake!)).toEqual({ seconds: 900, name: null });
-    expect(cancelAskFor({ name: '', totalSeconds: 300 })).toEqual({ seconds: 300, name: null });
-    // While in flight, the row button shows "Cancelling…" and disables itself.
-    const inFlight = renderToStaticMarkup(layerTree(r.timers.state(), true, {}, 't1'));
-    expect(inFlight).toContain('Cancelling…');
-    // Tapping Cancel invokes the handler with the row's timer and removes it from state; removing the last closes the list.
+    const html = renderToStaticMarkup(layerTree(r.timers.state(), true, {}));
+    expect(html.match(/data-timers="cancel"/g)?.length).toBe(2);
+    expect(html).toContain('>Dismiss</button>');
+    expect(html).toContain('Dismiss stops a timer early.');
+    expect(px(rule('.wall-timer-row-cancel'), 'height')).toBeGreaterThanOrEqual(64);
+    // While in flight, the row button says so and rests.
+    expect(renderToStaticMarkup(layerTree(r.timers.state(), true, {}, 't_dinner01'))).toContain('Stopping…');
     const tapped: WallTimer[] = [];
     tap(layerTree(r.timers.state(), true, {
       cancel: (timer) => {
@@ -484,12 +482,13 @@ describe('ISC-117, ISC-118: the list of every timer', () => {
         r.timers.cancel(target.id);
       },
     }), 'cancel');
-    expect(tapped.map((t) => t.id)).toEqual(['t1']);
-    expect(r.timers.state().timers.map((t) => t.id)).toEqual(['t2']);
-    expect(r.timers.state().list.open).toBe(true);
-    r.timers.cancel('t2');
+    expect(tapped.map((t) => t.id)).toEqual(['t_dinner01']);
+    expect(r.timers.state().timers.map((t) => t.id)).toEqual(['t_cake0001']);
+    r.timers.cancel('t_cake0001');
     expect(r.timers.state().timers).toEqual([]);
-    expect(r.timers.state().list.open).toBe(false);
+    // With none left the list stays, saying so and offering a new one.
+    expect(r.timers.state().list.open).toBe(true);
+    expect(renderToStaticMarkup(layerTree(r.timers.state(), true, {}))).toContain('No timers running');
   });
 
   /** A long timer and enough others for two pages of the list. */

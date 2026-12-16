@@ -1,0 +1,30 @@
+/* Wall settings → Timers (approved mockup var/mockup-timers.html). Tokens only, 20px text, 64px targets. */
+.tmr-row { display: flex; align-items: center; gap: 8px; min-height: 76px; border-top: 1.5px solid var(--surface-3); }
+.tmr-row:first-child { border-top: 0; }
+.tmr-row-pic .wall-kit-picture { display: block; width: 48px; height: 48px; }
+.tmr-row-words { flex: 1; min-width: 0; display: grid; }
+.tmr-row-words b { font-size: 22px; color: var(--ink); overflow: clip; text-overflow: ellipsis; white-space: nowrap; }
+.tmr-row-words span { font-size: 20px; color: var(--ink-2); }
+.tmr-row .tmr-move { min-width: 52px; padding: 0; font-size: 20px; }
+.tmr-pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
+.tmr-pic {
+  display: grid; place-items: center; min-height: 64px; padding: 0; cursor: pointer;
+  border-radius: var(--radius-sm); border: 2px solid var(--line-soft); background: var(--surface-2);
+}
+.tmr-pic[aria-checked="true"] { border: 4px solid var(--accent-ink); background: var(--surface); }
+.tmr-pic .wall-kit-picture { width: 48px; height: 48px; }
+.tmr-len { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.tmr-len b { font-size: 32px; color: var(--ink); }
+.tmr-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.tmr-chip {
+  min-width: 64px; min-height: 64px; padding: 0 12px; cursor: pointer; border-radius: var(--radius-pill);
+  border: 2px solid var(--line-soft); background: var(--surface-2); color: var(--ink); font: inherit; font-size: 20px;
+}
+.tmr-chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.tmr-field { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; border-top: 1.5px solid var(--surface-3); }
+.tmr-field > span { flex: none; font-size: 20px; color: var(--ink); }
+.tmr-field > b { font-size: 20px; font-weight: 400; color: var(--ink-2); }
+.tmr-field .house-set-pick { flex: 0 1 220px; }
+.tmr-save { background: var(--accent); border-color: var(--accent-ink); color: var(--surface); }
+.tmr-remove { color: var(--accent-ink); }
+.tmr-pic:focus-visible, .tmr-chip:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 2px; }

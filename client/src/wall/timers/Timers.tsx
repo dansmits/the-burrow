@@ -45,26 +45,22 @@ import {
   type PillPlan,
   type TimerMissed,
   type TimersState,
+  isBurrowTimer,
   type WallTimer,
 } from './model.ts';
-import { sendTimerCancel } from '../timer-start/calls.ts';
-import { TIMER_NAME_CHOICES } from '../timer-start/presets.ts';
+import { readWallTimers, sendTimerCancel, sendTimerStop } from '../timer-start/calls.ts';
+import type { QuickTimer } from '../timer-start/presets.ts';
+import { HOUSE_TZ } from '../home/header.ts';
+import { playAlarm } from '../sound.ts';
 import '../wall-timers.css';
 import { timersFront, type TimersFront } from './front.ts';
 import { assistantName } from '../../assistant.ts';
 export type { TimerFront, TimersFront } from './front.ts';
 
-const PRESET_TIMER_NAMES: ReadonlySet<string> = new Set(TIMER_NAME_CHOICES.map(({ key }) => key));
-
-/**
- * What the wall may send to cancel a running timer: only a preset name from
- * the fixed list, never a custom spoken name (ISC-95). Unnamed and custom
- * voice-named timers cancel by their original duration (`totalSeconds`).
- */
-export function cancelAskFor(timer: Pick<WallTimer, 'name' | 'totalSeconds'>): { seconds: number; name: string | null } {
-  const key = timer.name.trim().toLowerCase();
-  return { seconds: Math.max(1, Math.round(timer.totalSeconds)), name: PRESET_TIMER_NAMES.has(key) ? key : null };
-}
+/** How often the wall reads the Burrow's timers: a timer started on a phone or another wall shows within this. */
+export const TIMERS_READ_MS = 5_000;
+/** How often the done card's alarm sounds while it rings. */
+export const ALARM_EVERY_MS = 2_000;
 
 interface TimersActions {
   openList: () => void;
@@ -76,17 +72,27 @@ interface TimersActions {
   cancel: (id: string) => void;
   leaveHome: () => void;
   startLocal: (ask: { seconds: number; name: string | null }) => void;
+  /** Read the Burrow's timers now (after a start, a dismiss). */
+  refresh: () => void;
+  /** The Timer sheet registers how it opens, so the list's "+ New timer" can open it. */
+  registerSheet: (open: (() => void) | null) => void;
+  openSheet: () => void;
   /** The timers' state this instant, before React has drawn it. */
   current: () => TimersState;
 }
 
 const QUIET = initialTimersState(0);
-const NO_ACTIONS: TimersActions = { openList: () => {}, closeList: () => {}, page: () => {}, touchList: () => {}, stop: () => {}, dismiss: () => {}, cancel: () => {}, leaveHome: () => {}, startLocal: () => {}, current: () => QUIET };
+const NO_ACTIONS: TimersActions = {
+  openList: () => {}, closeList: () => {}, page: () => {}, touchList: () => {}, stop: () => {}, dismiss: () => {}, cancel: () => {},
+  leaveHome: () => {}, startLocal: () => {}, refresh: () => {}, registerSheet: () => {}, openSheet: () => {}, current: () => QUIET,
+};
 
 // Two contexts: the state changes every second while a timer runs, and only
 // the pills and the layer should draw again for it; the actions never change.
 const TimersStateContext = createContext<TimersState>(QUIET);
 const TimersActionsContext = createContext<TimersActions>(NO_ACTIONS);
+/** The house's quick timers, as the wall last read them. */
+const QuickTimersContext = createContext<readonly QuickTimer[]>([]);
 
 /** Show this timers state to what is inside, with no controls behind it (the provider's own inner half). */
 export function TimersShow({ state, children }: { state: TimersState; children?: ReactNode }) {
@@ -95,7 +101,10 @@ export function TimersShow({ state, children }: { state: TimersState; children?:
 
 export function TimersProvider({ bridge, children }: { bridge: FeedBridge; children: ReactNode }) {
   const [state, setState] = useState<TimersState>(() => initialTimersState(Date.now()));
+  const [quick, setQuick] = useState<readonly QuickTimer[]>([]);
   const ref = useRef<WallTimers | null>(null);
+  const sheet = useRef<(() => void) | null>(null);
+  const readNow = useRef<() => void>(() => {});
   // The newest state, written as it changes, so the fresh-reload watch reads it between renders.
   const stateRef = useRef(state);
 
@@ -109,10 +118,30 @@ export function TimersProvider({ bridge, children }: { bridge: FeedBridge; child
         setState(next);
       },
       send: (command) => bridge.send(command),
+      stopBurrow: (ids) => { void sendTimerStop(ids); },
     });
     ref.current = timers;
     const off = bridge.listen(timers.frame);
+    // The Burrow's timers: read now, every few seconds, and at once after a start or a dismiss.
+    let live = true;
+    let waiting: number | null = null;
+    const read = () => {
+      if (waiting !== null) window.clearTimeout(waiting);
+      waiting = null;
+      readWallTimers().then((answer) => {
+        if (!live) return;
+        timers.sync(answer.timers, answer.ring_seconds);
+        setQuick(answer.quick);
+      }, () => undefined).finally(() => {
+        if (live) waiting = window.setTimeout(read, TIMERS_READ_MS);
+      });
+    };
+    readNow.current = read;
+    read();
     return () => {
+      live = false;
+      if (waiting !== null) window.clearTimeout(waiting);
+      readNow.current = () => {};
       off();
       timers.dispose();
       ref.current = null;
@@ -128,30 +157,22 @@ export function TimersProvider({ bridge, children }: { bridge: FeedBridge; child
     dismiss: () => ref.current?.dismiss(),
     cancel: (id) => ref.current?.cancel(id),
     leaveHome: () => ref.current?.leaveHome(),
-    startLocal: (ask) => {
-      const now = Date.now();
-      const recent = stateRef.current.timers.some(
-        (t) => t.totalSeconds === ask.seconds && Math.abs(now - (t.endsAt - t.totalSeconds * 1000)) < 500,
-      );
-      if (recent) return;
-      ref.current?.frame(
-        JSON.stringify({
-          event: 'timer_ticking',
-          data: {
-            id: `local_${now.toString(36)}`,
-            name: ask.name ?? '',
-            total_seconds: ask.seconds,
-            seconds_left: ask.seconds,
-          },
-        }),
-      );
+    // A start is the Burrow's now: the wall reads it back rather than inventing one of its own.
+    startLocal: () => readNow.current(),
+    refresh: () => readNow.current(),
+    registerSheet: (open) => { sheet.current = open; },
+    openSheet: () => {
+      ref.current?.closeList();
+      sheet.current?.();
     },
     current: () => stateRef.current,
   }), []);
 
   return (
     <TimersActionsContext.Provider value={actions}>
-      <TimersShow state={state}>{children}</TimersShow>
+      <QuickTimersContext.Provider value={quick}>
+        <TimersShow state={state}>{children}</TimersShow>
+      </QuickTimersContext.Provider>
     </TimersActionsContext.Provider>
   );
 }
@@ -184,6 +205,22 @@ export function useTimersInHeader(): boolean {
 
 export function useTimersStartLocal(): (ask: { seconds: number; name: string | null }) => void {
   return useContext(TimersActionsContext).startLocal;
+}
+
+/** The house's quick timers, for the Timer sheet. */
+export function useQuickTimers(): readonly QuickTimer[] {
+  return useContext(QuickTimersContext);
+}
+
+/** How many timers run now: the sheet's "Running timers" count. */
+export function useRunningCount(): number {
+  return useContext(TimersStateContext).timers.length;
+}
+
+/** The sheet's own hooks into the list: open it, and let the list open the sheet. */
+export function useTimersSheetLink(): Pick<TimersActions, 'openList' | 'registerSheet'> {
+  const { openList, registerSheet } = useContext(TimersActionsContext);
+  return useMemo(() => ({ openList, registerSheet }), [openList, registerSheet]);
 }
 
 /** The timers as a reader outside this folder may see them: read-only, no actions, none of the model's inner state (ISC-213). */
@@ -318,13 +355,24 @@ export function TimersLayer({ home }: { home: boolean }) {
     if (!home) actions.leaveHome();
   }, [home, actions]);
   const handleCancel = (timer: WallTimer) => {
-    if (cancellingId === timer.id) return;
+    if (cancellingId === timer.id || !isBurrowTimer(timer.id)) return;
     setCancellingId(timer.id);
-    void sendTimerCancel(cancelAskFor(timer)).then((result) => {
+    void sendTimerCancel(timer.id).then((ok) => {
       setCancellingId((cur) => (cur === timer.id ? null : cur));
-      if (result.ok) actions.cancel(timer.id);
+      if (ok) {
+        actions.cancel(timer.id);
+        actions.refresh();
+      }
     });
   };
+  // A done timer of the Burrow's rings on the wall itself: no speaker on a Pi is counting it.
+  const ringsHere = state.ringing !== null && state.ringing.timers.some((t) => isBurrowTimer(t.id));
+  useEffect(() => {
+    if (!ringsHere) return undefined;
+    playAlarm();
+    const id = window.setInterval(playAlarm, ALARM_EVERY_MS);
+    return () => window.clearInterval(id);
+  }, [ringsHere]);
   return (
     <TimersLayerView
       state={state}
@@ -334,6 +382,7 @@ export function TimersLayer({ home }: { home: boolean }) {
       onPage={actions.page}
       onTouchList={actions.touchList}
       onCancel={handleCancel}
+      onNew={actions.openSheet}
       cancellingId={cancellingId}
     />
   );
@@ -349,6 +398,8 @@ export interface TimersLayerViewProps {
   /** A touch anywhere on the list's card, which restarts its idle wait (ISC-159). */
   onTouchList: () => void;
   onCancel?: (timer: WallTimer) => void;
+  /** "+ New timer": the list gives way to the Timer sheet. */
+  onNew?: () => void;
   cancellingId?: string | null;
 }
 
@@ -358,10 +409,10 @@ export interface TimersLayerViewProps {
  * card is the last thing drawn and sits above every layer of the stage,
  * Pat's included (ISC-125).
  */
-export function TimersLayerView({ state, home, onStop, onCloseList, onPage, onTouchList, onCancel, cancellingId }: TimersLayerViewProps) {
+export function TimersLayerView({ state, home, onStop, onCloseList, onPage, onTouchList, onCancel, onNew, cancellingId }: TimersLayerViewProps) {
   return (
     <div className="wall-timers" data-timers="layer">
-      {home && state.list.open && !state.ringing ? listView(state, onCloseList, onPage, onTouchList, onCancel, cancellingId) : null}
+      {home && state.list.open && !state.ringing ? listView(state, onCloseList, onPage, onTouchList, onCancel, onNew, cancellingId) : null}
       {state.pop && !state.ringing ? popView(state) : null}
       {state.ringing ? doneView(state, onStop) : null}
     </div>
@@ -380,23 +431,36 @@ function popView(state: TimersState): ReactNode {
   );
 }
 
-/** Every running timer, six to a page (ISC-117, ISC-118), each with a touch Cancel button. */
+/** When a timer started, in the house's time: "7:43 PM". */
+export function startedWords(timer: WallTimer): string {
+  const at = new Date(timer.endsAt - timer.totalSeconds * 1000);
+  return at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: HOUSE_TZ });
+}
+
+/**
+ * Every running timer, six to a page (ISC-117, ISC-118), each with a Dismiss
+ * that stops it early (approved mockup var/mockup-timers.html). With none
+ * running the card says so and offers a new one. A timer the voice service
+ * keeps is listed with no Dismiss: it is stopped by voice.
+ */
 function listView(
   state: TimersState,
   onClose: () => void,
   onPage: (delta: 1 | -1) => void,
   onTouch: () => void,
   onCancel?: (timer: WallTimer) => void,
+  onNew?: () => void,
   cancellingId?: string | null,
 ): ReactNode {
   const { rows, page, pages } = timerListPage(state);
+  const count = state.timers.length;
   return (
-    <div className="wall-timer-list" data-timers="list" role="dialog" aria-modal="true" aria-label="Timers">
+    <div className="wall-timer-list" data-timers="list" role="dialog" aria-modal="true" aria-label="Running timers">
       <button type="button" className="wall-timer-backdrop" data-timers="backdrop" data-no-press="" aria-label="Close the timers" onClick={onClose} />
       {/* Any touch on the card, a row, Back, Next or Close, restarts the list's idle wait; the backdrop closes it (ISC-159). */}
       <div className="wall-timer-list-card" data-timers="list-card" onPointerDown={onTouch}>
         <div className="wall-timer-list-head">
-          <span className="wall-timer-list-title">Timers</span>
+          <span className="wall-timer-list-title">{count ? `Running timers · ${count}` : 'Running timers'}</span>
           {pages > 1 ? (
             <>
               <span className="wall-timer-list-page">{`${page + 1} of ${pages}`}</span>
@@ -404,29 +468,51 @@ function listView(
               <button type="button" className="wall-timer-list-button" data-timers="next" disabled={page === pages - 1} onClick={() => onPage(1)}>Next</button>
             </>
           ) : null}
+          {onNew ? <button type="button" className="wall-timer-list-button wall-timer-new" data-timers="new" onClick={onNew}>+ New timer</button> : null}
           <button type="button" className="wall-timer-list-button" data-timers="close" onClick={onClose}>Close</button>
         </div>
-        <div className="wall-timer-rows">
-          {rows.map((timer) => (
-            <div key={timer.id} className="wall-timer-row" data-timers="row">
-              <span className="wall-timer-ring wall-timer-ring-big" style={{ '--p': timerShare(timer, state.now) } as CSSProperties} aria-hidden="true" />
-              <ListName label={timerLabel(timer)} />
-              <i>{timerClock(timerSecondsLeft(timer, state.now))}</i>
-              <em>{`of ${timerClock(timer.totalSeconds)}`}</em>
-              <button
-                type="button"
-                className="wall-timer-row-cancel"
-                data-timers="cancel"
-                disabled={cancellingId === timer.id}
-                aria-label={`Cancel ${timerLabel(timer)}`}
-                onClick={() => onCancel?.(timer)}
-              >
-                {cancellingId === timer.id ? 'Cancelling…' : 'Cancel'}
-              </button>
-            </div>
-          ))}
-        </div>
-        <p className="wall-timer-hint">{timerHint(state.timers)}</p>
+        {count === 0 ? (
+          <div className="wall-timer-empty" data-timers="empty">
+            {bell('wall-timer-empty-bell')}
+            <b>No timers running</b>
+            <span>Start one and it shows here with its time left.</span>
+            {onNew ? <button type="button" className="wall-timer-empty-start" data-timers="empty-start" onClick={onNew}>Start a timer</button> : null}
+          </div>
+        ) : (
+          <div className="wall-timer-rows">
+            {rows.map((timer) => {
+              const left = timerSecondsLeft(timer, state.now);
+              const soon = timerSoon(timer, state.now);
+              const ours = isBurrowTimer(timer.id);
+              return (
+                <div key={timer.id} className="wall-timer-row" data-timers="row" data-soon={soon ? 'true' : undefined}>
+                  <span className="wall-timer-ring wall-timer-ring-big" style={{ '--p': timerShare(timer, state.now) } as CSSProperties} aria-hidden="true" />
+                  <span className="wall-timer-row-name">
+                    <ListName label={timerLabel(timer)} />
+                    <small>{ours ? `started ${startedWords(timer)}` : 'set by voice'}</small>
+                  </span>
+                  <span className="wall-timer-row-time">
+                    <i>{timerClock(left)}</i>
+                    {soon ? <span className="wall-timer-row-soon">soon</span> : <em>{`of ${timerClock(timer.totalSeconds)}`}</em>}
+                  </span>
+                  {ours ? (
+                    <button
+                      type="button"
+                      className="wall-timer-row-cancel"
+                      data-timers="cancel"
+                      disabled={cancellingId === timer.id}
+                      aria-label={`Dismiss ${timerLabel(timer)}`}
+                      onClick={() => onCancel?.(timer)}
+                    >
+                      {cancellingId === timer.id ? 'Stopping…' : 'Dismiss'}
+                    </button>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        )}
+        <p className="wall-timer-hint">{count ? 'Dismiss stops a timer early.' : 'Timers started here or on another wall show in this list.'}</p>
       </div>
     </div>
   );
@@ -462,7 +548,7 @@ function doneView(state: TimersState, onStop: () => void): ReactNode {
         <button type="button" className="wall-timer-stop" data-timers="stop" onClick={onStop}>STOP</button>
         {state.ringing!.stopOwed
           ? <p className="wall-timer-done-say" data-timers="stop-owed" role="status">Stopping as soon as {assistantName()}’s speaker answers. You can also say “Stop”.</p>
-          : <p className="wall-timer-done-say">or say “Stop”</p>}
+          : state.ringing!.timers.every((t) => isBurrowTimer(t.id)) ? null : <p className="wall-timer-done-say">or say “Stop”</p>}
       </div>
     </div>
   );

@@ -8,7 +8,7 @@ import { isMusicDemo } from '../server/demo/index.ts';
 import { collectExport } from '../server/export.ts';
 import { rid, sha256 } from '../server/lib/ids.ts';
 import { PAT_HOUSE_SCOPES } from '../server/lib/pat.ts';
-import { standaloneTimers } from '../server/modules/map/timer-start.ts';
+import { runningTimers } from '../server/modules/map/timers.ts';
 import { seed, userId } from '../server/seed.ts';
 import { resetFamily } from '../tools/reset-family.ts';
 
@@ -466,56 +466,39 @@ describe('Zero-Key Demo Mode & Sample Data (ISC-14..20)', () => {
     }
   });
 
-  test('standalone timer: POST /api/panel/m/map/timer-start and /timer-cancel in zero-key mode return 200 { ok: true }, record started/cancelled in audit_log, and update standaloneTimers (ISC-53, F04)', async () => {
-    standaloneTimers.clear();
+  test('zero-key timers: POST /api/panel/m/map/timer-start and /timer-cancel need no house; the Burrow keeps the timer and audits it without the name', async () => {
     const app = createApp(join(tmp, 'standalone-timer.sqlite'));
     seed(app.db);
+    const post = (path: string, body: unknown) => app.fetch(
+      new Request(`http://burrow.local/api/panel/m/map/${path}`, {
+        method: 'POST',
+        headers: { host: 'burrow.local', origin: 'http://burrow.local', 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+      '127.0.0.1',
+    );
     try {
-      const startRes = await app.fetch(
-        new Request('http://burrow.local/api/panel/m/map/timer-start', {
-          method: 'POST',
-          headers: {
-            host: 'burrow.local',
-            origin: 'http://burrow.local',
-            'content-type': 'application/json',
-          },
-          body: JSON.stringify({ id: 'standalone_timer_start_01', seconds: 300, name: 'dinner' }),
-        }),
-        '127.0.0.1',
-      );
+      const startRes = await post('timer-start', { id: 'standalone_timer_start_01', seconds: 300, name: 'Dinner' });
       expect(startRes.status).toBe(200);
-      expect(await startRes.json()).toEqual({ ok: true });
-      expect(standaloneTimers.size).toBe(1);
-      expect([...standaloneTimers.values()][0]).toMatchObject({ name: 'dinner', seconds: 300 });
+      const started = await startRes.json() as { ok: boolean; timer: { id: string } };
+      expect(started.ok).toBe(true);
+      expect(runningTimers(app.db, Date.now())).toHaveLength(1);
+      expect(runningTimers(app.db, Date.now())[0]).toMatchObject({ name: 'Dinner', total_seconds: 300 });
 
-      const cancelRes = await app.fetch(
-        new Request('http://burrow.local/api/panel/m/map/timer-cancel', {
-          method: 'POST',
-          headers: {
-            host: 'burrow.local',
-            origin: 'http://burrow.local',
-            'content-type': 'application/json',
-          },
-          body: JSON.stringify({ id: 'standalone_timer_cancel_01', seconds: 300, name: 'dinner' }),
-        }),
-        '127.0.0.1',
-      );
+      const cancelRes = await post('timer-cancel', { id: 'standalone_timer_cancel_01', timer_id: started.timer.id });
       expect(cancelRes.status).toBe(200);
-      expect(await cancelRes.json()).toEqual({ ok: true });
-      expect(standaloneTimers.size).toBe(0);
+      expect(await cancelRes.json()).toEqual({ ok: true, stopped: 1 });
+      expect(runningTimers(app.db, Date.now())).toHaveLength(0);
 
       const audits = app.db
         .query<{ action: string; meta: string }, []>(
           "SELECT action, meta FROM audit_log WHERE action IN ('map.panel.timer.start', 'map.panel.timer.cancel') ORDER BY id ASC",
         )
         .all();
-      expect(audits).toHaveLength(2);
-      expect(audits[0]?.action).toBe('map.panel.timer.start');
+      expect(audits.map((row) => row.action)).toEqual(['map.panel.timer.start', 'map.panel.timer.cancel']);
       expect(JSON.parse(audits[0]!.meta)).toEqual({ outcome: 'started', seconds: 300, named: true });
-      expect(audits[1]?.action).toBe('map.panel.timer.cancel');
-      expect(JSON.parse(audits[1]!.meta)).toEqual({ outcome: 'cancelled', seconds: 300, named: true });
+      expect(JSON.parse(audits[1]!.meta)).toEqual({ stopped: 1 });
     } finally {
-      standaloneTimers.clear();
       app.db.close();
     }
   });

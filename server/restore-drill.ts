@@ -40,6 +40,7 @@ type Counts = Record<string, number>;
  * argued for in writing rather than arrived at by forgetting.
  */
 export const NOT_IN_THE_EXPORT: Record<string, string> = {
+  map_timers: 'running kitchen timers last minutes; a restore never restarts an old timer (quick timers and settings are exported)',
   tasks_pins: 'secret PIN hashes; a restore requires parents to set new wall PINs',
   tasks_wall_sessions: 'secret short-lived wall sessions; never export or restore a login',
   tasks_pin_attempts: 'transient ten-second wrong-PIN wait state',

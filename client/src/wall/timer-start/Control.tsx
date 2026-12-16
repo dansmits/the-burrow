@@ -3,10 +3,9 @@
  * ISC-96, ISC-128): the header's button, and the sheet it opens over the whole
  * board (drawn into the stage, under the timers' list, Pat and the done card).
  *
- * A start goes to the server and nowhere else. The page keeps no timer of its
- * own: when the house has started it, the voice service's feed tells the
- * wall's timers (`../timers/`), which draw the "Timer set" card, the pill, the
- * list and the done card exactly as for a spoken timer.
+ * A start goes to the Burrow (server/modules/map/timers.ts), which keeps and
+ * counts the timer. The wall's timers (`../timers/`) read it back and draw the
+ * "Timer set" card, the pill, the list and the done card.
  *
  * While the sheet is open it holds the wall (`useWallHold`), so no new build
  * reloads under a finger; every touch restarts that hold and the sheet's idle
@@ -15,8 +14,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useWallHold } from '../hold.ts';
-import { useTimersInHeader } from '../timers/Timers.tsx';
-import { useTimersStartLocal } from "../timers/Timers.tsx";
+import { useQuickTimers, useRunningCount, useTimersInHeader, useTimersSheetLink, useTimersStartLocal } from '../timers/Timers.tsx';
 import { WALL_IDLE_MS } from '../views/auto-view.ts';
 import { sendTimerStart, type TimerSend } from './calls.ts';
 import { CLOSED, timerAnswer, timerTap, type TimerSheetState, type TimerTap } from './flow.ts';
@@ -25,6 +23,9 @@ import { TimerButtonView, TimerSheetView } from './TimerSheet.tsx';
 export function TimerStartControl({ send = sendTimerStart }: { send?: TimerSend }) {
   const beside = useTimersInHeader();
   const startLocal = useTimersStartLocal();
+  const quick = useQuickTimers();
+  const running = useRunningCount();
+  const { openList, registerSheet } = useTimersSheetLink();
   const [state, setState] = useState<TimerSheetState>(CLOSED);
   const [stage, setStage] = useState<HTMLElement | null>(null);
   const [touches, setTouches] = useState(0);
@@ -56,11 +57,27 @@ export function TimerStartControl({ send = sendTimerStart }: { send?: TimerSend 
     });
   };
 
+  // The list's "+ New timer" opens this sheet over the stage.
+  const openRef = useRef<() => void>(() => {});
+  openRef.current = () => {
+    setStage(document.querySelector<HTMLElement>('[data-wall="stage"]'));
+    tap({ kind: 'open' });
+  };
+  useEffect(() => {
+    registerSheet(() => openRef.current());
+    return () => registerSheet(null);
+  }, [registerSheet]);
+
   return (
     <>
       <TimerButtonView beside={beside} onOpen={(found) => { setStage(found); tap({ kind: 'open' }); }} />
       {state.open && stage
-        ? createPortal(<TimerSheetView state={state} onTap={tap} onTouch={() => setTouches((count) => count + 1)} />, stage)
+        ? createPortal(
+          <TimerSheetView state={state} quick={quick} running={running} onTap={tap}
+            onRunning={() => { tap({ kind: 'close' }); openList(); }}
+            onTouch={() => setTouches((count) => count + 1)} />,
+          stage,
+        )
         : null}
     </>
   );
