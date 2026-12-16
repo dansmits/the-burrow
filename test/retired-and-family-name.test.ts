@@ -81,7 +81,7 @@ describe('the retired parts are gone', () => {
 
 describe('the family name', () => {
   test('a usable surname is one line of letters', () => {
-    expect(cleanFamilyName('  Smits ')).toBe('Smits');
+    expect(cleanFamilyName('  Rivera ')).toBe('Rivera');
     expect(cleanFamilyName("O'Neill-Ramírez")).toBe("O'Neill-Ramírez");
     expect(cleanFamilyName('')).toBeNull();
     expect(cleanFamilyName('<script>')).toBeNull();
@@ -95,20 +95,20 @@ describe('the family name', () => {
     const before = await (await call('/api/session', alex)).json() as { branding: { familyName: string | null } };
     expect(before.branding.familyName).toBeNull();
 
-    expect((await call('/api/m/map/family-name', nora, { surname: 'Smits' })).status).toBe(403);
+    expect((await call('/api/m/map/family-name', nora, { surname: 'Rivera' })).status).toBe(403);
     expect((await call('/api/m/map/family-name', alex, { surname: '<b>' })).status).toBe(400);
-    const saved = await call('/api/m/map/family-name', alex, { surname: '  Smits ' });
+    const saved = await call('/api/m/map/family-name', alex, { surname: '  Rivera ' });
     expect(saved.status).toBe(200);
-    expect(await saved.json()).toEqual({ surname: 'Smits', from_env: false });
+    expect(await saved.json()).toEqual({ surname: 'Rivera', from_env: false });
     const audit = app.db.query<{ action: string; target: string }, []>("SELECT action, target FROM audit_log WHERE action = 'map.family_name'").get();
-    expect(audit).toEqual({ action: 'map.family_name', target: 'Smits' });
+    expect(audit).toEqual({ action: 'map.family_name', target: 'Rivera' });
 
     for (const cookie of [alex, nora]) {
       const session = await (await call('/api/session', cookie)).json() as { branding: { familyName: string | null } };
-      expect(session.branding.familyName).toBe('Smits');
+      expect(session.branding.familyName).toBe('Rivera');
     }
     const panel = await (await call('/api/panel', '')).json() as { branding: { familyName: string | null } };
-    expect(panel.branding.familyName).toBe('Smits');
+    expect(panel.branding.familyName).toBe('Rivera');
   });
 
   test('BURROW_FAMILY_NAME wins, and the page cannot change it', async () => {
@@ -116,19 +116,19 @@ describe('the family name', () => {
     const { app, call, alex } = house();
     expect(familyName(app.db)).toBe('Wren');
     expect(await (await call('/api/m/map/family-name', alex)).json()).toEqual({ surname: 'Wren', from_env: true });
-    expect((await call('/api/m/map/family-name', alex, { surname: 'Smits' })).status).toBe(400);
+    expect((await call('/api/m/map/family-name', alex, { surname: 'Rivera' })).status).toBe(400);
   });
 
   test('a saved name travels in the export and comes back', () => {
     delete process.env[FAMILY_NAME_ENV];
     const { app } = house();
-    app.db.query('INSERT INTO map_family_name (id, surname, updated_at) VALUES (1, ?, ?)').run('Smits', '2026-12-16T12:00:00.000Z');
+    app.db.query('INSERT INTO map_family_name (id, surname, updated_at) VALUES (1, ?, ?)').run('Rivera', '2026-12-16T12:00:00.000Z');
     const dir = join(tmp, rid('export'));
     writeExport(app.db, dir);
     const target = join(tmp, `${rid('restored')}.sqlite`);
     restore(dir, target);
     const restored = openDb(target, allMigrations());
-    expect(familyName(restored)).toBe('Smits');
+    expect(familyName(restored)).toBe('Rivera');
     restored.close();
   });
 });

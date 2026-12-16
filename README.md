@@ -1,140 +1,392 @@
 # The Burrow · Open-Source Family Command Center
 
-**Own your family calendar, chore board, reward currency, moving-photo newspaper, and home dashboard—without a locked-down screen, a monthly subscription, or a cloud account.**
+**Own your family calendar, chore board, reward currency, photo screen, and home dashboard, without a locked-down screen, a monthly subscription, or a cloud account.**
 
-Built for **Video 577 ("We Beat Skylight Calendar")**, **The Burrow** is a local-first family portal (`/`) and 1920×1080 kitchen wall dashboard (`/panel`) powered by **Bun + TypeScript + React + SQLite**.
+The Burrow is a local-first family portal (`/`) and 1920×1080 kitchen wall dashboard (`/panel`) built with **Bun + TypeScript + React + SQLite**.
 
-- **Run it anywhere**: starts in 30 seconds with `bun start` or `docker compose up -d` on any laptop, Mac Mini, Windows/Linux PC, Synology/Unraid NAS, Proxmox VM, or Raspberry Pi.
-- **Put it on any screen**: open `/panel` on an old iPad on the kitchen counter, an Android tablet, any web browser, a TV, or a 27-inch touchscreen monitor on the wall. Open `/` on parents' phones and laptops.
-- **Use whatever tools you want**: works **100% standalone out of the box** with zero `.env` keys required (using built-in demo providers and local SQLite; demo mode is on by default when integrations are unconfigured, and setting `BURROW_DEMO_MODE=off` disables all sample demo data immediately). If you happen to run Google Calendar, Home Assistant, Immich, or Music Assistant, each one connects independently—or you can paste a prompt from [`PROMPTS.md`](PROMPTS.md) into Claude Code, Codex, or Cursor to swap in whatever tools you actually own.
+> **This is a fork** of [theNetworkChuck/the-burrow](https://github.com/theNetworkChuck/the-burrow) (built for Video 577, "We Beat Skylight Calendar"). It keeps the original's module contract, wall geometry and local-first rules, and reworks a lot on top. See [What's new in this fork](#whats-new-in-this-fork) and [Environment variables](#environment-variables).
 
-![The Burrow 1920x1080 Kitchen Wall Home Board](docs/screenshots/wall-home.png)
+- **Run it anywhere**: `docker compose up -d` from a ready-built image, or `bun start`, on a laptop, Mac Mini, Linux box, NAS, VM or Raspberry Pi.
+- **Put it on any screen**: open `/panel` on an iPad, an Android tablet, a TV or a touchscreen monitor on the wall. Open `/` on parents' phones and laptops.
+- **Use the tools you already have**: it works standalone with no `.env` keys (built-in demo providers and local SQLite). Google Calendar, Home Assistant, Immich and Music Assistant each connect on their own when you give them a key.
+
+![The kitchen wall home board, Everyday look](docs/screenshots/wall-home.png)
 
 ---
 
-## Quickstart (30 Seconds · Zero API Keys Required)
+## What's new in this fork
 
-### Option A: Run with Bun (Mac, Linux, Windows, Pi)
+Every screenshot below is the demo family (`data/family.json`) in zero-key demo mode, except The House, which was taken against a stand-in Home Assistant.
+
+### Looks: the whole house picks a theme
+
+A parent picks the house's look in **Settings › The screen › Theme**. It dresses the wall and every portal page. The fork moved the app's own voice off Harry Potter: screens are neutral, and each look adds its own colours, drawn graphics beside the dock buttons, weather marks, assistant orb and tap sounds.
+
+| Look | What it is |
+|---|---|
+| **Everyday** | Deep teal, cream cards, gold keylines (the default). |
+| **Workshop** | An inventor's lab: dark glass, cyan HUD lines, red and gold; turns on the HUD orb. |
+| **Briar Rose** | A fairytale evening: plum and stars, blush cards, the house name in script, a three-fairy orb and a music-box tap sound. |
+| **Backyard** | Sky blue, warm cream, orange and grass green. |
+| **Spring · Summer · Fall · Halloween · Christmas** | Seasonal looks; Christmas comes as Fireside red, Evergreen or Gingerbread. |
+| **Automatic** | Follows the seasons by the house's calendar. |
+
+![Four looks on the same board: Workshop, Briar Rose, Backyard, Christmas](docs/screenshots/wall-looks.png)
+
+**Look packs** let a household put its own pictures, a few colour overrides and an assistant name and orb on top of a built-in look, installed as a zip in Settings › The screen › Theme. Packs live in the database and media store, never in git, so family art never reaches a public fork. See [`docs/LOOK-PACKS.md`](docs/LOOK-PACKS.md).
+
+**Tap sounds** (Settings › The screen › Tap sounds) play a short sound on every wall press, in the look's own voice.
+
+### The ambient screen (replaces The Daily Burrow)
+
+After five quiet minutes the wall shows a calm full-screen view: the time, the date, today's weather, what is up next, and an On This Day photo. Each look can dress it. A touch anywhere brings the board back. The Daily Burrow newspaper is gone, because a newspaper only made sense in one theme.
+
+![The ambient screen](docs/screenshots/wall-ambient.png)
+
+### THE HOUSE: a Home Assistant dashboard (replaces the Marauder's Map)
+
+The House dock door opens a dashboard of the Home Assistant entities a parent picks in **Settings › The House › Devices on the wall**: cameras (tap to watch live), thermostats, lights and switches, doors, locks and garage doors, alarms, scenes and scripts, sprinklers and people. Each row offers only what its kind allows, from the wall's own network, and every command is audited. States are read live and never stored.
+
+![THE HOUSE dashboard](docs/screenshots/wall-house.png)
+
+### FAMILY › Turns · Koin
+
+The FAMILY page has a second tab beside Tasks. **Whose turn** shows chores set to take turns (set on a phone in Tasks) and who is next; turns move on by themselves. **Koin** shows each child's balance and the shop item they are saving for, with a progress bar. A child picks their goal behind their own PIN at the wall.
+
+![FAMILY › Turns · Koin](docs/screenshots/wall-turns-koin.png)
+
+### Dinner this week
+
+**THE WEEK** on the dinner line opens a week board in place of the old dry-erase board. Tap a day to write its dinner, say who cooks (a person, together, or eating out) and what it needs. The board adds up the week's shopping and sends it to Groceries in one tap. The wall keyboard and the phone's add field both suggest things the house has bought before.
+
+![Dinner this week](docs/screenshots/wall-dinner-week.png)
+
+### Weather forecast
+
+The header weather opens a forecast sheet: now, feels-like, high and low, wind, humidity, UV, sunset, the next eight hours and five days. It reads the Home Assistant weather entity you name (`BURROW_WEATHER_ENTITY`).
+
+![Weather forecast sheet](docs/screenshots/wall-weather.png)
+
+### Intercom: call the house on the Echos
+
+**CALL** in the header says a line out loud on the house's Amazon Echos: pick rooms (or Everywhere), pick a ready phrase or type one, and announce. The Burrow finds each Echo's `notify.<echo>_announce` entity through Home Assistant's Alexa Devices integration; a parent picks and names the rooms in **Settings › The House › Intercom**. No extra setting is needed beyond `BURROW_HASS_URL` and `BURROW_HASS_TOKEN`.
+
+![Call the house](docs/screenshots/wall-intercom.png)
+
+### Timers the Burrow keeps itself
+
+Upstream sent wall timers to a Home Assistant voice satellite, and they never started without one. The Burrow now keeps timers itself: the sheet has the house's quick timers, a Custom button with an on-screen keyboard, plain lengths and typed minutes, and a list of running timers. The wall rings its own alarm, and an Echo can announce "The X timer is done." A parent sets the quick timers and who hears them ring in **Settings › The screen › Timers**.
+
+![Start a timer](docs/screenshots/wall-timers.png)
+
+### Music: Browse and search, any room
+
+The music card is simpler: **Browse** and **Plays in**, one room at a time. Browse and search reach every Music Assistant source (Spotify, radio stations, the library) on the wall and on phones, with hearted lists first and a **Jump back in** row of what the wall played. The speaker says plainly when it did not start. A Music Assistant player can be a room by itself, so Google Cast, Echo or AirPlay speakers work without Sonos.
+
+![Music Browse](docs/screenshots/wall-music-browse.png)
+
+### One Settings page, laid out like the wall
+
+Parents set everything from **`/settings`**, grouped the way the wall is: Home screen, The Day, Family, The House, The screen, and Household (family name, people, activity, devices and API keys). Tap a part of the miniature wall to jump to its settings. The old `/admin`, `/wall-settings/*` and `/calendar/keeper` addresses redirect there.
+
+![Settings](docs/screenshots/settings.png)
+
+### Faces, five ways
+
+Each person's ring on events and lists can be their **Immich library face** (refetched hourly, so a face changed in Immich reaches the wall), a **photo** cropped from Immich, an **upload**, a **character** on a tint, or their **letter**. Set in **Settings › The Day › Photos**.
+
+![Choosing a face](docs/screenshots/settings-faces.png)
+
+### Smaller changes
+
+- **Family name**: pages show your surname ("The <surname>") from `BURROW_FAMILY_NAME`, or the first parent to sign in is asked for it.
+- **Wall names**: the wall's header word, the assistant's name and its orb are the house's own (`BURROW_WALL_TITLE`, `BURROW_ASSISTANT_NAME`, `BURROW_ASSISTANT_ORB`, or the same keys in your family file), and survive reboots.
+- **Calendars**: tick which of a Google account's calendars the house shows (a spouse's shared calendar, a school's) in **Settings › The Day › Calendars**.
+- **Upcoming events** takes the middle column of the home board; Tasks moves to the bottom right.
+- **Photos**: a photo that won't open is skipped for the day's next one.
+- **Container image**: every merge to `main` publishes `ghcr.io/dansmits/the-burrow:latest` and `:sha-<7>` (`.github/workflows/image.yml`).
+
+### Retired
+
+These were removed. Their tables are dropped by migrations, and older exports that still carry their files restore cleanly (the files are skipped). Run `bun run export` before deploying a build that drops tables.
+
+- The Remembrall (memory verses and flashcards), the verse card, and the typing and TV pages
+- Owlery letters and owls (the note board stays), and the perch bell
+- The Marauder's Map floor plan, its placed devices, spells and dog sightings
+- The Daily Burrow newspaper
+
+---
+
+## Quickstart
+
+### Option A: Docker Compose with the published image (recommended)
+
+Save this as `compose.yaml`, adjust the paths and the variables you need (see [Environment variables](#environment-variables)), and run `docker compose up -d`.
+
+```yaml
+# The Burrow — sample Docker Compose
+#
+# Before the first start, on the host:
+#   mkdir -p /opt/appdata/the-burrow
+#   chown 1000:1000 /opt/appdata/the-burrow        # must match user: below
+#   cp family.local.json /opt/appdata/the-burrow/   # optional: your own roster
+#
+# On first boot the container finds no burrow.sqlite, seeds it (from
+# /app/var/family.local.json if present, else the demo family) and writes the
+# parents' first sign-ins to /opt/appdata/the-burrow/initial-credentials.txt.
+# Never commit family.local.json or initial-credentials.txt to git.
+
+services:
+  burrow:
+    image: ghcr.io/dansmits/the-burrow:${BURROW_TAG:-latest}   # or sha-xxxxxxx to pin / roll back
+    pull_policy: always
+    container_name: the-burrow
+    user: "1000:1000"
+    ports:
+      # The wall screen should reach this port directly on the LAN, not through a
+      # reverse proxy: /api/panel answers 404 to proxied requests.
+      - "7780:7780"
+    volumes:
+      - /opt/appdata/the-burrow:/app/var
+    environment:
+      BURROW_TZ: America/Chicago
+      # Who may write from the wall without signing in. `private` covers RFC1918
+      # LAN and Docker bridge addresses.
+      BURROW_WALL_NETS: 127.0.0.1,::1,private
+      BURROW_TRUST_PROXY: "0"
+      BURROW_DEMO_MODE: ""                      # "off" turns all sample data off
+
+      # Names (all optional)
+      BURROW_FAMILY_NAME: ""                    # your surname; pages show "The <surname>"
+      BURROW_WALL_TITLE: ""                     # the wall's header word, up to 12 characters
+      BURROW_ASSISTANT_NAME: ""                 # the dock's assistant, 1–8 letters (default Pat)
+      BURROW_ASSISTANT_ORB: ""                  # classic or hud
+
+      # Google Calendar (mint tokens with `bun tools/calendar-auth.ts`)
+      BURROW_CAL_CLIENT_ID: ""
+      BURROW_CAL_CLIENT_SECRET: ""
+      BURROW_CAL_FAMILY_REFRESH_TOKEN: ""
+      BURROW_CAL_FAMILY_CALENDAR_ID: ""
+      BURROW_CAL_WORK_REFRESH_TOKEN: ""
+      BURROW_CAL_WORK_CALENDAR_ID: primary
+      BURROW_CAL_WORK_PERSON: ""
+      BURROW_CAL_WORK_LABEL: ""
+      BURROW_CAL_WALL_REFRESH_TOKEN: ""
+
+      # Home Assistant: THE HOUSE dashboard, weather, intercom, music playback
+      BURROW_HASS_URL: ""                       # e.g. http://homeassistant.local:8123
+      BURROW_HASS_TOKEN: ""                     # a long-lived access token
+      BURROW_WEATHER_ENTITY: weather.forecast_home
+
+      # Immich: On This Day photos, the ambient screen, library faces
+      BURROW_IMMICH_URL: ""                     # e.g. http://immich.local:2283
+      BURROW_IMMICH_KEY: ""
+
+      # Music Assistant: Browse and search (playback also needs the Home Assistant vars)
+      BURROW_MUSIC_ASSISTANT_URL: ""            # e.g. http://homeassistant.local:8095
+      BURROW_MUSIC_ASSISTANT_TOKEN: ""
+      BURROW_MUSIC_ASSISTANT_ENTRY: ""
+      BURROW_MUSIC_ASSISTANT_PROVIDER: ""
+      BURROW_MUSIC_SPEAKERS: ""                 # e.g. {"media_player.kitchen_2":"Kitchen"}
+
+      # Voice assistant webhooks (both blank keeps voice commands off)
+      BURROW_PAT_USERNAME: ""
+      BURROW_PAT_TOKEN_ID: ""
+    healthcheck:
+      test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:7780/healthz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    restart: unless-stopped
+```
+
+To update: pull and recreate (`docker compose pull && docker compose up -d`). To roll back, set `BURROW_TAG` to a commit's `sha-xxxxxxx` tag from the repository's Packages page. If the image is private to your account, run `docker login ghcr.io` first, or build from source with Option B.
+
+To swap in your own roster later: copy it to the data folder as `family.local.json`, then run `docker compose exec burrow bun run reset-family --yes` (it archives the old database and reseeds).
+
+### Option B: Docker Compose, built from source
 
 ```bash
-git clone https://github.com/theNetworkChuck/the-burrow.git
+git clone https://github.com/dansmits/the-burrow.git
+cd the-burrow
+docker compose up -d      # builds the image from the Dockerfile; data in the burrow-data volume
+```
+
+The repository's own `docker-compose.yml` reads an optional `.env` file (copy `.env.example`).
+
+### Option C: Bun
+
+```bash
+git clone https://github.com/dansmits/the-burrow.git
 cd the-burrow
 
 bun install
-bun run seed     # Creates var/burrow.sqlite with demo family accounts & wall PINs 1111-4444
-bun run build    # Builds the Vite React client into client/dist
-bun start        # Listening on http://localhost:7780
+bun run seed     # creates var/burrow.sqlite with the demo family and wall PINs 1111-4444
+bun run build    # builds the React client into client/dist
+bun start        # listening on http://localhost:7780
 ```
 
-### Option B: Run with Docker Compose (Any Docker Host or NAS)
+### Open your screens
 
-```bash
-git clone https://github.com/theNetworkChuck/the-burrow.git
-cd the-burrow
-
-docker compose up -d
-```
-
-The container automatically seeds `/app/var/burrow.sqlite` (persisted in the `burrow-data` Docker volume, or on your host at `./var` if you run `mkdir -p var` and use a bind mount) on first boot. To customize your family roster in Docker without rebuilding the image, copy or write your custom roster to `/app/var/family.local.json` inside the persistent `burrow-data` volume (for example: `docker compose cp data/family.local.json burrow:/app/var/family.local.json && docker compose exec burrow bun run reset-family --yes`), or set `BURROW_FAMILY_CONFIG`.
-
-### Open Your Screens
-
-- **Kitchen Wall Dashboard (1920×1080, login-free on LAN)**: [`http://localhost:7780/panel`](http://localhost:7780/panel)
-- **Family Portal (Phone & Desktop)**: [`http://localhost:7780/`](http://localhost:7780/) (initial parent sign-in credentials are written to `var/initial-credentials.txt` on first seed, or in Docker via `docker compose exec burrow cat /app/var/initial-credentials.txt`; kids' demo wall PINs are `1111`, `2222`, `3333`, `4444`).
+- **Kitchen wall (1920×1080, no sign-in on the LAN)**: `http://<host>:7780/panel`
+- **Family portal (phone and desktop)**: `http://<host>:7780/`. The parents' first sign-ins are in `initial-credentials.txt` in the data folder (`var/` for Bun; `docker compose exec burrow cat /app/var/initial-credentials.txt` for the source build). The demo kids' wall PINs are `1111`, `2222`, `3333`, `4444`.
 
 ---
 
-## What Ships in the Starter (The 7 Core Modules)
+## Environment variables
 
-| Module | Wall Surface (`/panel`) | Family Portal (`/`) | Standalone vs. Connected |
-|---|---|---|---|
-| **Calendar** (`calendar`) | **Today Card** with face rings + **THE DAY** (Week & Month views, PIN/voice event add, automatic 60-day birthday & holiday countdowns) | `/calendar` schedule & countdown manager | Boots with relative-to-today demo events and supports standalone local SQLite event creation; optionally mirrors Google Calendar (`BURROW_CAL_*`). |
-| **Tasks & Burrow Koin** (`tasks`) | **Tasks Card** with live progress rings, **Burrow Koin** balances, Zone Mode chore timer takeover, and PIN-gated reward shop (`FAMILY`) | `/tasks` parent task editor, coin pay table, & reward approvals | 100% local SQLite with append-only coin ledger (`tasks_koin`); optional Home Assistant `script.zone_mode` cues. |
-| **Groceries & Dinner** (`grocery`) | **Tonight's Dinner** banner at the foot of Today + voice update door | `/grocery` shared shopping list & weekly dinner planner | 100% local SQLite (`grocery/dinner.md` export). |
-| **Photos & The Daily Burrow** (`pensieve`) | **On This Day** tilted photo card, full-screen **Memories** album viewer, and **The Daily Burrow** moving-photo newspaper screen saver | `/photos` photo memories; faces in Settings | Boots with synthetic photos and looping H.264 MP4 motion clips; optionally connects to Immich (`BURROW_IMMICH_*`). |
-| **Note board** (`owlery`) | Pinned yellow **Note Slip** beside today's photo + full-screen **finger-drawing Note Board** | Settings › Home screen › Note board (bring back a cleared note) | 100% local SQLite (`owlery_note_sheets`). |
-| **The House** (`map`) | **THE HOUSE** dashboard of the Home Assistant cameras, thermostats, lights, doors and scenes a parent picks, header **Weather**, and **Timers** | Settings › The House and › The screen; the parents' dinner call on `/grocery` | Ships with demo weather; connects to Home Assistant (`BURROW_HASS_*`) for the dashboard. |
-| **Music** (`music`) | **Music Card** on the home board with play/pause and room speaker picker | `/music` household favorites (`music_hearts`) & home speakers (`music_home_speakers`) | Boots with demo speaker queues; optionally connects to Music Assistant (`BURROW_MUSIC_ASSISTANT_*`, `BURROW_MUSIC_SPEAKERS`), with live speaker playback routed through Home Assistant speaker entities (`BURROW_HASS_URL` + `BURROW_HASS_TOKEN`). |
+Everything is optional. With nothing set, every integration runs on in-memory demo data, and tasks, coins, groceries, dinner and the note board persist in SQLite. Each integration switches to live data on its own as soon as its keys are set. **New** and **Changed** mark what differs from upstream.
 
-### Settings and the Family Name
+### Server and wall security
 
-Parents set everything from one **Settings** page (`/settings`), laid out the way the wall is: Home screen, The Day, Family, The House, The screen, and Household (people, activity, devices and API keys). Tap a part of the miniature wall to jump to its settings.
-
-The name at the top of every page is your family's surname. Set `BURROW_FAMILY_NAME` (for example `Smits`, shown as "The Smits") when you deploy, or leave it unset and the first parent to sign in is asked for it. It can be changed later in Settings › Household › Family name.
-
-### The Daily Burrow (Moving-Photo Front Page)
-
-When the kitchen wall sits idle, it transforms into **The Daily Burrow**—a MinaLima-inspired broadsheet newspaper featuring "On This Day" family headlines and continuously looping H.264 motion clips. Touch anywhere on the glass to return instantly to the home board.
-
-![The Daily Burrow Moving-Photo Newspaper](docs/screenshots/daily-burrow.png)
-
-### THE HOUSE (Home Assistant Dashboard)
-
-Tap **THE HOUSE** in the bottom dock to open the house's dashboard: the Home Assistant entities a parent chose in Wall settings → The House, in sections (cameras, climate, lights, doors and more). Each row offers only what its kind allows, from the wall's own network.
-
----
-
-## Make It Yours with AI (`PROMPTS.md` & `AGENTS.md`)
-
-The real point of Video 577 isn't that you should copy our exact house—it's that **software is now personal**. You can open an AI coding agent in this folder and reshape the entire app around your family in minutes:
-
-1. **[`PROMPTS.md` — 5 Copy-Paste AI Customization Prompts](PROMPTS.md)**
-   - **Prompt 1 (`Interview Me & Customize Our Family Portal`)**: Your AI interviews you about your family members, kids' ages, chore rewards, and screens, writes your personal roster to gitignored `data/family.local.json` (so public GitHub forks never commit real children's names, birthdays, or PINs!), and runs `bun run reset-family --yes` (or in Docker: `docker compose cp data/family.local.json burrow:/app/var/family.local.json && docker compose exec burrow bun run reset-family --yes`, or via `BURROW_FAMILY_CONFIG`).
-   - **Prompt 2 (`Swap or Remove External Integrations`)**: Replace Immich with a local photo folder, replace Google Calendar with an `.ics` URL, or remove smart-home/music cards for a simpler board.
-   - **Prompt 3 (`Build a Brand-New Module`)**: Add a new module through the one-line `server/modules/index.ts` contract.
-   - **Prompt 4 (`Mockup a New Screen First`)**: Generate a standalone HTML mockup before editing React components.
-   - **Prompt 5 (`Optional Voice Assistant & Home Assistant Wiring`)**: Customize the Home Assistant YAML and voice webhooks for your entities.
-2. **[`AGENTS.md` / `CLAUDE.md` — The AI Agent Operating Manual](AGENTS.md)**
-   - Auto-loaded by Claude Code, Codex, Cursor, and Antigravity. Teaches your AI the `"shared content, per-person state"` SQLite pattern, the 1-line module contract, the 1920×1080 no-scroll wall geometry rules, and the CSS/React guardrails.
-3. **`bun run verify-custom` (`tools/verify-custom.ts`)**
-   - Automated validator that every prompt runs to verify `data/family.json` (and `data/family.local.json`), Map room/SVG parity, CSS token rules, `AGENTS.md` references, and TypeScript compilation.
-
----
-
-## Optional: How NetworkChuck Built the Physical Wall in Video 577
-
-Want to build the exact 27-inch kitchen touchscreen and "Hey Pat" local voice satellite from the video? Again, **this hardware is 100% optional**—an iPad on a stand or any browser works great—but everything from the video is documented and ready to use:
-
-- **[`docs/VIDEO-577-BUILD.md`](docs/VIDEO-577-BUILD.md)** — Full walkthrough covering the Waveshare 27" capacitive touch monitor, Raspberry Pi 5 (8GB), Keyestudio ReSpeaker 2-Mic Pi HAT v1.0 (`wm8960-soundcard` overlay), PipeWire split HDMI-speaker / HAT-mic routing, Wayland Chromium kiosk flags, and Linux Voice Assistant pairing.
-- **[`examples/video-577-pi-and-ha/wall/`](examples/video-577-pi-and-ha/wall/)** — Generic, env-driven `setup-pi.sh` (supports `--dry-run`), `kiosk.service`, `pipewire-wall.sh`, `lva_launch.py` (`WALL_ONE_ASK=1` + `cancel_run`), and `probe_cancel.py`.
-- **[`examples/video-577-pi-and-ha/home-assistant/pat-and-zone-mode.yaml`](examples/video-577-pi-and-ha/home-assistant/pat-and-zone-mode.yaml)** — Ready-to-import Home Assistant `script.zone_mode` and `rest_command` webhooks for Pat's 3 voice webhook doors (`/api/m/grocery/dinner/voice`, `/api/m/calendar/countdowns/voice`, `/api/m/calendar/events/voice`) plus `/api/m/tasks/zone-mode/start` (using a parent-bound `tasks:keeper` token with `{"via": "voice"}`).
-
----
-
-## Privacy, Network Traffic & LAN Security
-
-The Burrow stores all durable data in a single local SQLite file (`var/burrow.sqlite`) and exports human-readable Markdown and JSON snapshots via `bun run export`. It contains **zero analytics, zero tracking beacons, and zero cloud phone-home calls**.
-
-| Destination | Env Keys | When Called |
+| Variable | Default | What it does |
 |---|---|---|
-| **None (Default Demo / Standalone Mode)** | *(none, or `BURROW_DEMO_MODE=off`)* | **Zero outbound network requests.** Calendar, Tasks, Groceries, the note board, Photos, the House and Music run 100% locally. Demo mode is on by default when integrations are unconfigured; setting `BURROW_DEMO_MODE=off` disables all sample demo data immediately. |
-| **Google Calendar API** (`oauth2.googleapis.com`, `www.googleapis.com`) | `BURROW_CAL_*` | Only when configured to mirror or add events to your Google Calendar. |
-| **Home Assistant / Music Assistant** (Local LAN) | `BURROW_HASS_*`, `BURROW_MUSIC_ASSISTANT_*`, `BURROW_MUSIC_SPEAKERS` | Only when configured to sync local smart-home states, weather, or speakers (live Music Assistant playback routes through Home Assistant speaker entities via `BURROW_HASS_URL` + `BURROW_HASS_TOKEN`). |
-| **Immich** (Local LAN) | `BURROW_IMMICH_*` | Only when configured to pull On-This-Day family photos and faces from your local Immich server. |
+| `BURROW_HOST` / `BURROW_PORT` | `0.0.0.0` / `7780` | Where the server listens. |
+| `BURROW_TZ` | `America/Chicago` | The house's time zone: the day, the clock, birthdays, night hours. |
+| `BURROW_DB` | `var/burrow.sqlite` | The database file. Media and `family.local.json` are looked for beside it. |
+| `BURROW_FAMILY_CONFIG` | — | Path to a roster file, ahead of `family.local.json` and the demo `data/family.json`. |
+| `BURROW_DEMO_MODE` | on when unconfigured | `off` turns every demo provider off at once. |
+| `BURROW_WALL_NETS` | `127.0.0.1,::1` | IPs, CIDR blocks, or `private`/`lan` allowed to make sign-in-free wall writes (note, timers, coin requests, wall event adds, house controls, intercom, voice webhooks) and browse the full photo album. Put your wall screen's address here. |
+| `BURROW_TRUST_PROXY` | `0` | `1` lets `/api/panel` answer behind a LAN reverse proxy. `cf-connecting-ip` is always refused. |
 
-- **Reverse-Proxy & Public-Tunnel Protection (`/api/panel*` → 404)**: `/api/panel` and `/api/panel/*` unconditionally block `cf-connecting-ip` with HTTP `404` and reject reverse-proxy headers (`x-forwarded-for`, `x-real-ip`, `forwarded`, `true-client-ip`) unless `BURROW_TRUST_PROXY=1` is set for a local LAN reverse proxy.
-- **Trusted Wall Subnet Fence (`BURROW_WALL_NETS`)**: All login-free wall writes (Note pad saves, Timers, Burrow Koin requests, Calendar wall adds, Map/Music device controls, and Pat voice webhooks) and full photo album browsing are restricted to source IPs listed in `BURROW_WALL_NETS` (defaulting to loopback `127.0.0.1,::1` when unset, and supporting the `private` / `lan` shorthand for RFC1918 private networks such as `192.168.1.1/24` or `10.0.0.1/8`). See [`SECURITY.md`](SECURITY.md) for details.
+### Names
+
+| Variable | Default | What it does |
+|---|---|---|
+| `BURROW_FAMILY_NAME` | — | **New.** Your surname, shown at the top of every portal page as "The <surname>". Set here, it is fixed; unset, the first parent to sign in is asked, and it can be changed in Settings › Household › Family name. |
+| `BURROW_WALL_TITLE` | `The Burrow` | **New.** The big word at the top left of the wall, up to 12 characters. Also settable as `wallTitle` in the family file. |
+| `BURROW_ASSISTANT_NAME` | `Pat` | **New.** The assistant's name on the dock button and in voice replies: 1 to 8 letters (spaces, apostrophes and hyphens allowed). Also `assistantName` in the family file. |
+| `BURROW_ASSISTANT_ORB` | `classic` | **New.** How the assistant is drawn: `classic` (a gold orb) or `hud`. Also `assistantOrb` in the family file. A worn look pack can bring its own. |
+| `BURROW_HOUSE_NAME` | from family file | The house's name, shown until a family name is set. |
+| `BURROW_COIN_NAME` | `Burrow Koin` | What the reward coin is called. |
+
+### Google Calendar
+
+Mint refresh tokens with `bun tools/calendar-auth.ts` in a local terminal. Which of an account's calendars the house shows is ticked in Settings › The Day › Calendars.
+
+| Variable | What it does |
+|---|---|
+| `BURROW_CAL_CLIENT_ID`, `BURROW_CAL_CLIENT_SECRET` | Your Google OAuth client. |
+| `BURROW_CAL_FAMILY_REFRESH_TOKEN`, `BURROW_CAL_FAMILY_CALENDAR_ID` | The family calendar the house mirrors. |
+| `BURROW_CAL_WORK_REFRESH_TOKEN`, `BURROW_CAL_WORK_CALENDAR_ID`, `BURROW_CAL_WORK_PERSON`, `BURROW_CAL_WORK_LABEL` | An optional second (work) calendar, shown on one person. |
+| `BURROW_CAL_WALL_REFRESH_TOKEN`, `BURROW_CAL_WALL_ACCOUNT` | The key the wall uses to add events, and the account it must belong to. |
+| `BURROW_CAL_POLL_MS` | How often to sync (default 300000). |
+
+### Home Assistant
+
+One URL and token light up THE HOUSE dashboard, the weather and forecast sheet, the intercom, and music playback.
+
+| Variable | What it does |
+|---|---|
+| `BURROW_HASS_URL`, `BURROW_HASS_TOKEN` | Your Home Assistant address and a long-lived access token (Profile › Security). **Changed:** the intercom now finds the Echos itself through these (Alexa Devices `notify.*_announce` entities); there is no intercom variable. |
+| `BURROW_WEATHER_ENTITY` | The weather entity for the header and forecast sheet, e.g. `weather.forecast_home`. |
+| `BURROW_ZONE_MODE_SCRIPT`, `BURROW_ZONE_MODE_LOCK` | Optional Zone Mode chore-timer script and lock. |
+| `BURROW_DINNER_SCRIPT` | Optional script the parents' dinner call runs. |
+
+### Immich
+
+| Variable | What it does |
+|---|---|
+| `BURROW_IMMICH_URL`, `BURROW_IMMICH_KEY` | Your Immich server and an API key: On This Day photos, the ambient screen's photos, and library faces. |
+| `BURROW_PENSIEVE_CACHE`, `BURROW_PENSIEVE_CACHE_MB`, `BURROW_FFMPEG` | Photo cache folder, its size limit (default 2048 MB), and the ffmpeg binary. |
+
+### Music Assistant
+
+| Variable | What it does |
+|---|---|
+| `BURROW_MUSIC_ASSISTANT_URL`, `BURROW_MUSIC_ASSISTANT_TOKEN` | **Changed.** Music Assistant's own address and a long-lived token made in Music Assistant (Settings › Profile). The token is new: Browse and search read Music Assistant's API directly, so every provider it has can be browsed. Read-only; playing still goes through Home Assistant. |
+| `BURROW_MUSIC_ASSISTANT_ENTRY`, `BURROW_MUSIC_ASSISTANT_PROVIDER` | The Music Assistant integration's Home Assistant config entry id, and the provider instance (e.g. `spotify--…`). |
+| `BURROW_MUSIC_SPEAKERS` | **Changed.** Which speakers the wall lists, as JSON (`{"media_player.kitchen_2":"Kitchen"}`), a JSON array or a comma list. With Sonos, list the Sonos entities. Without Sonos (Cast, Echo, AirPlay), list the Music Assistant player entities themselves; each is its own room. |
+
+The music card stays on its demo until Home Assistant is set **and** at least one Music Assistant variable is.
+
+### Voice assistant
+
+| Variable | What it does |
+|---|---|
+| `BURROW_PAT_USERNAME`, `BURROW_PAT_TOKEN_ID` | The guest account and key id (`agent_…`, not the key itself) Home Assistant Assist uses to call the Burrow's voice webhooks. Both blank keeps voice commands off. See [`examples/video-577-pi-and-ha/`](examples/video-577-pi-and-ha/). |
+
+### Backups
+
+| Variable | What it does |
+|---|---|
+| `BURROW_EXPORT`, `BURROW_BACKUP`, `BURROW_MEDIA` | Where `bun run export` writes, where `bun run snapshot` keeps backups, and the media folder (default `var/media`). |
+
+### Removed
+
+Upstream variables this fork no longer reads: `BURROW_ANKI_*`, `BURROW_MAX_REVIEWS`, `BURROW_NEW_PER_DAY`, `BURROW_NEW_VERSES` (the Remembrall); `BURROW_GEMINI_KEY`, `BURROW_OPENAI_KEY`, `BURROW_ANTHROPIC_KEY` (the retired pages' AI features); `BURROW_OWL_SOUND_SCRIPT` (owls); `BURROW_WALL_SATELLITE` (timers are kept by the Burrow now); `BURROW_SONOS_INDEPENDENT_VERIFIED`.
 
 ---
 
-## Useful Commands
+## The modules
+
+| Module | Wall (`/panel`) | Portal (`/`) | Standalone vs. connected |
+|---|---|---|---|
+| **Calendar** (`calendar`) | Today card with face rings, Upcoming events, countdowns, and THE DAY (week and month, PIN or voice event add) | `/calendar`; Settings › The Day | Demo events and local events in SQLite; mirrors Google Calendar with `BURROW_CAL_*`. |
+| **Tasks & Koin** (`tasks`) | Tasks card with progress rings and balances, FAMILY › Tasks and Turns · Koin, Zone Mode, PIN-gated shop | `/tasks`; Settings › Family | Local SQLite with an append-only coin ledger. |
+| **Groceries & Dinner** (`grocery`) | The dinner line and the Dinner this week board | `/grocery` | Local SQLite. |
+| **Photos** (`pensieve`) | On This Day card, Memories album, the ambient screen | `/photos`; faces in Settings › The Day › Photos | Synthetic demo photos; Immich with `BURROW_IMMICH_*`. |
+| **Note board** (`owlery`) | The pinned note and the finger-drawing board | Settings › Home screen › Note board | Local SQLite. |
+| **The House** (`map`) | THE HOUSE dashboard, header weather and forecast, intercom, timers, the look and tap sounds | Settings › The House and The screen | Demo weather; Home Assistant with `BURROW_HASS_*`. |
+| **Music** (`music`) | Music card, Browse and search, Plays in | `/music` | Demo queues; Music Assistant with `BURROW_MUSIC_ASSISTANT_*` and Home Assistant. |
+
+---
+
+## Make it yours with AI (`PROMPTS.md` & `AGENTS.md`)
+
+Open an AI coding agent in this folder and reshape the app around your family:
+
+1. **[`PROMPTS.md`](PROMPTS.md)**: copy-paste prompts that interview you and write your roster to gitignored `data/family.local.json` (so a public fork never commits real children's names, birthdays or PINs), swap integrations, build a new module, mock up a screen first, or wire voice and Home Assistant.
+2. **[`AGENTS.md` / `CLAUDE.md`](AGENTS.md)**: loaded automatically by Claude Code, Codex, Cursor and Antigravity. It teaches the "shared content, per-person state" pattern, the one-entry module contract, the 1920×1080 no-scroll wall rules, and the CSS and React guardrails.
+3. **`bun run verify-custom`**: checks the family file, CSS token rules, `AGENTS.md` and TypeScript.
+
+---
+
+## Optional: the physical wall from Video 577
+
+An iPad on a stand or any browser works. If you want the 27-inch touchscreen and local voice satellite from the original video:
+
+- **[`docs/VIDEO-577-BUILD.md`](docs/VIDEO-577-BUILD.md)**: the hardware walkthrough (Raspberry Pi 5, Waveshare 27" touch monitor, ReSpeaker HAT, PipeWire routing, Chromium kiosk, Linux Voice Assistant).
+- **[`examples/video-577-pi-and-ha/`](examples/video-577-pi-and-ha/)**: the Pi setup scripts and the Home Assistant YAML for the voice webhooks and `script.zone_mode`.
+
+---
+
+## Privacy, network traffic & LAN security
+
+All durable data lives in one SQLite file, and `bun run export` writes readable Markdown and JSON snapshots. There are no analytics, tracking beacons or phone-home calls.
+
+| Destination | Variables | When called |
+|---|---|---|
+| **None** (demo / standalone) | none | No outbound requests. |
+| **Google Calendar** (`oauth2.googleapis.com`, `www.googleapis.com`) | `BURROW_CAL_*` | Only to mirror calendars or add wall events. |
+| **Home Assistant** (LAN) | `BURROW_HASS_*` | THE HOUSE, weather, intercom announcements, music playback. |
+| **Music Assistant** (LAN) | `BURROW_MUSIC_ASSISTANT_*` | Browse and search, read-only. |
+| **Immich** (LAN) | `BURROW_IMMICH_*` | Photos and faces. |
+
+- `/api/panel` and `/api/panel/*` refuse `cf-connecting-ip` with a 404, and refuse other proxy headers unless `BURROW_TRUST_PROXY=1`.
+- Sign-in-free wall writes, house commands, intercom calls and full album browsing are limited to `BURROW_WALL_NETS`. See [`SECURITY.md`](SECURITY.md).
+
+---
+
+## Useful commands
 
 ```bash
-bun start                        # Start the server on http://0.0.0.0:7780
-bun run dev                      # Start with hot reload
-bun run build                    # Build the React client (client/dist)
-bun run seed                     # Seed initial database from data/family.local.json or data/family.json
-bun run reset-family --yes       # Checkpoint WAL, archive var/burrow.sqlite, and reseed cleanly
-bun run verify-custom            # Validate family config, Map rooms/SVGs, CSS tokens, AGENTS.md, and TypeScript
-bunx tsc --noEmit                # Typecheck server, client, shared, and tools
-bun test                         # Run the test suite
-bun run export                   # Export all durable tables to human-readable Markdown/JSON
-bun run restore-drill            # Rebuild a fresh DB from export/ and verify every table matches
-bun run roundtrip                # Prove export -> restore -> export is byte-identical
+bun start                        # start the server on http://0.0.0.0:7780
+bun run dev                      # start with hot reload
+bun run build                    # build the React client (client/dist)
+bun run seed                     # seed from data/family.local.json or data/family.json
+bun run reset-family --yes       # checkpoint WAL, archive var/burrow.sqlite, reseed
+bun run verify-custom            # check the family file, CSS tokens, AGENTS.md and TypeScript
+bunx tsc --noEmit                # typecheck
+bun test                         # run the test suite
+bun run export                   # export every durable table to Markdown/JSON
+bun run restore-drill            # rebuild a fresh DB from export/ and check every table
+bun run roundtrip                # prove export -> restore -> export is byte-identical
 ```
 
 ---
 
 ## License
 
-Released under the **[MIT License](LICENSE)** (`Copyright (c) 2026 NetworkChuck`). Fork it, point your AI at [`PROMPTS.md`](PROMPTS.md) (which writes your personal family roster to gitignored `data/family.local.json`), and make it your family's own.
+Released under the **[MIT License](LICENSE)** (`Copyright (c) 2026 NetworkChuck`). Fork it, point your AI at [`PROMPTS.md`](PROMPTS.md), and make it your family's own.
