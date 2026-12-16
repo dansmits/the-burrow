@@ -333,6 +333,7 @@ describe('the Perch letter half and schema', () => {
       'map_intercom_setup',
       'map_look',
       'map_look_packs',
+      'map_tap_sounds',
       'media',
       'module_grants',
       'music_hearts',

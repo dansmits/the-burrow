@@ -25,6 +25,7 @@ import * as note from './NoteSection.tsx';
 import * as theme from './ThemeSection.tsx';
 import * as house from './HouseSection.tsx';
 import * as intercom from './IntercomSection.tsx';
+import * as sounds from './TapSoundsSection.tsx';
 
 /** What every section is handed: the signed-in parent and the app's navigation. */
 export type WallSettingsSectionProps = { me: Person; go: (href: string) => void };
@@ -64,6 +65,7 @@ export const WALL_SETTINGS_SECTIONS: readonly WallSettingsSection[] = [
   { id: 'intercom', label: 'Intercom', hint: 'Which Echos the wall can call', group: 'wall', lane: 'I', ready: intercom.READY, Section: intercom.IntercomSection },
   { id: 'faces', label: 'Faces', hint: 'Faces from the photo library', group: 'wall', lane: 'C', ready: faces.READY, Section: faces.FacesSection },
   { id: 'theme', label: 'Theme', hint: 'The look of the wall and every portal', group: 'itself', lane: 'T', ready: theme.READY, Section: theme.ThemeSection },
+  { id: 'sounds', label: 'Tap sounds', hint: 'A sound when a wall button is pressed', group: 'itself', lane: 'S', ready: sounds.READY, Section: sounds.TapSoundsSection },
   { id: 'night', label: 'Night hours', hint: 'When the wall dims each night', group: 'itself', lane: 'F', ready: night.READY, Section: night.NightHoursSection },
   { id: 'calendar', label: 'Adding events at the wall', hint: 'Let family PINs add calendar events', group: 'itself', lane: 'H', ready: calendar.READY, Section: calendar.CalendarSection },
 ];
