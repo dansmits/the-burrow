@@ -11,7 +11,8 @@
 import { TIMER_LENGTHS, TIMER_NAME_CHOICES, TYPED_MAX_MINUTES } from './presets.ts';
 import { heyAssistant } from '../../assistant.ts';
 
-export type TimerProblem = 'not_set_up' | 'house' | 'too_many' | 'away' | 'failed';
+/** `house`: Home Assistant answered and said no. `unreachable`: the server could not reach Home Assistant at all. */
+export type TimerProblem = 'not_set_up' | 'house' | 'unreachable' | 'too_many' | 'away' | 'failed';
 
 export type TimerSheetState = {
   open: boolean;
@@ -82,7 +83,8 @@ export function problemOf(status: number | null, reason: unknown): TimerProblem 
   if (status === 404) return 'away';
   if (reason === 'not_set_up') return 'not_set_up';
   if (reason === 'too_many') return 'too_many';
-  if (reason === 'house_said_no' || reason === 'house_unreachable') return 'house';
+  if (reason === 'house_said_no') return 'house';
+  if (reason === 'house_unreachable') return 'unreachable';
   return 'failed';
 }
 
@@ -92,7 +94,8 @@ export function problemWords(problem: TimerProblem): string {
     case 'not_set_up': return `Timers by touch are not set up yet. Say “${heyAssistant()}, set a timer”.`;
     case 'away': return `Timers by touch work at home only. Say “${heyAssistant()}, set a timer”.`;
     case 'too_many': return 'That is a lot of timers at once. Wait a moment and try again.';
-    case 'house': return `The house did not start it. Try again, or say “${heyAssistant()}, set a timer”.`;
+    case 'house': return `Home Assistant would not start it on the wall’s speaker. Say “${heyAssistant()}, set a timer”.`;
+    case 'unreachable': return `The wall could not reach Home Assistant. Try again, or say “${heyAssistant()}, set a timer”.`;
     case 'failed': return `That did not go through. Try again, or say “${heyAssistant()}, set a timer”.`;
   }
 }
