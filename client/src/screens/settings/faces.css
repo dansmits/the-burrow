@@ -93,9 +93,10 @@
 /* Screen 8: the preview and the faces the library knows. */
 .wsf-preview { display: flex; align-items: center; gap: 14px; }
 .wsf-preview > div { flex: 1; min-width: 0; }
-.wsf-preview span { display: block; font-size: 20px; color: var(--ink-2); }
-.wsf-preview time { display: block; font-size: 22px; color: var(--gold-ink); }
-.wsf-preview b { display: block; font-size: 24px; font-weight: 600; line-height: 1.15; }
+/* The words beside the ring only: the ring's own letter is a <b> too, and must keep its centred grid. */
+.wsf-preview > div span { display: block; font-size: 20px; color: var(--ink-2); }
+.wsf-preview > div time { display: block; font-size: 22px; color: var(--gold-ink); }
+.wsf-preview > div b { display: block; font-size: 24px; font-weight: 600; line-height: 1.15; }
 .wsf-library { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .wsf-library button {
   appearance: none; display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 64px; margin: 0; padding: 6px 2px 4px;
