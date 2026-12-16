@@ -24,6 +24,7 @@ import * as calendar from './CalendarSection.tsx';
 import * as note from './NoteSection.tsx';
 import * as theme from './ThemeSection.tsx';
 import * as house from './HouseSection.tsx';
+import * as intercom from './IntercomSection.tsx';
 
 /** What every section is handed: the signed-in parent and the app's navigation. */
 export type WallSettingsSectionProps = { me: Person; go: (href: string) => void };
@@ -60,6 +61,7 @@ export const WALL_SETTINGS_SECTIONS: readonly WallSettingsSection[] = [
   { id: 'countdowns', label: 'Countdowns', hint: 'Count down to anything coming', group: 'wall', lane: 'D4', ready: countdowns.READY, Section: countdowns.CountdownsSection },
   { id: 'note', label: 'The note', hint: "The family's note on the kitchen wall", group: 'wall', lane: 'E', ready: note.READY, Section: note.NoteSection },
   { id: 'house', label: 'The House', hint: 'Cameras, lights and controls on the wall', group: 'wall', lane: 'H2', ready: house.READY, Section: house.HouseSection },
+  { id: 'intercom', label: 'Intercom', hint: 'Which Echos the wall can call', group: 'wall', lane: 'I', ready: intercom.READY, Section: intercom.IntercomSection },
   { id: 'faces', label: 'Faces', hint: 'Faces from the photo library', group: 'wall', lane: 'C', ready: faces.READY, Section: faces.FacesSection },
   { id: 'theme', label: 'Theme', hint: 'The look of the wall and every portal', group: 'itself', lane: 'T', ready: theme.READY, Section: theme.ThemeSection },
   { id: 'night', label: 'Night hours', hint: 'When the wall dims each night', group: 'itself', lane: 'F', ready: night.READY, Section: night.NightHoursSection },

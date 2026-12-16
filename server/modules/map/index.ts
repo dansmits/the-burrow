@@ -17,7 +17,7 @@ import * as timerStart from './timer-start.ts';
 import * as weather from './weather.ts';
 import { exportHouse, HOUSE_MIGRATION, housePanelApi, houseRoutes, restoreHouse } from './house.ts';
 import { dinnerControl, dinnerRoute } from './dinner.ts';
-import { intercomPanelApi } from './intercom.ts';
+import { exportIntercom, INTERCOM_MIGRATION, intercomPanelApi, intercomRoutes, restoreIntercom } from './intercom.ts';
 
 /**
  * THE HOUSE: the module that holds what the household shares about its home,
@@ -68,13 +68,14 @@ DROP TABLE IF EXISTS map_oath;`,
 };
 
 function exportHouseModule(db: DB): ExportFile[] {
-  return [...exportLook(db), ...exportPacks(db), ...exportHouse(db)];
+  return [...exportLook(db), ...exportPacks(db), ...exportHouse(db), ...exportIntercom(db)];
 }
 
 function restoreHouseModule(db: DB, files: readonly ExportFile[]): void {
   restoreLook(db, files);
   restorePacks(db, files);
   restoreHouse(db, files);
+  restoreIntercom(db, files);
 }
 
 async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
@@ -84,7 +85,7 @@ async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
     panelActor: PANEL_ACTOR,
   });
   if (house) return house;
-  // The intercom (intercom.ts): the wall's own addresses only, and only while BURROW_INTERCOM_ROOMS names rooms.
+  // The intercom (intercom.ts): the wall's own addresses only, and only while a found Echo is on it.
   const intercom = await intercomPanelApi(ctx, {
     homeAssistant,
     wallAllowed: (c) => inNets(c.ip || '127.0.0.1', wallNets() ?? '127.0.0.1,::1'),
@@ -115,6 +116,7 @@ export const map: BurrowModule = {
       name: 'map/016_look_packs.sql',
       sql: readFileSync(join(import.meta.dir, 'migrations', '016_look_packs.sql'), 'utf8'),
     },
+    INTERCOM_MIGRATION,
   ],
 
   // The house's look (Wall settings → Theme) is the season every surface wears.
@@ -132,6 +134,7 @@ export const map: BurrowModule = {
     ...lookRoutes,
     ...lookPackRoutes,
     ...houseRoutes({ homeAssistant }),
+    ...intercomRoutes({ homeAssistant }),
   ],
 
   widget: (_ctx: ViewCtx) => ({ quiet: true }),
