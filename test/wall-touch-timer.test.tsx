@@ -374,6 +374,12 @@ describe('the wall route: fenced, checked, and one request to the house', () => 
     away.app.db.close(); no.app.db.close();
   });
 
+  test("Home Assistant's refusal is put in words for the server log", () => {
+    expect(door.refusalWords({ response_type: 'error', data: { code: 'failed_to_handle' }, speech: { plain: { speech: 'Device does not support timers: device_id=abc' } } }))
+      .toBe('failed_to_handle: Device does not support timers: device_id=abc');
+    expect(door.refusalWords('nope')).toBe('an answer that was not JSON');
+  });
+
   test('server/ha.ts ALLOWED_SERVICES stays closed to timer, intent and conversation services', () => {
     const ha = source('server/ha.ts');
     const allowed = ha.slice(ha.indexOf('const ALLOWED_SERVICES'), ha.indexOf(']);', ha.indexOf('const ALLOWED_SERVICES')));
@@ -449,8 +455,9 @@ describe('start: at most three taps (ISC-95)', () => {
     expect(problemOf(503, 'not_set_up')).toBe('not_set_up');
     expect(problemOf(429, 'too_many')).toBe('too_many');
     expect(problemOf(502, 'house_said_no')).toBe('house');
+    expect(problemOf(502, 'house_unreachable')).toBe('unreachable');
     expect(problemOf(null, undefined)).toBe('failed');
-    for (const problem of ['not_set_up', 'away', 'house', 'failed'] as const) expect(problemWords(problem)).toContain('Hey Pat, set a timer');
+    for (const problem of ['not_set_up', 'away', 'house', 'unreachable', 'failed'] as const) expect(problemWords(problem)).toContain('Hey Pat, set a timer');
     // A late answer to a sheet already closed changes nothing.
     expect(timerAnswer(CLOSED, { kind: 'answer', ok: true })).toBe(CLOSED);
   });

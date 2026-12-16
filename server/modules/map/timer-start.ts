@@ -183,6 +183,18 @@ export function intentAnswered(answer: unknown): boolean {
   return typeof speech !== 'string' || speech.trim() === '';
 }
 
+/**
+ * Home Assistant's own words for a refusal, for the server log: its error code and speech, cut short. "Device does not
+ * support timers" here means `BURROW_WALL_SATELLITE` is not a voice satellite that is connected and taking timers.
+ */
+export function refusalWords(answer: unknown): string {
+  if (!isRecord(answer)) return 'an answer that was not JSON';
+  const data = isRecord(answer.data) ? answer.data : {};
+  const code = typeof data.code === 'string' ? data.code : String(answer.response_type ?? 'unknown');
+  const speech = isRecord(answer.speech) && isRecord(answer.speech.plain) && typeof answer.speech.plain.speech === 'string' ? answer.speech.plain.speech : '';
+  return `${code}${speech ? `: ${speech}` : ''}`.slice(0, 300);
+}
+
 // ---------------------------------------------------------------- the wall route
 
 /** Sends one checked body to the house and hands back its answer; throws when the house cannot be reached. */
@@ -276,10 +288,15 @@ export function createTimerStartApi(deps: TimerStartDeps): (ctx: PanelApiCtx) =>
     let reply: unknown;
     try {
       reply = await send(built.body, AbortSignal.timeout(TIMER_SEND_MS));
-    } catch {
+    } catch (error) {
+      // The server log, not the audit row, says why: so a parent reading `journalctl` can tell a wrong address or token
+      // from a satellite that takes no timers. Never the timer's name.
+      console.warn(`[timers] Home Assistant could not be reached for ${built.body.name}: ${error instanceof Error ? error.message : String(error)}`);
       return settle('house_unreachable');
     }
-    return settle(intentAnswered(reply) ? (isCancel ? 'cancelled' : 'started') : 'house_said_no');
+    if (intentAnswered(reply)) return settle(isCancel ? 'cancelled' : 'started');
+    console.warn(`[timers] Home Assistant refused ${built.body.name} on device ${built.body.device_id}: ${refusalWords(reply)}`);
+    return settle('house_said_no');
   };
 }
 
