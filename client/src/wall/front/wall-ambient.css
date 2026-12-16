@@ -34,11 +34,14 @@
     linear-gradient(160deg, var(--bg), var(--bg-2));
 }
 
-/* Two scrims, so the words always stand on a dark band however bright the photograph. */
+/* Three scrims, so the words always stand on a dark band however bright the photograph: the foot (clock,
+   date, caption), the top-right corner (the weather, whose second line sits lower than the top band reaches),
+   and a light band along the top (the hint). */
 .wall-amb-scrim {
   position: absolute; inset: 0; pointer-events: none;
   background:
     linear-gradient(to top, color-mix(in srgb, var(--bg-2) 88%, transparent) 0, color-mix(in srgb, var(--bg-2) 55%, transparent) 300px, transparent 540px),
+    radial-gradient(ellipse 820px 320px at 100% 0, color-mix(in srgb, var(--bg-2) 94%, transparent) 0, color-mix(in srgb, var(--bg-2) 80%, transparent) 55%, transparent 100%),
     linear-gradient(to bottom, color-mix(in srgb, var(--bg-2) 70%, transparent) 0, transparent 200px);
 }
 .wall-amb-frame { position: absolute; inset: 0; pointer-events: none; }
