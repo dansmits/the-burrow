@@ -135,6 +135,16 @@ describe('the person mark everywhere else the wall shows a person (ISC-10)', () 
     expect(renderToStaticMarkup(ring)).toBe('<i>C</i>');
   });
 
+  test('as a row\'s avatar: a gold ring with their letter in place of the glyph', () => {
+    const avatar = createElement(PersonMark, { shape: 'avatar', id: 'u-cora', glyph: 'x' });
+    expect(withFaces([CORA], avatar)).toBe('<span class="wall-kring" data-size="avatar" data-face="letter" role="img" aria-label="Cora"><b aria-hidden="true">C</b></span>');
+    expect(renderToStaticMarkup(avatar)).toBe('<div class="avatar" aria-hidden="true">x</div>');
+    // With a face chosen: the same gold ring, her face drawn in it.
+    const face = withFaces([{ ...CORA, face: '/x?v=2' }], avatar);
+    expect(face).toContain('<span class="wall-kring" data-size="avatar" data-face="photo"><span class="wall-kring-pic" role="img" aria-label="Cora"><img class="wall-person-face" data-person-face="" src="/x?v=2"');
+    expect(face).not.toContain('class="avatar"');
+  });
+
   test('a face that will not load is put away: the mark draws the letter it drew before a face was chosen', () => {
     const mark = source('client/src/wall/people/PersonMark.tsx');
     expect(mark).toContain('onError={() => setFailed(face)}');

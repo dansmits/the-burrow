@@ -108,6 +108,8 @@ export type WallShop = {
   /** Her requests answered in the last seven days, newest first, at most six. */
   answered: ShopAnswered[];
   most_waiting: number;
+  /** The item she is saving for (koin-goals.ts), while it is in the shop. */
+  goal: string | null;
   /** Each item: whether she can ask for it now, how many more she needs, and whether she has asked already. */
   items: (ShopItem & { can: boolean; more: number; asked: boolean })[];
 };
@@ -124,6 +126,8 @@ export function wallShop(db: DB, user: string, at = Date.now()): WallShop {
   const full = waiting.length >= SHOP_MOST_WAITING;
   return {
     user_id: user, balance, most_waiting: SHOP_MOST_WAITING, answered,
+    // Read here, not through koin-goals.ts, which reads the shop: the goal while its item is still in the shop.
+    goal: db.query<{ item_id: string }, [string]>('SELECT g.item_id FROM tasks_koin_goals g JOIN tasks_koin_items i ON i.id = g.item_id WHERE g.user_id = ? AND i.archived_at IS NULL').get(user)?.item_id ?? null,
     waiting: waiting.map((h) => ({ seq: h.seq, item_id: h.item_id, item_name: h.item_name, price: -h.amount, at: h.at })),
     items: shopItems(db).map((item) => ({ ...item, can: !full && balance >= item.price, more: Math.max(0, item.price - balance), asked: waiting.some((h) => h.item_id === item.id) })),
   };

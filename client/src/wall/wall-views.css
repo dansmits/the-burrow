@@ -157,23 +157,9 @@
   user-select: text;
 }
 
-/* FAMILY: the tasks board fills the body; the second page splits the Remembrall from typing and the Telly. */
+/* FAMILY: the tasks board fills the body; the second page is TURNS · KOIN (family-turns-koin.css). */
 .wall-family { position: absolute; inset: 0; display: flex; flex-direction: column; }
 .wall-family-tasks { display: flex; flex-direction: column; }
-.wall-family-more {
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  gap: 28px;
-}
-.wall-family-side {
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 28px;
-  min-height: 0;
-  min-width: 0;
-}
-/* 24 px, so 20.4 px drawn at the pane's floor zoom of 0.85 (ISC-3). */
-/* The word after a count ("3 due"): app.css's `.panel .num small` draws it at 20 px, 17 at the floor. */
 
 /* The tasks board hosted in the door's box, as /panel/tasks draws it in a page (tasks.css .tasks-wall-page). */
 .tasks-wall-hosted { display: flex; flex-direction: column; flex: 1; min-height: 0; color: var(--on-bg); }
@@ -333,7 +319,6 @@
 .wall-view .wall-pane .bread-panel .label,
 .wall-view .wall-pane .bread-panel .bread-panel-day,
 .wall-view .wall-pane .bread-panel .bread-panel-paused { font-size: 24px; }
-/* A voice letter's line sits on the letter's cream card, so it takes the card's ink scale, not the ground's. */
 /* Behind FAMILY the same way: the Telly's heading (19 px from the old page's `.panel` rule) and a
    screen's minutes left (18 px). */
 .wall-view .wall-pane .telly-panel h2,

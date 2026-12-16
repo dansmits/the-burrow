@@ -107,6 +107,8 @@
 .koin-items { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 16px; flex: 1 1 auto; min-height: 0; margin: 16px 0 0; padding: 0; }
 .koin-item { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; min-height: 0; padding: 14px 12px; border: 2px solid var(--surface-3); border-radius: 12px; background: var(--surface-2); text-align: center; }
 .koin-item[data-asked="true"] { border: 4px solid var(--gold-ink); }
+.koin-item[data-goal="true"] { border: 4px solid var(--accent); }
+.koin-goal-state { color: var(--accent-ink); }
 .koin-item-pic { flex: none; width: 104px; height: 104px; border-radius: 50%; }
 .koin-item > b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 28px; }
 .koin-item-price { display: inline-flex; align-items: center; gap: 8px; font-size: 32px; font-weight: 700; color: var(--gold-ink); font-variant-numeric: lining-nums tabular-nums; }

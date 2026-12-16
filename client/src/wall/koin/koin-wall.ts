@@ -111,6 +111,8 @@ export type WallShop = {
   waiting: { seq: number; item_id: string; item_name: string; price: number; at: string }[];
   answered: { seq: number; item_name: string; price: number; outcome: ShopOutcome; by: string | null; at: string }[];
   items: WallShopItem[];
+  /** The thing she is saving for (FAMILY's second page shows it); absent from an older server. */
+  goal?: string | null;
 };
 export type AskAnswer = { state: 'asked' | 'already' | 'cannot_afford' | 'three_waiting' | 'not_in_shop' | 'price_changed' | 'name_changed'; balance: number; more?: number; seq?: number; price?: number; name?: string; shop: WallShop };
 

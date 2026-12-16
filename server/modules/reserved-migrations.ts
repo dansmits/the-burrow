@@ -27,4 +27,5 @@ export const RESERVED_MIGRATIONS = {
   'owlery/004_note.sql': 'lane E: the note board (F6)',
   'tasks/004_pin_wait.sql': 'held: the PIN wait (ISC-125), until Alex decides how it behaves',
   'tasks/005_koin.sql': 'lane G: Burrow Koin (F9)',
+  'tasks/006_koin_goals.sql': 'feat/family-turns-koin: the one thing each child is saving for',
 } as const;
