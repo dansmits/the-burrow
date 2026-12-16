@@ -11,10 +11,11 @@
  * Made-up nicknames and the fixture's invented library only.
  */
 import { afterEach, describe, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '../server/app.ts';
+import { storeMedia } from '../server/media.ts';
 import { openDb } from '../server/db.ts';
 import { writeExport } from '../server/export.ts';
 import { allMigrations } from '../server/modules/index.ts';
@@ -109,14 +110,15 @@ const name = (h: Awaited<ReturnType<typeof house>>, who: string, names: unknown,
   h.call(`${P}/faces/${h.ids[who]}/names`, as, { method: 'PUT', body: { names } });
 
 describe('the lane is on, through the seams the foundation cut', () => {
-  test('its migration takes the name held for it, and its table holds ids and names only', async () => {
+  test('its migrations take the names held for them, and its table holds ids, a character and names only', async () => {
     expect(faces.READY).toBe(true);
-    expect(faces.MIGRATIONS.map((m) => m.name)).toEqual(['pensieve/002_faces.sql']);
+    expect(faces.MIGRATIONS.map((m) => m.name)).toEqual(['pensieve/002_faces.sql', 'pensieve/005_face_kinds.sql']);
     expect(Object.keys(RESERVED_MIGRATIONS)).toContain('pensieve/002_faces.sql');
-    expect(pensieve.migrations.map((m) => m.name)).toContain('pensieve/002_faces.sql');
+    expect(Object.keys(RESERVED_MIGRATIONS)).toContain('pensieve/005_face_kinds.sql');
+    expect(pensieve.migrations.map((m) => m.name)).toContain('pensieve/005_face_kinds.sql');
     const h = await house();
     const columns = h.db.query<{ name: string }, []>('SELECT name FROM pragma_table_info(\'pensieve_faces\')').all().map((c) => c.name);
-    expect(columns).toEqual(['user_id', 'person_id', 'names']);
+    expect(columns).toEqual(['user_id', 'person_id', 'media_id', 'asset_id', 'character', 'tint', 'names']);
   });
 
   test('the table refuses a row that says nothing, a face that is no library id, and a names value that is no list', async () => {
@@ -141,7 +143,7 @@ describe('a parent chooses or clears a face on a phone (ISC-11)', () => {
     expect(body.people.map((p: { id: string }) => p.id)).toEqual(['Alex', 'Sam', 'Maya', 'Leo', 'Nora', 'Eli'].map(userId));
     expect(body.people.every((p: { photo: unknown; face: unknown }) => p.photo === null && p.face === null)).toBe(true);
     expect(body.people.find((p: { id: string }) => p.id === h.ids.guest)).toBeUndefined();
-    expect(body.people[4]).toEqual({ id: h.ids.Nora, name: 'Nora', names: ['Nora'], first_name_only: true, photo: null, face: null });
+    expect(body.people[4]).toEqual({ id: h.ids.Nora, name: 'Nora', names: ['Nora'], first_name_only: true, way: 'letter', photo: null, asset: null, character: null, tint: null, face: null });
     // Named, unhidden people only: the hidden and the unnamed are not choices.
     expect(body.library.map((f: { id: string }) => f.id).sort()).toEqual([PEOPLE.nora.id, PEOPLE.maya.id].sort());
     expect(body.library_connected).toBe(true);
@@ -167,11 +169,12 @@ describe('a parent chooses or clears a face on a phone (ISC-11)', () => {
     const first = await choose(h, 'Nora', PEOPLE.nora.id);
     expect(first.status).toBe(200);
     const nora = () => first.body.people.find((p: { id: string }) => p.id === h.ids.Nora);
-    expect(nora()).toMatchObject({ photo: PEOPLE.nora.id, face: `${P}/person/${PEOPLE.nora.id}/face` });
+    expect(nora()).toMatchObject({ way: 'library', photo: PEOPLE.nora.id });
+    expect(nora().face).toMatch(new RegExp(`^${P}/person/${PEOPLE.nora.id}/face\\?v=[0-9a-z]+$`));
     const changed = await choose(h, 'Nora', PEOPLE.maya.id, 'Alex');
     expect(changed.body.people.find((p: { id: string }) => p.id === h.ids.Nora).photo).toBe(PEOPLE.maya.id);
     const cleared = await choose(h, 'Nora', null);
-    expect(cleared.body.people.find((p: { id: string }) => p.id === h.ids.Nora)).toMatchObject({ photo: null, face: null });
+    expect(cleared.body.people.find((p: { id: string }) => p.id === h.ids.Nora)).toMatchObject({ way: 'letter', photo: null, face: null });
     // A cleared face with no listed names leaves no row behind.
     expect(h.db.query('SELECT COUNT(*) AS n FROM pensieve_faces').get()).toEqual({ n: 0 });
     const audits = h.db.query<{ action: string; target: string; meta: string }, []>(
@@ -292,7 +295,8 @@ describe('the wall\'s panel carries the family (ISC-10, ISC-12)', () => {
     expect(before.people[0]).toEqual({ id: h.ids.Alex, name: 'Alex', names: ['Alex'], face: null });
     await choose(h, 'Nora', PEOPLE.nora.id);
     const after = (await h.panel()).people.find((p: { id: string }) => p.id === h.ids.Nora);
-    expect(after.face).toBe(`${WALL}/face/${h.ids.Nora}?v=${PEOPLE.nora.id.slice(0, 8)}`);
+    // `v` names the face and the hour the Burrow last asked Immich for it, so a face changed there reaches a browser that kept the old one.
+    expect(after.face).toMatch(new RegExp(`^${WALL}/face/${h.ids.Nora}\\?v=${PEOPLE.nora.id.slice(0, 8)}-[0-9a-z]+$`));
     // A face the library has since stopped knowing is no face: the wall shows her letter.
     h.db.query("UPDATE pensieve_sync SET payload = '[]' WHERE kind = 'people'").run();
     expect((await h.panel()).people.find((p: { id: string }) => p.id === h.ids.Nora).face).toBeNull();
@@ -422,5 +426,143 @@ describe('the restore drill reads the faces table column by column', () => {
     expect(named, 'both changed rows are named').toHaveLength(2);
     restored.query('DELETE FROM pensieve_faces WHERE user_id = ?').run(userId('Eli'));
     expect(contentDifferences(live, restored).filter((line) => line.startsWith('pensieve_faces')).length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('five ways to wear a face (feat/faces-five-ways)', () => {
+  const wear = (h: Awaited<ReturnType<typeof house>>, who: string, face: unknown, as = 'Sam') =>
+    h.call(`${P}/faces/${h.ids[who]}/face`, as, { method: 'PUT', body: { face } });
+  const keep = async (h: Awaited<ReturnType<typeof house>>, bytes: Uint8Array = JPEG) =>
+    (await storeMedia(h.db, new File([bytes as Uint8Array<ArrayBuffer>], 'face.jpg'), h.ids.Sam!)).id;
+  const ASSET = 'abcdef01-2345-4678-89ab-cdef01234567';
+
+  test('a kept picture: an upload or a photo\'s crop, served to the family and to the wall at home, and to no guest', async () => {
+    const h = await house();
+    const media = await keep(h);
+    const up = await wear(h, 'Nora', { kind: 'picture', media, asset: null });
+    expect(up.status).toBe(200);
+    const nora = () => up.body.people.find((p: { id: string }) => p.id === h.ids.Nora);
+    expect(nora()).toMatchObject({ way: 'upload', photo: null, asset: null, character: null, tint: null, face: `${P}/faces/${h.ids.Nora}/picture?v=${media.slice(0, 12)}` });
+    expect((await h.call(nora().face, null)).status).not.toBe(200); // no session, no picture
+    const signedIn = await h.call(nora().face, 'Maya');
+    expect(signedIn.status).toBe(200);
+    expect((await h.call(nora().face, 'guest')).status).toBe(403);
+    expect((await h.call(`/api/media/${media}`, 'Maya')).status).toBe(200);
+    expect((await h.call(`/api/media/${media}`, 'guest')).status).toBe(403);
+    const src = (await h.panel()).people.find((p: { id: string }) => p.id === h.ids.Nora).face as string;
+    expect(src).toBe(`${WALL}/face/${h.ids.Nora}?v=${media.slice(0, 12)}`);
+    const home = await h.wall(src, HOUSE);
+    expect(home.status).toBe(200);
+    expect(new Uint8Array(await home.arrayBuffer())).toEqual(JPEG);
+    expect((await h.wall(src, STUDIO)).status).toBe(404);
+    // A photo's crop names the photo it was cut from.
+    const photo = await wear(h, 'Nora', { kind: 'picture', media, asset: ASSET });
+    expect(photo.body.people.find((p: { id: string }) => p.id === h.ids.Nora)).toMatchObject({ way: 'photo', asset: ASSET });
+    const audits = h.db.query<{ meta: string }, []>("SELECT meta FROM audit_log WHERE action = 'pensieve.face.chosen'").all();
+    expect(audits.map((row) => JSON.parse(row.meta).way)).toEqual(['upload', 'photo']);
+  });
+
+  test('a character on a tint: the wall gets the picture the Burrow ships and the tint, and every listed character has its picture', async () => {
+    const h = await house();
+    const chosen = await wear(h, 'Eli', { kind: 'character', character: 'fox', tint: 'gold' });
+    expect(chosen.status).toBe(200);
+    expect(chosen.body.people.find((p: { id: string }) => p.id === h.ids.Eli)).toMatchObject({ way: 'character', character: 'fox', tint: 'gold', face: '/faces/fox.svg' });
+    expect(chosen.body.characters).toHaveLength(32);
+    expect(chosen.body.tints).toEqual(['sky', 'cream', 'gold', 'paper']);
+    expect((await h.panel()).people.find((p: { id: string }) => p.id === h.ids.Eli)).toMatchObject({ face: '/faces/fox.svg', tint: 'gold' });
+    // No other person's panel row carries a tint.
+    expect((await h.panel()).people.filter((p: { tint?: string }) => 'tint' in p)).toHaveLength(1);
+    const folder = readdirSync(join(import.meta.dir, '../client/public/faces')).filter((f) => f.endsWith('.svg')).map((f) => f.slice(0, -4)).sort();
+    expect(folder).toEqual(faces.CHARACTERS.map((c) => c.key).sort());
+    for (const file of folder) expect(readFileSync(join(import.meta.dir, `../client/public/faces/${file}.svg`), 'utf8')).not.toMatch(/<script|href|\son[a-z]+=/i);
+  });
+
+  test('only the shapes the page sends, naming something the Burrow has; one way at a time', async () => {
+    const h = await house();
+    const media = await keep(h);
+    for (const face of [
+      { kind: 'character', character: 'kraken', tint: 'sky' },
+      { kind: 'character', character: 'fox', tint: 'pink' },
+      { kind: 'character', character: 'fox' },
+      { kind: 'picture', media: 'f'.repeat(64), asset: null },
+      { kind: 'picture', media, asset: 'not-a-photo' },
+      { kind: 'picture', media },
+      { kind: 'library', personId: PEOPLE.hidden.id },
+      { kind: 'sticker' },
+      'fox',
+    ]) expect((await wear(h, 'Nora', face)).status, JSON.stringify(face)).toBe(400);
+    expect((await h.call(`${P}/faces/${h.ids.Nora}/face`, 'Sam', { method: 'PUT', body: { face: null, extra: 1 } })).status).toBe(400);
+    for (const who of ['Maya', 'guest']) expect((await wear(h, 'Nora', null, who)).status, who).toBe(403);
+    expect(h.db.query('SELECT COUNT(*) AS n FROM pensieve_faces').get()).toEqual({ n: 0 });
+    // The table itself holds one way at a time.
+    expect(() => h.db.query('INSERT INTO pensieve_faces (user_id, person_id, character, tint) VALUES (?, ?, ?, ?)').run(h.ids.Nora!, PEOPLE.nora.id, 'fox', 'sky')).toThrow(/CHECK/);
+    expect(() => h.db.query('INSERT INTO pensieve_faces (user_id, character) VALUES (?, ?)').run(h.ids.Nora!, 'fox')).toThrow(/CHECK/);
+    expect(() => h.db.query('INSERT INTO pensieve_faces (user_id, asset_id) VALUES (?, ?)').run(h.ids.Nora!, ASSET)).toThrow(/CHECK/);
+  });
+
+  test('moving from a kept picture to another way forgets its media row; the letter clears it all', async () => {
+    const h = await house();
+    const media = await keep(h);
+    await wear(h, 'Nora', { kind: 'picture', media, asset: null });
+    await wear(h, 'Nora', { kind: 'character', character: 'owl', tint: 'sky' });
+    expect(h.db.query('SELECT COUNT(*) AS n FROM media WHERE id = ?').get(media)).toEqual({ n: 0 });
+    const cleared = await wear(h, 'Nora', null);
+    expect(cleared.body.people.find((p: { id: string }) => p.id === h.ids.Nora)).toMatchObject({ way: 'letter', face: null });
+    expect(h.db.query('SELECT COUNT(*) AS n FROM pensieve_faces').get()).toEqual({ n: 0 });
+  });
+
+  test('a library face is asked of Immich again once the kept one is an hour old, and the last one stands when Immich is down', async () => {
+    const h = await house();
+    await choose(h, 'Nora', PEOPLE.nora.id);
+    const src = (await h.panel()).people.find((p: { id: string }) => p.id === h.ids.Nora).face as string;
+    const asks = () => h.fake.seen.filter((s) => s.path === `/api/people/${PEOPLE.nora.id}/thumbnail`).length;
+    expect((await h.wall(src, HOUSE)).status).toBe(200);
+    expect((await h.wall(src, HOUSE)).status).toBe(200);
+    expect(asks()).toBe(1);
+    const kept = join(process.env.BURROW_PENSIEVE_CACHE!, `face-${PEOPLE.nora.id}`);
+    const old = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    utimesSync(kept, old, old);
+    const again = await h.wall(src, HOUSE);
+    expect(again.status).toBe(200);
+    expect(again.headers.get('cache-control')).toBe('private, max-age=3600');
+    expect(asks()).toBe(2);
+    utimesSync(kept, old, old);
+    h.fake.stop();
+    expect((await h.wall(src, HOUSE)).status).toBe(200);
+  });
+
+  test('the export carries a kept picture and a character, and a restored copy matches', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'faces-five-'));
+    cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
+    const live = openDb(join(dir, 'live.sqlite'), allMigrations());
+    cleanups.push(() => live.close());
+    seedUsers(live);
+    const media = (await storeMedia(live, new File([JPEG as Uint8Array<ArrayBuffer>], 'face.jpg'), null)).id;
+    const add = live.query('INSERT INTO pensieve_faces (user_id, person_id, media_id, asset_id, character, tint, names) VALUES (?, ?, ?, ?, ?, ?, ?)');
+    add.run(userId('Nora'), null, media, ASSET, null, null, '[]');
+    add.run(userId('Eli'), null, null, null, 'robot', 'paper', JSON.stringify(['Gigi']));
+    add.run(userId('Maya'), PEOPLE.maya.id, null, null, null, null, '[]');
+    const file = JSON.parse(faces.exportFaces(live)[0]!.content!);
+    expect(file.find((row: { person: string }) => row.person === 'nora')).toEqual({ person: 'nora', photo: null, names: [], picture: { media, asset: ASSET } });
+    expect(file.find((row: { person: string }) => row.person === 'eli')).toEqual({ person: 'eli', photo: null, names: ['Gigi'], character: { name: 'robot', tint: 'paper' } });
+    // A library face alone exports exactly as before.
+    expect(Object.keys(file.find((row: { person: string }) => row.person === 'maya'))).toEqual(['person', 'photo', 'names']);
+    const out = join(dir, 'export');
+    writeExport(live, out);
+    expect(readdirSync(join(out, 'media'))).toContain(`${media}.jpg`);
+    const target = join(dir, 'restored.sqlite');
+    drillRestore(out, target);
+    const restored = openDb(target, allMigrations());
+    cleanups.push(() => restored.close());
+    expect(contentDifferences(live, restored)).toEqual([]);
+    // A row that wears two faces, or names no character the Burrow has, is refused.
+    const restore = (rows: unknown) => () => restored.transaction(() => {
+      restored.query('DELETE FROM pensieve_faces').run();
+      faces.restoreFaces(restored, [{ path: 'pensieve/faces.json', content: JSON.stringify(rows) }], peopleInDb(restored), new TextNormalization());
+    })();
+    expect(restore([{ person: 'nora', photo: PEOPLE.nora.id, names: [], character: { name: 'fox', tint: 'sky' } }])).toThrow(/two faces/);
+    expect(restore([{ person: 'nora', photo: null, names: [], character: { name: 'kraken', tint: 'sky' } }])).toThrow(/no character/);
+    expect(restore([{ person: 'nora', photo: null, names: [], picture: { media: 'nope', asset: null } }])).toThrow(/no kept picture/);
+    expect(restore([{ person: 'nora', photo: null, names: [], picture: { media, asset: null }, character: { name: 'fox', tint: 'sky' } }])).toThrow(/malformed/);
   });
 });

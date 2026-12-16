@@ -1749,7 +1749,8 @@ export type PensieveSlide = { year: number; ago: string; people: string[]; place
  * One family member wherever the wall shows a person (run ISA wall-kit F1, ISC-10, ISC-12):
  * `names` are the first name and the nicknames a parent listed, `face` a wall route to their photo or null for the letter.
  */
-export type WallPerson = { id: string; name: string; names: string[]; face: string | null };
+/** `tint` is set only when `face` is a character (Settings › Photos › Faces): drawn whole on that tint, not cropped to the ring. */
+export type WallPerson = { id: string; name: string; names: string[]; face: string | null; tint?: 'sky' | 'cream' | 'gold' | 'paper' };
 /**
  * The Daily Burrow's settings (F5, ISC-49, ISC-113, ISC-154): the night hours as HH:MM in the house's zone,
  * and which of today's slides move, each with its wall-only motion route.

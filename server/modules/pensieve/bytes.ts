@@ -21,7 +21,7 @@
 
 import type { DB } from '../../db.ts';
 import { notFound } from '../../lib/http.ts';
-import { cacheForget, cacheKey, cacheRead, cacheWrite, imageType } from './cache.ts';
+import { cacheAgeMs, cacheForget, cacheKey, cacheRead, cacheWrite, imageType } from './cache.ts';
 import { assetImage, assetInfo, immichConfig, personFace, videoPlayback, type ImmichConfig } from './immich.ts';
 import { uuid, visible } from './items.ts';
 import { knownPerson } from './view.ts';
@@ -132,14 +132,24 @@ export async function wallShowsPhoto(db: DB, id: string, signal?: AbortSignal): 
   return !!verdict?.show && !verdict.video;
 }
 
-/** A named, unhidden person's face. */
+/**
+ * How long a library face stands before the Burrow asks Immich for it again:
+ * an hour. A face a parent changes in Immich reaches the wall within that, and
+ * the wall's address for it names the hour too (faces.ts), so a browser's kept
+ * copy lapses with it. When Immich cannot be asked, the last face stands.
+ */
+export const FACE_FRESH_MS = 60 * 60 * 1000;
+
+/** A named, unhidden person's face, asked of Immich again once the kept one is an hour old. */
 export async function faceResponse(db: DB, rawId: unknown, signal?: AbortSignal): Promise<Response> {
   const person = knownPerson(db, rawId, null);
   const cfg = immichConfig();
   if (!person || !cfg) throw notFound('no such person');
   const key = cacheKey('face', person.id);
-  const hit = cacheRead(db, key);
-  if (hit) return imageOut(hit.bytes, hit.type);
+  const maxAge = FACE_FRESH_MS / 1000;
+  const age = cacheAgeMs(key);
+  const hit = age !== null && age < FACE_FRESH_MS ? cacheRead(db, key) : null;
+  if (hit) return imageOut(hit.bytes, hit.type, maxAge);
   let bytes: Uint8Array | null = null;
   try {
     bytes = await personFace(cfg, person.id, signal);
@@ -147,9 +157,13 @@ export async function faceResponse(db: DB, rawId: unknown, signal?: AbortSignal)
     bytes = null;
   }
   const type = bytes ? imageType(bytes) : null;
-  if (!bytes || !type) throw notFound('no such person');
+  if (!bytes || !type) {
+    const stale = cacheRead(db, key);
+    if (stale) return imageOut(stale.bytes, stale.type, maxAge);
+    throw notFound('no such person');
+  }
   cacheWrite(db, key, bytes, type);
-  return imageOut(bytes, type);
+  return imageOut(bytes, type, maxAge);
 }
 
 /** One plain byte range, the only kind a video element asks for. */
