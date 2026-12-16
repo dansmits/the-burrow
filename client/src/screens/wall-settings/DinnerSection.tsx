@@ -24,7 +24,7 @@ import type { WallSettingsSectionProps } from './sections.ts';
 import type { DinnerCookChoice } from '../../api.ts';
 import {
   DINNER_HUB, DINNER_PATH, DISH_LETTERS, addedLine, cookBody, cookChosen, cookName, dayName, dayNeeds, dayTile,
-  dinnerProblem, letterOf, typedDish, weekToBuy, type DinnerDayRow, type DinnerPage,
+  dinnerProblem, itemChoices, letterOf, typedDish, weekToBuy, type DinnerDayRow, type DinnerPage,
 } from './dinner-days.ts';
 import './dinner-section.css';
 import { assistantName } from '../../assistant.ts';
@@ -261,8 +261,12 @@ function DayPage(props: DinnerSectionViewProps & { page: DinnerPage; row: Dinner
               <label className="dinner-field">
                 <span>Add an item</span>
                 <input type="text" value={props.item} maxLength={DISH_LETTERS} autoComplete="off" enterKeyHint="done" disabled={busy}
-                  onChange={(event) => props.onItem(event.currentTarget.value)} />
+                  list={`dinner-bought-${row.day}`} onChange={(event) => props.onItem(event.currentTarget.value)} />
               </label>
+              {/* The phone's own suggestions as you type: things bought before (approved wall mockup dinner-suggest). */}
+              <datalist id={`dinner-bought-${row.day}`}>
+                {itemChoices(page.bought, row).map((name) => <option key={name} value={name} />)}
+              </datalist>
               <button type="submit" className="dinner-chip" disabled={busy || !item}>Add</button>
             </form>
             {toBuy.length ? (

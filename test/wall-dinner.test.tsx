@@ -22,7 +22,7 @@ import { DinnerLine, READY as LINE_READY } from '../client/src/wall/dinner/Dinne
 import { DayDinner, READY as DAY_READY } from '../client/src/wall/dinner/DayDinner.tsx';
 import { DISH_SIZES, dinnerOn } from '../client/src/wall/dinner/dinner.ts';
 import { DinnerSectionView, READY as SECTION_READY, type DinnerSectionViewProps } from '../client/src/screens/wall-settings/DinnerSection.tsx';
-import { DINNER_HUB, DISH_LETTERS, addedLine, cookBody, dayName, dayNeeds, dayTile, letterOf, typedDish, weekToBuy, type DinnerPage } from '../client/src/screens/wall-settings/dinner-days.ts';
+import { DINNER_HUB, DISH_LETTERS, addedLine, cookBody, dayName, dayNeeds, dayTile, itemChoices, letterOf, typedDish, weekToBuy, type DinnerPage } from '../client/src/screens/wall-settings/dinner-days.ts';
 import { WALL_SETTINGS_PATH, WALL_SETTINGS_SECTIONS, wallSettingsPage } from '../client/src/screens/wall-settings/sections.ts';
 import { DISH_MAX } from '../server/modules/grocery/dinner.ts';
 
@@ -436,6 +436,16 @@ describe('ISC-91: the parents\' Dinner page on a signed-in phone', () => {
     expect(letterOf(' blair')).toBe('B');
     expect(addedLine(0)).toBe('All of it was on the grocery list already');
     expect(addedLine(3)).toBe('Added 3 to the grocery list');
+  });
+
+  test('board: the add field suggests names bought before, less what the dinner needs already', () => {
+    const page = { ...BOARD, bought: ['Salsa', 'Sour cream', 'Tortillas', 'Shredded  cheese'] };
+    const row = page.days.find((day) => day.day === DAY)!;
+    expect(itemChoices(page.bought, row)).toEqual(['Sour cream', 'Shredded  cheese']);
+    expect(itemChoices(undefined, row)).toEqual([]);
+    const open = view({ page, open: DAY });
+    expect(open).toContain(`list="dinner-bought-${DAY}"`);
+    expect(open).toContain(`<datalist id="dinner-bought-${DAY}"><option value="Sour cream"></option><option value="Shredded  cheese"></option></datalist>`);
   });
 
   test('set: the small rules the page reads days and lines by', () => {

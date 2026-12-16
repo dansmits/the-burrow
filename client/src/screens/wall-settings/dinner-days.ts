@@ -18,6 +18,8 @@ export type DinnerPage = {
   people?: { id: string; name: string }[];
   /** After "Add to groceries": how many it put on the list. */
   added?: number;
+  /** Names bought before, most used first (grocery/dinner.ts boughtBefore). */
+  bought?: string[];
 };
 
 export const DINNER_PATH = '/api/m/grocery/dinner';
@@ -95,4 +97,10 @@ export function cookBody(cook: DinnerCook | null | undefined, choice: Exclude<Di
 /** "Add N to groceries" words after it ran. */
 export function addedLine(added: number): string {
   return added === 0 ? 'All of it was on the grocery list already' : `Added ${added} to the grocery list`;
+}
+
+/** The add field's suggestions: names bought before that the day's dinner does not need already, most used first. */
+export function itemChoices(bought: readonly string[] | undefined, row: DinnerDayRow): string[] {
+  const have = new Set((row.needs ?? []).map((need) => need.norm));
+  return (bought ?? []).filter((name) => !have.has(name.replace(/\s+/g, ' ').trim().toLowerCase()));
 }
