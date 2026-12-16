@@ -157,37 +157,9 @@
   user-select: text;
 }
 
-/* FAMILY: the tasks board fills the body; the second page splits the Remembrall from typing and the Telly. */
+/* FAMILY: the tasks board fills the body; the second page is TURNS · KOIN (family-turns-koin.css). */
 .wall-family { position: absolute; inset: 0; display: flex; flex-direction: column; }
 .wall-family-tasks { display: flex; flex-direction: column; }
-.wall-family-more {
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  gap: 28px;
-}
-.wall-family-side {
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 28px;
-  min-height: 0;
-  min-width: 0;
-}
-.wall-remembrall-head,
-.wall-remembrall-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, .8fr) minmax(0, 1.2fr) minmax(0, .7fr);
-  align-items: center;
-  gap: 18px;
-}
-/* 24 px, so 20.4 px drawn at the pane's floor zoom of 0.85 (ISC-3). */
-.wall-remembrall-head { margin: 14px 0 6px; color: var(--on-bg-2); font-size: 24px; letter-spacing: .14em; text-transform: uppercase; }
-.wall-remembrall-row { min-height: 72px; border-bottom: 1px solid var(--on-bg-3); }
-.wall-remembrall-row:last-child { border-bottom: 0; }
-.wall-remembrall-who { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.wall-remembrall .name { font-size: 30px; }
-.wall-remembrall .meta, .wall-remembrall .num { font-size: 24px; }
-/* The word after a count ("3 due"): app.css's `.panel .num small` draws it at 20 px, 17 at the floor. */
-.wall-view .wall-remembrall .num small { font-size: 24px; }
 
 /* The tasks board hosted in the door's box, as /panel/tasks draws it in a page (tasks.css .tasks-wall-page). */
 .tasks-wall-hosted { display: flex; flex-direction: column; flex: 1; min-height: 0; color: var(--on-bg); }

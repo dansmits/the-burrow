@@ -378,6 +378,7 @@ describe('the Perch letter half and schema', () => {
       'sessions',
       'tasks_events',
       'tasks_koin',
+      'tasks_koin_goals',
       'tasks_koin_items',
       'tasks_koin_people',
       'tasks_meta',

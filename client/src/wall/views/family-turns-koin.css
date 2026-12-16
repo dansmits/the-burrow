@@ -1,0 +1,48 @@
+/* FAMILY's second page, TURNS · KOIN (approved mockup var/mockup-family-page.html, frame A).
+   Two cards on the stage below the view bar; tokens only, text 20 px and up, every press 64 px and up. */
+.wall-family-turns { position: relative; }
+.fp-card { position: absolute; top: 0; bottom: 0; display: flex; flex-direction: column; gap: 14px; }
+.fp-turns { left: 0; width: calc(50% - 16px); }
+.fp-koin { right: 0; width: calc(50% - 16px); }
+.fp-rows { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.fp-pic { flex: none; display: grid; place-items: center; width: 96px; height: 96px; }
+.fp-pic.is-small { width: 64px; height: 64px; }
+.fp-pic.is-tiny { width: 44px; height: 44px; }
+.fp-empty { margin: 0; flex: 1; font-size: 28px; line-height: 1.35; color: var(--ink-2); }
+.fp-foot { margin: 0; font-size: 22px; font-style: italic; color: var(--ink-2); }
+
+/* Whose turn */
+.fp-turn { flex: 0 1 20%; display: flex; align-items: center; gap: 22px; min-height: 64px; border-bottom: 1.5px solid var(--surface-3); }
+.fp-turn:last-child { border-bottom: 0; }
+.fp-chore { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.fp-chore b { font-size: 40px; font-weight: 600; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fp-chore small { font-size: 22px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fp-who { flex: none; width: 280px; display: flex; align-items: center; gap: 14px; min-width: 0; }
+.fp-who > span:last-child { min-width: 0; }
+.fp-who b { display: block; font-size: 36px; line-height: 1.05; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fp-who small { display: block; font-size: 22px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Koin and what each child is saving for: each row is her button. */
+.fp-saver {
+  flex: 0 1 25%; display: flex; align-items: center; gap: 20px; min-height: 64px; width: 100%; margin: 0; padding: 0;
+  border: 0; border-bottom: 1.5px solid var(--surface-3); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.fp-saver:last-child { border-bottom: 0; }
+.fp-saver:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: -3px; border-radius: 10px; }
+.fp-name { flex: none; width: 150px; display: grid; min-width: 0; }
+.fp-name b { font-size: 36px; line-height: 1.05; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fp-name small { font-size: 22px; color: var(--ink-2); }
+.fp-name em { font-style: normal; font-weight: 700; font-size: 30px; color: var(--gold-ink); }
+.fp-goal { flex: 1; min-width: 0; display: flex; align-items: center; gap: 16px; }
+.fp-goal-words { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.fp-goal-words b { font-size: 28px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fp-goal-words small { font-size: 22px; color: var(--ink-2); }
+.fp-goal-words small[data-ready] { font-weight: 700; color: var(--accent-ink); }
+.fp-goal.is-none b { color: var(--ink-2); font-style: italic; font-weight: 400; }
+.fp-bar { display: block; height: 22px; border-radius: var(--radius-pill); background: var(--surface-3); box-shadow: inset 0 0 0 2px var(--line-soft); overflow: hidden; }
+.fp-bar i { display: block; height: 100%; border-radius: var(--radius-pill); background: var(--accent); }
+.fp-shop { flex: none; display: flex; align-items: center; gap: 14px; padding-top: 14px; border-top: 2px solid var(--line-soft); }
+.fp-shop-lead { flex: none; font-size: 21px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--gold-ink); }
+.fp-item { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; font-size: 20px; line-height: 1.15; }
+.fp-item > span:nth-child(2) { min-width: 0; }
+.fp-item > b { flex: none; padding: 0 10px; border-radius: var(--radius-pill); background: var(--surface-2); box-shadow: inset 0 0 0 2px var(--gold); font-size: 22px; }

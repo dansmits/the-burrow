@@ -27,11 +27,13 @@ type Answered = WallShop['answered'][number];
 const PURSE_PX = 120, PRIZE_PX = 104, PRICE_PX = 40;
 
 /** The page as drawn: pure, so a test renders every state. */
-export function KoinShopView({ shop, page, line, sheet, asking, canAsk, onAsk, onPage, onSheet, kit = KIT }: {
+export function KoinShopView({ shop, page, line, sheet, asking, canAsk, onAsk, onGoal, onPage, onSheet, kit = KIT }: {
   shop: WallShop; page: number; line: string; sheet: Answered | null; asking: string | null;
   /** False for a parent's PIN opening her list: only her own PIN asks. */
   canAsk: boolean;
   onAsk: (id: string) => void; onPage: (page: number) => void; onSheet: () => void;
+  /** Save for this: the thing she is saving for, shown on FAMILY's second page. Absent, the shop offers no goal. */
+  onGoal?: (id: string) => void;
   /** The kit's lists: KIT on the wall, a test's own lists in a test. */
   kit?: KitLists;
 }) {
@@ -66,7 +68,7 @@ export function KoinShopView({ shop, page, line, sheet, asking, canAsk, onAsk, o
         {shop.items.length ? (
           <ul className="koin-items">
             {shop.items.slice(shown * SHOP_PAGE, (shown + 1) * SHOP_PAGE).map((item) => (
-              <li key={item.id} className="koin-item" data-asked={item.asked ? 'true' : undefined}>
+              <li key={item.id} className="koin-item" data-asked={item.asked ? 'true' : undefined} data-goal={shop.goal === item.id ? 'true' : undefined}>
                 <span className="koin-item-pic" data-picture={shopPictureKey(item.picture)} aria-hidden="true"><KitPicture place="shop" name={shopPictureKey(item.picture)} on="card" size={PRIZE_PX} kit={kit} /></span>
                 <b>{item.name}</b>
                 <span className="koin-item-price"><span className="tasks-pays-mark" data-picture="koin" aria-hidden="true"><KitPicture place="root" name="koin" on="card" size={PRICE_PX} kit={kit} /></span>{item.price}</span>
@@ -75,7 +77,11 @@ export function KoinShopView({ shop, page, line, sheet, asking, canAsk, onAsk, o
                   ? <span className="koin-item-state">Waiting for Mom or Dad</span>
                   : canAsk && item.can
                     ? <button type="button" className="btn koin-ask" disabled={asking !== null} data-saving={asking === item.id ? '' : undefined} onClick={() => onAsk(item.id)}>Ask for it</button>
-                    : null}
+                    : shop.goal === item.id
+                      ? <span className="koin-item-state koin-goal-state">Saving for this</span>
+                      : canAsk && onGoal
+                        ? <button type="button" className="btn btn-quiet koin-ask koin-goal" disabled={asking !== null} data-saving={asking === item.id ? '' : undefined} onClick={() => onGoal(item.id)}>Save for this</button>
+                        : null}
               </li>
             ))}
           </ul>
@@ -141,7 +147,23 @@ export function KoinShopPage({ request, user, parent }: { request: TaskTransport
       if (live.current) setAsking(null);
     }
   };
+  // Save for this: one tap, and it shows on FAMILY's second page at the next read.
+  const goal = async (id: string) => {
+    const item = shop?.items.find((i) => i.id === id);
+    if (!item || asking) return;
+    setAsking(id); setLine('');
+    try {
+      const next = await request<WallShop>('/koin/goal', 'POST', { item_id: id });
+      if (!live.current) return;
+      setShop(next);
+      setLine(`Saving for ${item.name}. It's on the family page now.`);
+    } catch (error) {
+      if (live.current) setLine(error instanceof Error && error.message ? `${error.message}. Nothing changed.` : 'The house did not answer. Try Save for this again.');
+    } finally {
+      if (live.current) setAsking(null);
+    }
+  };
   if (!shop) return <p role="status" className="tasks-message">{problem || 'Opening the shop…'}</p>;
   return <KoinShopView shop={shop} page={page} line={line} sheet={sheet} asking={asking} canAsk={!parent}
-    onAsk={(id) => void ask(id)} onPage={setPage} onSheet={() => { if (sheet) markAnswerShown(user, sheet.seq); setSheet(unseenAnswer(shop.answered, [...shownAnswers(user), ...(sheet ? [sheet.seq] : [])])); }} />;
+    onAsk={(id) => void ask(id)} onGoal={(id) => void goal(id)} onPage={setPage} onSheet={() => { if (sheet) markAnswerShown(user, sheet.seq); setSheet(unseenAnswer(shop.answered, [...shownAnswers(user), ...(sheet ? [sheet.seq] : [])])); }} />;
 }

@@ -201,10 +201,11 @@ describe('the ledger\'s other rules, in the table', () => {
 test('no Koin table holds a balance or a total: a girl\'s balance is only the sum of her rows (ISC-78)', async () => {
   const { db } = await ledger();
   const tables = db.query<{ name: string }, []>("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'tasks_koin%' ORDER BY name").all().map((t) => t.name);
-  expect(tables).toEqual(['tasks_koin', 'tasks_koin_items', 'tasks_koin_people']);
+  expect(tables).toEqual(['tasks_koin', 'tasks_koin_goals', 'tasks_koin_items', 'tasks_koin_people']);
   for (const table of tables) {
     const columns = db.query<{ name: string }, [string]>('SELECT name FROM pragma_table_info(?)').all(table).map((c) => c.name);
-    expect(columns.length, table).toBeGreaterThan(3);
+    // Every Koin table was read (tasks_koin_goals, the smallest, has three: who, which thing, when).
+    expect(columns.length, table).toBeGreaterThanOrEqual(3);
     expect(columns.filter((c) => /balance|total|sum|owed|owes|points/i.test(c)), table).toEqual([]);
   }
 });

@@ -332,17 +332,18 @@ describe('ISC-32 FAMILY opens the tasks board for every child, ticking behind he
     expect(html).toContain('Open Nora’s list with a PIN');
     expect(html).toContain('Open Eli’s list with a PIN');
     expect(html).toContain('Tap your face, then your PIN, to tick your list.');
-    expect(html).toContain('aria-label="The Remembrall"');
-    expect(html).toContain('3 <small>due</small>');
-    expect(html).toContain('5 · 4 min');
-    expect(html).toContain('telly-panel');
-    expect(html).toMatch(/data-wall-page="more"/);
+    // The second page is TURNS · KOIN (approved mockup var/mockup-family-page.html): whose turn, and what each child saves for.
+    expect(html).toContain('aria-label="Whose turn"');
+    expect(html).toContain('saving for');
+    expect(html).not.toContain('The Remembrall');
+    expect(html).not.toContain('telly-panel');
+    expect(html).toMatch(/data-wall-page="turns"/);
   });
 
   test('family: the page buttons tell the page shown by a word, not colour alone', () => {
     const html = render('family');
     expect(html).toMatch(/aria-pressed="true"[^>]*data-wall-page="tasks"[^>]*><span>Tasks<\/span><small>showing<\/small>/);
-    expect(html).toMatch(/aria-pressed="false"[^>]*data-wall-page="more"[^>]*><span>[^<]+<\/span><small>tap to show<\/small>/);
+    expect(html).toMatch(/aria-pressed="false"[^>]*data-wall-page="turns"[^>]*><span>[^<]+<\/span><small>tap to show<\/small>/);
   });
 });
 
