@@ -19,7 +19,9 @@ import { exportTasks, restoreTasks } from './restore.ts';
 import { koinVia, paidNet, settleKoin } from './koin.ts';
 import { koinRoutes, refuseAgentKoinArchive, refuseAgentKoinEdit, refuseAgentPin } from './koin-routes.ts';
 import { koinBoardOf, koinStory } from './koin-wall.ts';
-import { askForItem, parentAsks, wallShop } from './koin-shop.ts';
+import { askForItem, parentAsks, shopItems, wallShop } from './koin-shop.ts';
+import { GOALS_MIGRATION, goalReached, goalView, setGoal } from './koin-goals.ts';
+import { turnsBoard } from './turns-board.ts';
 import { earnsKoin } from './koin-pay.ts';
 import { inNets } from '../../lib/nets.ts';
 import { saveZoneSettings, startZoneClock, zoneAfterMark, zoneBriefly, zoneCaller, zoneControl, zoneGirlOpen, zoneNow, zoneSettings, zoneUnlock, zoneView, type ZoneAction, type ZoneCaller, type ZoneControlResponse, type ZoneGirlOpen } from './zone.ts';
@@ -335,7 +337,16 @@ const routes: BurrowModule['routes'] = [
     } },
 ];
 // Each list carries her Burrow Koin for the home board (koin-wall.ts): her balance and her newest row only when it is an earn.
-function board(db: DB, at = Date.now()) { const day = dayOf(at); return { day, current_part: currentPart(at), lists: namePeople(db, family(db), null).filter(p => p.role === 'member').map(({ id, name, glyph }) => ({ id, name, glyph, items: listFor(db, id, day, at, true), koin: koinBoardOf(db, id) })) }; }
+function board(db: DB, at = Date.now()) {
+  const day = dayOf(at);
+  const lists = namePeople(db, family(db), null).filter(p => p.role === 'member').map(({ id, name, glyph }) => {
+    const koin = koinBoardOf(db, id);
+    // What she is saving for (koin-goals.ts): only for a child who earns, and only while the thing is in the shop.
+    return { id, name, glyph, items: listFor(db, id, day, at, true), koin, goal: koin ? goalView(db, id) : null };
+  });
+  // FAMILY's second page (approved mockup var/mockup-family-page.html): whose turn, and the shop the goals come from.
+  return { day, current_part: currentPart(at), lists, turns: turnsBoard(db, day), shop: shopItems(db) };
+}
 async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
   if (ctx.method === 'GET' && ctx.subPath === '/today')
     return json(board(ctx.db));
@@ -401,8 +412,24 @@ async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
       const fresh = wallActor(ctx.db, ctx.req);
       if (fresh.parent || fresh.user !== wall.user) throw forbidden('they ask with their own PIN');
       const answer = askForItem(ctx.db, asked);
+      // Asking for the thing she was saving for is the goal reached.
+      if (answer.state === 'asked') goalReached(ctx.db, wall.user, asked.item_id);
       audit(ctx.db, wall.actor, 'tasks.koin.request', wall.user, { for: wall.user, item: asked.item_id, ...('seq' in answer ? { seq: answer.seq } : {}), result: answer.state });
       return { ...answer, shop: wallShop(ctx.db, wall.user) };
+    }).immediate());
+  }
+  // What she is saving for (koin-goals.ts): set from her shop with her own PIN, on the wall's own networks, like asking.
+  if (ctx.subPath === '/koin/goal' && ctx.method === 'POST') {
+    if (!inNets(ctx.ip, process.env.BURROW_WALL_NETS)) throw notFound();
+    const wall = wallActor(ctx.db, ctx.req);
+    if (wall.parent || wall.actor.kind !== 'user' || wall.actor.user.id !== wall.user) throw forbidden('they pick with their own PIN');
+    const b = objectBody(await ctx.body());
+    if (Object.keys(b).some(k => k !== 'item_id') || typeof b.item_id !== 'string' || !b.item_id) throw badRequest('send the thing to save for');
+    const itemId = b.item_id;
+    return json(ctx.db.transaction(() => {
+      setGoal(ctx.db, wall.user, itemId);
+      audit(ctx.db, wall.actor, 'tasks.koin.goal', wall.user, { for: wall.user, item: itemId });
+      return wallShop(ctx.db, wall.user);
     }).immediate());
   }
   if (ctx.subPath === '/koin/shop' && ctx.method === 'GET')
@@ -452,7 +479,7 @@ export const tasks: BurrowModule = { id: 'tasks', title: 'Tasks', nav: { label: 
   seedTasks(db);
 } }, { name: 'tasks/002_zone_mode.sql', sql: readFileSync(join(import.meta.dir, 'zone-schema.sql'), 'utf8') }, { name: 'tasks/003_zone_lock.sql', sql: readFileSync(join(import.meta.dir, 'zone-lock-schema.sql'), 'utf8') },
   // Burrow Koin (wall beats F9): the name held for it in server/modules/reserved-migrations.ts.
-  { name: 'tasks/005_koin.sql', sql: readFileSync(join(import.meta.dir, 'koin-schema.sql'), 'utf8') }],
+  { name: 'tasks/005_koin.sql', sql: readFileSync(join(import.meta.dir, 'koin-schema.sql'), 'utf8') }, GOALS_MIGRATION],
   // Burrow Koin's phone routes are served beside these but are not in `routes`, the list the wall's
   // proxy above searches, so none of them answers through /api/panel (koin-routes.ts, lock 1).
   routes: [...routes, ...koinRoutes], widget: ({ db, userId, today }) => {

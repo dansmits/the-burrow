@@ -1,7 +1,8 @@
 /**
  * Burrow Koin in the export (run ISA wall-kit F9: ISC-86, ISC-151).
  *
- * One optional file, `tasks/koin.json`, holding `{people, items, ledger}`. It
+ * One optional file, `tasks/koin.json`, holding `{people, items, ledger}`, and
+ * `goals` (koin-goals.ts) once any child is saving for something. It
  * appears once anything Koin exists, the way `zone-mode.json` does, so an export
  * from before Burrow Koin, or from a house that never used it, restores as it
  * always did. People are written by name; an actor `user:<id>` is written
@@ -18,6 +19,7 @@ export const KOIN_EXPORT_PATH = 'tasks/koin.json';
 
 const PEOPLE_KEYS = ['user_id', 'earns', 'set_by', 'set_at'] as const;
 const ITEM_KEYS = ['id', 'name', 'picture', 'price', 'archived_at', 'created_at', 'updated_at'] as const;
+const GOAL_KEYS = ['user_id', 'item_id', 'set_at'] as const;
 const LEDGER_KEYS = ['seq', 'user_id', 'kind', 'amount', 'task_id', 'day', 'part', 'round', 'event_seq', 'item_id', 'item_name', 'request_key', 'decides', 'reason', 'by_person', 'actor', 'via', 'at'] as const;
 
 /** True once any Koin row exists; the restore must start from none of them. */
@@ -34,7 +36,11 @@ export function exportKoin(db: DB, name: (id: string) => string): { path: string
   const items = db.query<Record<string, unknown>, []>(`SELECT ${ITEM_KEYS.join(',')} FROM tasks_koin_items ORDER BY id`).all();
   const ledger = db.query<Record<string, unknown>, []>(`SELECT ${LEDGER_KEYS.join(',')} FROM tasks_koin ORDER BY seq`).all()
     .map((r) => ({ ...r, user_id: name(String(r.user_id)), by_person: name(String(r.by_person)), actor: actor(String(r.actor)) }));
-  return { path: KOIN_EXPORT_PATH, content: JSON.stringify({ people, items, ledger }, null, 2) + '\n' };
+  const goals = db.query<Record<string, unknown>, []>(`SELECT ${GOAL_KEYS.join(',')} FROM tasks_koin_goals`).all()
+    .map((r) => ({ ...r, user_id: name(String(r.user_id)) }))
+    .sort((a, b) => a.user_id.localeCompare(b.user_id));
+  // Goals only once there are any, so a house that never set one exports exactly as before.
+  return { path: KOIN_EXPORT_PATH, content: JSON.stringify(goals.length ? { people, items, ledger, goals } : { people, items, ledger }, null, 2) + '\n' };
 }
 
 /**
@@ -45,9 +51,10 @@ export function restoreKoin(db: DB, content: string, byName: (value: unknown) =>
   const fail = (what: string): never => { throw new Error(`${KOIN_EXPORT_PATH}: malformed ${what}`); };
   let data: unknown;
   try { data = JSON.parse(content); } catch { throw new Error(`${KOIN_EXPORT_PATH} must contain valid JSON`); }
-  if (!data || typeof data !== 'object' || Array.isArray(data) || !exactKeys(data as Record<string, unknown>, ['people', 'items', 'ledger'])) fail('file');
-  const { people, items, ledger } = data as Record<string, unknown>;
-  if (!Array.isArray(people) || !Array.isArray(items) || !Array.isArray(ledger)) fail('file');
+  if (!data || typeof data !== 'object' || Array.isArray(data)
+    || !(exactKeys(data as Record<string, unknown>, ['people', 'items', 'ledger']) || exactKeys(data as Record<string, unknown>, ['people', 'items', 'ledger', 'goals']))) fail('file');
+  const { people, items, ledger, goals = [] } = data as Record<string, unknown>;
+  if (!Array.isArray(people) || !Array.isArray(items) || !Array.isArray(ledger) || !Array.isArray(goals)) fail('file');
   const row = (value: unknown, keys: readonly string[], what: string): Record<string, unknown> =>
     value && typeof value === 'object' && !Array.isArray(value) && exactKeys(value as Record<string, unknown>, [...keys]) ? value as Record<string, unknown> : fail(what);
   const person = (value: unknown, what: string): string => byName(value) ?? fail(what);
@@ -62,6 +69,10 @@ export function restoreKoin(db: DB, content: string, byName: (value: unknown) =>
     if (typeof r.id !== 'string' || !r.id || !validIso(r.created_at) || !validIso(r.updated_at) || !(r.archived_at === null || validIso(r.archived_at))) fail('item');
     insert('an item', () => db.query('INSERT INTO tasks_koin_items(id,name,picture,price,archived_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?)')
       .run(String(r.id), r.name as string, r.picture as string, r.price as number, r.archived_at as string | null, String(r.created_at), String(r.updated_at)));
+  }
+  for (const r of (goals as unknown[]).map((g) => row(g, GOAL_KEYS, 'goal'))) {
+    if (typeof r.item_id !== 'string' || !validIso(r.set_at)) fail('goal');
+    insert('a goal', () => db.query('INSERT INTO tasks_koin_goals(user_id,item_id,set_at) VALUES (?,?,?)').run(person(r.user_id, 'goal'), String(r.item_id), String(r.set_at)));
   }
   let last = 0;
   for (const r of (ledger as unknown[]).map((l) => row(l, LEDGER_KEYS, 'ledger row'))) {

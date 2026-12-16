@@ -27,7 +27,7 @@ export type WallPanel = Awaited<ReturnType<typeof api.panel>>;
 /** The dock, left to right (ISC-28). pat is her button, not a view. */
 export const WALL_DOCK = [
   { id: 'day', label: 'THE DAY', sub: 'calendar · photos' },
-  { id: 'family', label: 'FAMILY', sub: 'tasks · memory' },
+  { id: 'family', label: 'FAMILY', sub: 'tasks · turns · Koin' },
   { id: 'pat', label: 'PAT', sub: 'say "Hey Pat" or tap' },
   { id: 'house', label: 'THE HOUSE', sub: 'cameras · lights · climate' },
 ] as const;
@@ -42,7 +42,8 @@ export const WALL_BLOCK_PLACES: Record<string, readonly WallView[]> = {
   // also carries the family's note from this block (F6, lane E), which moved that pin with this line.
   owlery: ['home', 'day'],
   tasks: ['home', 'family'],
-  scriptorium: ['home', 'family'],
+  // FAMILY's second page was the Remembrall's; it became TURNS · KOIN (approved mockup var/mockup-family-page.html).
+  scriptorium: ['home'],
   map: ['home', 'house'],
 };
 

@@ -1414,7 +1414,20 @@ export type TasksToday = { day: string; current_part: TaskPart; user_id: string;
  */
 export type TasksKoinBoard = { balance: number; waiting: number; newest: { seq: number; kind: 'earn'; amount: number } | null };
 /** `koin` is lane G's: absent until it ships, null for someone who does not earn. */
-export type TasksBoard = { day: string; current_part: TaskPart; lists: { id: string; name: string; glyph: string; items: (Omit<TaskItem, 'streak'> & { flame: boolean })[]; koin?: TasksKoinBoard | null }[] };
+/** A thing in the Koin shop, as FAMILY's second page shows it. */
+export type TasksShopItem = { id: string; name: string; picture: string; price: number };
+/** What she is saving for (server/modules/tasks/koin-goals.ts): the thing, her Koin, and how many more. */
+export type TasksGoal = { item: TasksShopItem; have: number; more: number };
+/** A chore the children take turns at (server/modules/tasks/turns-board.ts). */
+export type TasksTurnPerson = { id: string; name: string; glyph: string };
+export type TasksTurn = { task_id: string; name: string; picture: string; repeat: string; day: string; now: TasksTurnPerson; next: TasksTurnPerson | null };
+export type TasksBoard = {
+  day: string; current_part: TaskPart;
+  lists: { id: string; name: string; glyph: string; items: (Omit<TaskItem, 'streak'> & { flame: boolean })[]; koin?: TasksKoinBoard | null; goal?: TasksGoal | null }[];
+  /** FAMILY's second page; absent from an older server. */
+  turns?: TasksTurn[];
+  shop?: TasksShopItem[];
+};
 export type TaskInput = { name: string; picture?: string; parts?: number; rule?: TaskRule | string; who?: string[]; mode?: 'each' | 'turns'; steps?: (string | { id: string; name: string })[]; habit?: boolean; worth?: number | null; start_person?: string };
 export type TaskMark = { task_id: string; user_id?: string; part?: TaskPart; day?: string; done: boolean };
 export type TaskPardon = { task_id: string; user_id: string; day: string };
