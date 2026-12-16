@@ -532,6 +532,13 @@ type DemoQueueState = {
   customUri?: string;
 };
 
+/** The demo house's Echos (Home Assistant's Alexa Devices integration names each one's announce entity like this). */
+const DEMO_ECHOS: readonly (readonly [string, string])[] = [
+  ['notify.kitchen_echo_announce', 'Kitchen Echo Announce'],
+  ['notify.living_room_echo_announce', 'Living Room Echo Announce'],
+  ['notify.upstairs_echo_show_announce', 'Upstairs Echo Show Announce'],
+];
+
 class InMemoryDemoHomeAssistant {
   private states = new Map<string, HAState>();
   private queues = new Map<string, DemoQueueState>();
@@ -546,6 +553,10 @@ class InMemoryDemoHomeAssistant {
     const raw = JSON.parse(readFileSync(FIXTURE_STATES_PATH, 'utf8')) as HAState[];
     for (const s of raw) {
       this.states.set(s.entity_id, structuredClone(s));
+    }
+    // The demo house's Echos, for the wall's intercom: they say nothing anywhere (`announce` below).
+    for (const [id, name] of DEMO_ECHOS) {
+      this.states.set(id, { entity_id: id, state: 'unknown', attributes: { friendly_name: name } });
     }
     for (const [room, label] of Object.entries(MUSIC_ROOM_NAMES)) {
       this.queues.set(room, { trackIndex: 0, shuffle: false, repeat: 'off', elapsed: 34, generation: 1 });

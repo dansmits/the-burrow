@@ -329,6 +329,8 @@ describe('the Perch letter half and schema', () => {
       'guided_sessions',
       'login_attempts',
       'map_house',
+      'map_intercom',
+      'map_intercom_setup',
       'map_look',
       'map_look_packs',
       'media',

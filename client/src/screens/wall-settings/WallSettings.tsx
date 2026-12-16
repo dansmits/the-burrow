@@ -8,6 +8,7 @@
 import { useEffect, useState } from 'react';
 import type { Person } from '../../api.ts';
 import { readKoinFamily } from './koin/koin-client.ts';
+import { newEchos, readIntercom } from './IntercomSection.tsx';
 import { WALL_SETTINGS_GROUPS, WALL_SETTINGS_PATH, WALL_SETTINGS_SECTIONS, hubLabel } from './sections.ts';
 import './wall-settings.css';
 
@@ -25,10 +26,25 @@ function useWaitingAsks(enabled: boolean): number | null {
   return waiting;
 }
 
+/** How many Echos Home Assistant gained since a parent last looked, or 0 when it cannot be read (a hint, never a blocker). */
+function useNewEchos(enabled: boolean): number {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    if (!enabled) return;
+    let live = true;
+    readIntercom()
+      .then((page) => { if (live) setCount(newEchos(page)); })
+      .catch(() => { if (live) setCount(0); });
+    return () => { live = false; };
+  }, [enabled]);
+  return count;
+}
+
 export function WallSettings({ me, page, go, coinName }: { me: Person; page: string; go: (href: string) => void; coinName?: string }) {
   const on = WALL_SETTINGS_SECTIONS.filter((section) => section.ready);
   const open = page === 'hub' ? null : on.find((section) => section.id === page);
   const waiting = useWaitingAsks(!open && on.some((section) => section.id === 'asks'));
+  const echos = useNewEchos(!open && on.some((section) => section.id === 'intercom'));
   if (open) return <open.Section me={me} go={go} />;
   const coin = coinName?.trim() || 'Koin';
   return (
@@ -48,7 +64,8 @@ export function WallSettings({ me, page, go, coinName }: { me: Person; page: str
               <h2>{heading}</h2>
               <ul className="wall-settings-list">
                 {rows.map((section) => {
-                  const badge = section.id === 'asks' && waiting ? waiting : 0;
+                  const badge = section.id === 'asks' && waiting ? waiting : section.id === 'intercom' ? echos : 0;
+                  const said = section.id === 'intercom' ? 'new' : 'waiting';
                   return (
                     <li key={section.id}>
                       <a href={`${WALL_SETTINGS_PATH}/${section.id}`} data-wall-setting={section.id}>
@@ -56,7 +73,7 @@ export function WallSettings({ me, page, go, coinName }: { me: Person; page: str
                           <b>{hubLabel(section, coin)}</b>
                           <span>{section.hint}</span>
                         </span>
-                        {badge ? <span className="wall-settings-badge" aria-label={`${badge} waiting`}>{badge}</span> : null}
+                        {badge ? <span className="wall-settings-badge" aria-label={`${badge} ${said}`}>{badge}</span> : null}
                         <span className="wall-settings-go" aria-hidden="true">›</span>
                       </a>
                     </li>

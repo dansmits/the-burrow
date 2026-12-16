@@ -1,7 +1,7 @@
 /**
  * The intercom on the wall (approved mockup var/mockup-wall-next.html, frame D,
  * Dan 2026-12-15): a CALL button in the header, drawn only while the house has
- * intercom rooms (BURROW_INTERCOM_ROOMS), and its sheet: pick rooms the way the
+ * an Echo on the intercom (Wall settings → Intercom), and its sheet: pick rooms the way the
  * Music card's "Plays in" picks speakers, pick a line or type one, Announce.
  * The Echos in those rooms say it. One-way: no Echo can answer back here.
  *
@@ -15,16 +15,21 @@ import { api, type WallIntercom } from '../../api.ts';
 import { useWallHold } from '../hold.ts';
 import { Keyboard } from '../kit/Keyboard.tsx';
 import { WALL_IDLE_MS } from '../views/auto-view.ts';
-import { INTERCOM_LINES, INTERCOM_MAX, intercomRooms, lineDraft, roomColumns, roomWords } from './intercom.ts';
+import { INTERCOM_LINES, INTERCOM_MAX, INTERCOM_REREAD_MS, forgetIntercomRooms, intercomRooms, lineDraft, roomColumns, roomWords } from './intercom.ts';
 import './wall-intercom.css';
 
-/** The intercom's rooms once read; null until then, and while it is off. */
+/** The intercom's rooms, read again every INTERCOM_REREAD_MS; null until read, and while it is off. */
 export function useIntercom(read?: () => Promise<WallIntercom>): WallIntercom | null {
   const [found, setFound] = useState<WallIntercom | null>(null);
   useEffect(() => {
     let live = true;
-    void intercomRooms(read).then((answer) => { if (live) setFound(answer); });
-    return () => { live = false; };
+    const ask = () => void intercomRooms(read).then((answer) => {
+      // A fresh array each read: keep the one already drawn while the rooms are the same.
+      if (live) setFound((before) => (JSON.stringify(before) === JSON.stringify(answer) ? before : answer));
+    });
+    ask();
+    const again = setInterval(() => { forgetIntercomRooms(); ask(); }, INTERCOM_REREAD_MS);
+    return () => { live = false; clearInterval(again); };
   }, [read]);
   return found;
 }
