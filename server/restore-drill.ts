@@ -323,7 +323,7 @@ const CARRIED_COLUMNS: Record<string, readonly string[]> = {
   // The dinner board: grocery/dinner.md also carries each dish's remembered list, every column.
   grocery_dish_needs: ['dish_key', 'norm_name', 'name', 'position', 'created_at'],
   // Faces (wall beats Skylight F1): pensieve/faces.json carries the chosen face id and the listed names.
-  pensieve_faces: ['person_id', 'names'],
+  pensieve_faces: ['person_id', 'media_id', 'asset_id', 'character', 'tint', 'names'],
   // The night hours (wall beats Skylight F5): pensieve/front.json carries both times, the setter by username and when.
   pensieve_front: ['rest_from', 'wake_at', 'set_by', 'set_at'],
   // The house's theme: map/look.json carries the choice, the Christmas look and when it was set.

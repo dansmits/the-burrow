@@ -198,6 +198,13 @@ export function referencedMedia(db: DB, mods?: readonly { id: string }[]): strin
       }
     }
   }
+  // A face a parent kept (pensieve/faces.ts): a photo's crop or an upload.
+  if ((!active || active.has('pensieve')) && tables.has('pensieve_faces')) {
+    const faces = db
+      .query<{ media_id: string }, []>('SELECT media_id FROM pensieve_faces WHERE media_id IS NOT NULL')
+      .all();
+    for (const face of faces) ids.add(face.media_id);
+  }
   return [...ids];
 }
 

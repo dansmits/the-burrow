@@ -19,6 +19,7 @@ export const RESERVED_MIGRATIONS = {
   'pensieve/002_faces.sql': 'lane C: faces and the names a parent lists (F1)',
   'pensieve/003_front.sql': "lane F: the Daily Burrow's night hours (F5)",
   'pensieve/004_motion.sql': "lane F: the kept Live Photo clips, if they need a table (F5)",
+  'pensieve/005_face_kinds.sql': 'feat/faces-five-ways: a face from a photo, an upload or a character',
   'grocery/003_dinner.sql': 'lane D10: dinner (F10)',
   'grocery/004_dinner_wall.sql': 'feat/dinner-week: dinner written at the kitchen wall',
   'map/016_look_packs.sql': 'feat/look-packs: a household\'s own look packs (015 went to retiring the Map)',

@@ -15,6 +15,10 @@
  * gold ring with their letter. A person the wall's panel does not name (an
  * older server) is drawn exactly as before: the letter, or the avatar.
  *
+ * A character (a picture the Burrow ships, chosen in Settings › Photos ›
+ * Faces) comes with the panel's `tint`: it is drawn whole on that tint, inset
+ * from the ring, rather than cropped to it like a photo.
+ *
  * A face is never a Pensieve memory: test/wall-memories.test.tsx names this
  * file among the wall's pictures that are not memories, and it would move
  * lists if it ever drew a face cut from a photo of the day.
@@ -43,14 +47,17 @@ export function PersonMark(props: PersonMarkProps) {
   const chosen = props.face !== undefined ? props.face : person?.face ?? null;
   useEffect(() => { setFailed(null); }, [person, chosen]);
   const face = chosen && chosen !== failed ? chosen : null;
+  // A tint is the panel's word for its own face only: a face handed in by prop is a photo.
+  const tint = props.face === undefined ? person?.tint : undefined;
   const picture = face ? (
     <img
       className="wall-person-face"
       data-person-face=""
+      data-tint={tint}
       src={face}
       alt=""
       draggable={false}
-      style={{ position: 'relative', width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }}
+      style={{ position: 'relative', width: '100%', height: '100%', objectFit: tint ? 'contain' : 'cover', borderRadius: '50%' }}
       onError={() => setFailed(face)}
     />
   ) : null;

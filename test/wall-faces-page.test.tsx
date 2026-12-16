@@ -10,8 +10,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Chooser, FacesSection, NamesLine, READY as SECTION } from '../client/src/screens/settings/FacesSection.tsx';
-import { facesApi, lineFromNames, namesFromLine, type FacesPage } from '../client/src/screens/settings/faces-api.ts';
+import { Chooser, FacesSection, NamesLine, READY as SECTION, wayWords } from '../client/src/screens/settings/FacesSection.tsx';
+import { placement } from '../client/src/screens/settings/FaceCrop.tsx';
+import { facesApi, lineFromNames, namesFromLine, type FaceChoice, type FacesPage } from '../client/src/screens/settings/faces-api.ts';
 import { SETTINGS_SECTIONS, settingsPage } from '../client/src/screens/settings/sections.tsx';
 import type { FacesPage as ServerFacesPage } from '../server/modules/pensieve/faces.ts';
 import { element, mounted } from './fixtures/prayer-session-harness.ts';
@@ -37,20 +38,39 @@ const SAME: true = true satisfies Exact<FacesPage, ServerFacesPage>;
 const PAGE: FacesPage = {
   library_connected: true,
   people: [
-    { id: 'u-hal', name: 'Hal', names: ['Hal'], first_name_only: true, photo: '11111111-1111-4111-8111-111111111111', face: '/api/m/pensieve/person/11111111-1111-4111-8111-111111111111/face' },
-    { id: 'u-cora', name: 'Cora', names: ['Cora', 'Corky'], first_name_only: false, photo: null, face: null },
+    { id: 'u-hal', name: 'Hal', names: ['Hal'], first_name_only: true, way: 'library', photo: '11111111-1111-4111-8111-111111111111', asset: null, character: null, tint: null, face: '/api/m/pensieve/person/11111111-1111-4111-8111-111111111111/face' },
+    { id: 'u-cora', name: 'Cora', names: ['Cora', 'Corky'], first_name_only: false, way: 'letter', photo: null, asset: null, character: null, tint: null, face: null },
   ],
   library: [
     { id: '11111111-1111-4111-8111-111111111111', name: 'Hal', face: '/api/m/pensieve/person/11111111-1111-4111-8111-111111111111/face' },
     { id: '22222222-2222-4222-8222-222222222222', name: 'Cora', face: '/api/m/pensieve/person/22222222-2222-4222-8222-222222222222/face' },
   ],
+  characters: [
+    { key: 'fox', label: 'Fox', group: 'Animals', src: '/faces/fox.svg' },
+    { key: 'robot', label: 'Robot', group: 'Fantasy', src: '/faces/robot.svg' },
+  ],
+  tints: ['sky', 'cream', 'gold', 'paper'],
 };
+
+/** What the page shows after a choice: the server's answer, as the harness plays it. */
+function worn(page: FacesPage, userId: string, face: FaceChoice): FacesPage {
+  return {
+    ...page,
+    people: page.people.map((p) => p.id !== userId ? p : face === null
+      ? { ...p, way: 'letter', photo: null, asset: null, character: null, tint: null, face: null }
+      : face.kind === 'library'
+        ? { ...p, way: 'library', photo: face.personId, asset: null, character: null, tint: null, face: `/f/${face.personId}` }
+        : face.kind === 'character'
+          ? { ...p, way: 'character', photo: null, asset: null, character: face.character, tint: face.tint, face: `/faces/${face.character}.svg` }
+          : { ...p, way: face.asset ? 'photo' : 'upload', photo: null, asset: face.asset, character: null, tint: null, face: `/p/${face.media}` }),
+  };
+}
 
 function harness(answers: { page?: () => Promise<FacesPage> } = {}) {
   const sent: string[] = [];
   const real = { ...facesApi };
   facesApi.page = answers.page ?? (async () => { sent.push('page'); return PAGE; });
-  facesApi.choose = async (userId, personId) => { sent.push(`choose ${userId} ${personId}`); return { ...PAGE, people: PAGE.people.map((p) => p.id === userId ? { ...p, photo: personId, face: personId ? `/f/${personId}` : null } : p) }; };
+  facesApi.wear = async (userId, face) => { sent.push(`wear ${userId} ${JSON.stringify(face)}`); return worn(PAGE, userId, face); };
   facesApi.names = async (userId, names) => { sent.push(`names ${userId} ${names.join('|')}`); return { ...PAGE, people: PAGE.people.map((p) => p.id === userId ? { ...p, names, first_name_only: names.length === 0 } : p) }; };
   const went: string[] = [];
   const ui = mounted(() => FacesSection({ me: { id: 'u-hal', role: 'admin' } as never, go: (href) => { went.push(href); } }));
@@ -62,7 +82,7 @@ describe('the parents\' Faces page (ISC-11, ISC-12)', () => {
     expect(SAME).toBe(true);
   });
 
-  test('the family, each with their face or letter, "Photo" or "Letter" in words, Change or Choose, and their names on one line', async () => {
+  test('the family, each with their face or letter, the way in words, Change or Choose, and their names on one line', async () => {
     const h = harness();
     try {
       expect(renderToStaticMarkup(h.ui.render())).toContain('Opening the faces');
@@ -71,7 +91,7 @@ describe('the parents\' Faces page (ISC-11, ISC-12)', () => {
       const html = renderToStaticMarkup(h.ui.render());
       expect(h.sent).toEqual(['page']);
       expect(html).toContain('<h1>Faces</h1>');
-      expect(html).toMatch(/data-face-person="u-hal">.*<img src="\/api\/m\/pensieve\/person\/1{8}-[^"]+\/face" alt=""\/>.*<b>Hal<\/b><span>Photo<\/span>.*Change/s);
+      expect(html).toMatch(/data-face-person="u-hal">.*<img src="\/api\/m\/pensieve\/person\/1{8}-[^"]+\/face" alt=""\/>.*<b>Hal<\/b><span>Library face · follows Immich<\/span>.*Change/s);
       expect(html).toMatch(/data-face-person="u-cora">.*<b aria-hidden="true">C<\/b>.*<b>Cora<\/b><span>Letter<\/span>.*Choose/s);
       expect(html).toContain('value="Cora, Corky"');
       expect(html.match(/<label for="wsf-names-[^"]+">Goes by<\/label>/g)).toHaveLength(2);
@@ -117,7 +137,7 @@ describe('the parents\' Faces page (ISC-11, ISC-12)', () => {
     }
   });
 
-  test('Choose opens the library: one tap picks a face, and "Use the letter" goes back', async () => {
+  test('Choose opens the five ways: a library face is one tap, a character is one tap on its tint, and the Letter tile goes back', async () => {
     const h = harness();
     try {
       h.ui.render();
@@ -130,24 +150,49 @@ describe('the parents\' Faces page (ISC-11, ISC-12)', () => {
       expect(chooser.props.person.id).toBe('u-cora');
       const html = renderToStaticMarkup(chooser);
       expect(html).toContain("<h1>Cora&#x27;s face</h1>");
+      for (const label of ['Library face', 'Photo', 'Upload', 'Character', 'Letter']) expect(html).toContain(`<span>${label}`);
+      expect(html).toMatch(/aria-pressed="true" disabled=""[^>]*data-face-way="letter"/); // the letter is what she shows now
       expect(html).toContain('2 people');
-      expect(html).toContain('aria-pressed="true"'); // the letter is what she shows now
-      expect(html).toContain('Showing the letter');
-      chooser.props.onPick('22222222-2222-4222-8222-222222222222');
+      expect(html).toContain('Follows Immich');
+      chooser.props.onWear({ kind: 'library', personId: '22222222-2222-4222-8222-222222222222' });
       await Bun.sleep(0);
-      expect(h.sent).toEqual(['page', 'choose u-cora 22222222-2222-4222-8222-222222222222']);
+      expect(h.sent).toEqual(['page', 'wear u-cora {"kind":"library","personId":"22222222-2222-4222-8222-222222222222"}']);
       const picked = renderToStaticMarkup(element(h.ui.render(), (c) => c.type === Chooser)!);
       expect(picked).toMatch(/aria-pressed="true"[^>]*data-face-choice="22222222-[^"]+"[^>]*>.*<span class="wsf-chosen">chosen<\/span>/s);
-      expect(picked).toContain('Use the letter');
-      element(h.ui.render(), (c) => c.type === Chooser)!.props.onPick(null);
+      expect(picked).toMatch(/data-face-way="library"><svg[^>]*>.*?<\/svg><span>Library face<small>chosen<\/small>/s);
+      element(h.ui.render(), (c) => c.type === Chooser)!.props.onWear({ kind: 'character', character: 'fox', tint: 'gold' });
       await Bun.sleep(0);
-      expect(h.sent.at(-1)).toBe('choose u-cora null');
+      const fox = element(h.ui.render(), (c) => c.type === Chooser)!;
+      expect(fox.props.person).toMatchObject({ way: 'character', character: 'fox', tint: 'gold' });
+      expect(renderToStaticMarkup(fox)).toContain('<img src="/faces/fox.svg" alt="" data-tint="gold"/>');
+      element(h.ui.render(), (c) => c.type === Chooser)!.props.onWear(null);
+      await Bun.sleep(0);
+      expect(h.sent.at(-1)).toBe('wear u-cora null');
       element(h.ui.render(), (c) => c.type === Chooser)!.props.onBack();
       expect(element(h.ui.render(), (c) => c.type === Chooser)).toBeNull();
+      expect(renderToStaticMarkup(element(h.ui.render(), (c) => c.props?.['data-face-person'] === 'u-cora')!)).toContain('<span>Letter</span>');
     } finally {
       h.restore();
       h.ui.close();
     }
+  });
+
+  test('each way says itself in words on the list', () => {
+    const base = PAGE.people[1]!;
+    expect(wayWords({ ...base, way: 'library' }, PAGE)).toBe('Library face · follows Immich');
+    expect(wayWords({ ...base, way: 'photo' }, PAGE)).toBe('Photo from Immich');
+    expect(wayWords({ ...base, way: 'upload' }, PAGE)).toBe('Uploaded picture');
+    expect(wayWords({ ...base, way: 'character', character: 'fox' }, PAGE)).toBe('Character · fox');
+    expect(wayWords({ ...base, way: 'letter' }, PAGE)).toBe('Letter');
+  });
+
+  test('the fit keeps the picture covering the square, and the JPEG is what was shown', () => {
+    // A wide photo at zoom 1: its height fills the square, its width overhangs both sides equally.
+    expect(placement({ w: 2000, h: 1000 }, { zoom: 1, x: 0, y: 0 })).toEqual({ w: 2, h: 1, left: -0.5, top: 0, x: 0, y: 0 });
+    // Moved too far, it stops where its edge meets the square's.
+    expect(placement({ w: 2000, h: 1000 }, { zoom: 1, x: 3, y: 1 })).toMatchObject({ left: 0, top: 0, x: 0.5, y: 0 });
+    // Zoomed in, it may move by what now overhangs.
+    expect(placement({ w: 1000, h: 1000 }, { zoom: 2, x: -0.25, y: 0.75 })).toEqual({ w: 2, h: 2, left: -0.75, top: 0, x: -0.25, y: 0.5 });
   });
 
   test('an older answer never replaces a newer one', async () => {

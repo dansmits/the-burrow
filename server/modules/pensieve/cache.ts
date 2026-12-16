@@ -11,7 +11,7 @@
  * exported, and deleting the folder costs only a re-read.
  */
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { DB } from '../../db.ts';
 
@@ -68,6 +68,15 @@ export function cacheRead(db: DB, key: string): { bytes: Uint8Array; type: strin
   }
   db.query('UPDATE pensieve_cache SET used_at = ? WHERE key = ?').run(tick(db), key);
   return { bytes, type: row.type };
+}
+
+/** How long ago a cached file was written, or null when there is none: what tells a library face it is due to be asked for again. */
+export function cacheAgeMs(key: string, at = Date.now()): number | null {
+  try {
+    return Math.max(0, at - statSync(join(cacheDir(), key)).mtimeMs);
+  } catch {
+    return null;
+  }
 }
 
 export function cacheWrite(db: DB, key: string, bytes: Uint8Array, type: string): void {

@@ -50,3 +50,10 @@
   box-shadow: inset 0 0 0 2px var(--line-soft), 0 0 0 2px var(--gold);
 }
 .wall-tasks[data-koin="true"] .wall-ring > .wall-ring-pic { inset: 9px; }
+
+/* A character face (Settings › Photos › Faces): the whole picture, inset from the ring, on its tint, each tint a token. */
+.wall-person-face[data-tint] { box-sizing: border-box; padding: 14%; }
+.wall-person-face[data-tint="sky"] { background: var(--surface-3); }
+.wall-person-face[data-tint="cream"] { background: var(--surface-2); }
+.wall-person-face[data-tint="gold"] { background: var(--wall-foil); }
+.wall-person-face[data-tint="paper"] { background: var(--surface); }

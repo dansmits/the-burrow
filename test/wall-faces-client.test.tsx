@@ -145,6 +145,19 @@ describe('the person mark everywhere else the wall shows a person (ISC-10)', () 
     expect(face).not.toContain('class="avatar"');
   });
 
+  test('a character: the picture the Burrow ships, whole on its tint, in the same gold ring (feat/faces-five-ways)', () => {
+    const avatar = createElement(PersonMark, { shape: 'avatar', id: 'u-cora', glyph: 'x' });
+    const fox = withFaces([{ ...CORA, face: '/faces/fox.svg', tint: 'gold' }], avatar);
+    expect(fox).toContain('<img class="wall-person-face" data-person-face="" data-tint="gold" src="/faces/fox.svg"');
+    expect(fox).toContain('object-fit:contain');
+    // A photo has no tint and fills the ring.
+    expect(withFaces([{ ...CORA, face: '/x?v=2' }], avatar)).not.toContain('data-tint');
+    expect(withFaces([{ ...CORA, face: '/x?v=2' }], avatar)).toContain('object-fit:cover');
+    // Each tint is a token in the wall's own CSS.
+    const css = source('client/src/wall/people/people.css');
+    for (const tint of ['sky', 'cream', 'gold', 'paper']) expect(css).toMatch(new RegExp(`\\.wall-person-face\\[data-tint="${tint}"\\] \\{ background: var\\(--[a-z0-9-]+\\); \\}`));
+  });
+
   test('a face that will not load is put away: the mark draws the letter it drew before a face was chosen', () => {
     const mark = source('client/src/wall/people/PersonMark.tsx');
     expect(mark).toContain('onError={() => setFailed(face)}');

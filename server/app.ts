@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { maySeePackMedia } from './modules/map/look-pack.ts';
+import { maySeeFaceMedia } from './modules/pensieve/faces.ts';
 import { join } from 'node:path';
 import { readRequestBody, type JsonBodyOptions } from './lib/request-body.ts';
 import type { DB } from './db.ts';
@@ -54,6 +55,7 @@ export const MEDIA_GATES: {
   may: (db: DB, actor: Actor, mediaId: string) => boolean | null;
 }[] = [
   { module: 'map', may: maySeePackMedia },
+  { module: 'pensieve', may: maySeeFaceMedia },
 ];
 import { namePeople } from './lib/guests.ts';
 import { encodeStatic } from './lib/static-encoding.ts';
