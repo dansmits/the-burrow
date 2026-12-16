@@ -29,6 +29,7 @@ import './wall.css';
 import './wall-themes.css';
 import { setAssistantFrom, setHouseTheme } from '../assistant.ts';
 import { rememberHouseWord } from '../house-memory.ts';
+import { installTapSounds } from './sound.ts';
 
 /** A view the stage shows under everything: the home board or a door, never the memories viewer. */
 type WallBaseView = Exclude<WallView, 'memories'>;
@@ -221,6 +222,9 @@ function WallStage() {
     if (patWasActive.current && !pat.active) void reader.read();
     patWasActive.current = pat.active;
   }, [pat.active, reader]);
+
+  // Every press on the wall answers in the look's own tap sound (sound.ts).
+  useEffect(() => installTapSounds(), []);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), CLOCK_TICK_MS);
