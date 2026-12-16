@@ -10,7 +10,7 @@ import { exportSources, listSources, restoreSources, setSourceVisible } from '..
 const NOW = Date.parse('2026-08-29T19:00:00Z');
 const TODAY = '2026-08-29';
 const MAIN = 'family@group.calendar.google.com';
-const WIFE = 'amanda@example.test';
+const SECOND = 'alex@example.test';
 
 const ENV = ['BURROW_CAL_CLIENT_ID', 'BURROW_CAL_CLIENT_SECRET', 'BURROW_CAL_FAMILY_REFRESH_TOKEN', 'BURROW_CAL_FAMILY_CALENDAR_ID'] as const;
 
@@ -42,11 +42,11 @@ beforeEach(() => {
       return Response.json({ items: [
         { id: MAIN, summary: 'Family', backgroundColor: '#16A765' },
         { id: 'dan@example.test', summary: 'Dan', primary: true, backgroundColor: '#4986e7' },
-        { id: WIFE, summary: 'Amanda', backgroundColor: '#F691B2', accessRole: 'reader' },
+        { id: SECOND, summary: 'Alex', backgroundColor: '#F691B2', accessRole: 'reader' },
       ] });
     }
     if (url.includes(`/calendars/${encodeURIComponent(MAIN)}/events`)) return Response.json({ items: [event('shared', 'Dinner at Grandma\'s', 18)] });
-    if (url.includes(`/calendars/${encodeURIComponent(WIFE)}/events`)) {
+    if (url.includes(`/calendars/${encodeURIComponent(SECOND)}/events`)) {
       if (wifeFails) return new Response('{}', { status: 404 });
       return Response.json({ items: [event('book', 'Book club', 19), event('shared', 'Dinner at Grandma\'s', 18)] });
     }
@@ -65,51 +65,51 @@ describe('the Keeper picks which of an account\'s calendars the house shows', ()
     await syncFeed(db, 'family', NOW);
     const sources = listSources(db);
     expect(sources.map(({ calendar_id, name, color, visible, listed }) => ({ calendar_id, name, color, visible, listed }))).toEqual([
-      { calendar_id: WIFE, name: 'Amanda', color: '#f691b2', visible: false, listed: true },
+      { calendar_id: SECOND, name: 'Alex', color: '#f691b2', visible: false, listed: true },
       { calendar_id: 'dan@example.test', name: 'Dan', color: '#4986e7', visible: false, listed: true },
     ]);
     expect(eventsBetween(db, TODAY, TODAY).map(({ id }) => id)).toEqual(['family:shared']);
-    expect(calls.some((url) => url.includes(encodeURIComponent(WIFE)))).toBe(false);
+    expect(calls.some((url) => url.includes(encodeURIComponent(SECOND)))).toBe(false);
   });
 
   test('ticking a calendar brings its events in, named and coloured, and an event both calendars hold shows once', async () => {
     await syncFeed(db, 'family', NOW);
-    setSourceVisible(db, 'family', WIFE, true, NOW);
+    setSourceVisible(db, 'family', SECOND, true, NOW);
     await syncFeed(db, 'family', NOW + 1);
     const events = eventsBetween(db, TODAY, TODAY);
     expect(events.map(({ id, calendar }) => ({ id, calendar }))).toEqual([
       { id: 'family:shared', calendar: undefined },
-      { id: 'family:book', calendar: { id: WIFE, name: 'Amanda', color: '#f691b2' } },
+      { id: 'family:book', calendar: { id: SECOND, name: 'Alex', color: '#f691b2' } },
     ]);
   });
 
   test('unticking takes its events off at once', async () => {
     await syncFeed(db, 'family', NOW);
-    setSourceVisible(db, 'family', WIFE, true, NOW);
+    setSourceVisible(db, 'family', SECOND, true, NOW);
     await syncFeed(db, 'family', NOW + 1);
-    setSourceVisible(db, 'family', WIFE, false, NOW + 2);
+    setSourceVisible(db, 'family', SECOND, false, NOW + 2);
     expect(eventsBetween(db, TODAY, TODAY).map(({ id }) => id)).toEqual(['family:shared']);
   });
 
   test('a ticked calendar that fails is noted on its own row and never fails the feed', async () => {
     await syncFeed(db, 'family', NOW);
-    setSourceVisible(db, 'family', WIFE, true, NOW);
+    setSourceVisible(db, 'family', SECOND, true, NOW);
     wifeFails = true;
     const outcome = await syncFeed(db, 'family', NOW + 1);
     expect(outcome.result).toBe('synced');
-    expect(listSources(db).find((s) => s.calendar_id === WIFE)?.last_error).toContain('no such calendar');
+    expect(listSources(db).find((s) => s.calendar_id === SECOND)?.last_error).toContain('no such calendar');
     expect(eventsBetween(db, TODAY, TODAY).map(({ id }) => id)).toEqual(['family:shared']);
   });
 
   test('the ticks survive an export and a restore', async () => {
     await syncFeed(db, 'family', NOW);
-    setSourceVisible(db, 'family', WIFE, true, NOW);
+    setSourceVisible(db, 'family', SECOND, true, NOW);
     const files = exportSources(db);
     expect(files.map(({ path }) => path)).toEqual(['calendar/sources.json']);
     const fresh = openDb(':memory:', allMigrations());
     seedFeeds(fresh, NOW);
     restoreSources(fresh, files);
-    expect(listSources(fresh).filter((s) => s.visible).map((s) => s.calendar_id)).toEqual([WIFE]);
+    expect(listSources(fresh).filter((s) => s.visible).map((s) => s.calendar_id)).toEqual([SECOND]);
     expect(exportSources(fresh)).toEqual(files);
     fresh.close();
   });

@@ -48,7 +48,7 @@ describe('UPCOMING EVENTS on the home board', () => {
   });
 
   test('a ticked calendar brings its own colour; otherwise the feed\'s token', () => {
-    expect(eventMark(ev('a', FROM, { calendar: { id: 'x', name: 'Amanda', color: '#f691b2' } }))).toBe('#f691b2');
+    expect(eventMark(ev('a', FROM, { calendar: { id: 'x', name: 'Alex', color: '#f691b2' } }))).toBe('#f691b2');
     expect(eventMark(ev('a', FROM))).toBe('var(--cal-family)');
     expect(eventMark(ev('a', FROM, { feed: 'work' }))).toBe('var(--cal-work)');
   });
