@@ -6,7 +6,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { assistantName, assistantWord, heyAssistant, setAssistantName } from '../client/src/assistant.ts';
 import { PAT_LINES, PAT_WORDS } from '../client/src/wall/pat/machine.ts';
-import { problemWords } from '../client/src/wall/timer-start/flow.ts';
 import { timerHint } from '../client/src/wall/timers/model.ts';
 import { cleanAssistantName, readBranding } from '../server/seed.ts';
 
@@ -62,7 +61,6 @@ test('the wall says the house name everywhere it named Pat, and Pat without one'
   expect([assistantName(), assistantWord(), heyAssistant()]).toEqual(['Jarvis', 'JARVIS', 'Hey Jarvis']);
   expect(Object.values(PAT_LINES).every((line) => line.startsWith('Jarvis'))).toBe(true);
   expect(PAT_WORDS.speaking).toBe('Jarvis');
-  expect(problemWords('away')).toContain('“Hey Jarvis, set a timer”');
   expect(timerHint([])).toBe('Say “Hey Jarvis, cancel the timer” or “add five minutes to the timer”');
 
   setAssistantName('   ');

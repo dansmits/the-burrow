@@ -13,8 +13,8 @@ import {
   currentMapHomeAssistant as currentHomeAssistant,
   sharedMapHomeAssistant as homeAssistant,
 } from '../../demo/index.ts';
-import { firstPanelAnswer, withLaneFields } from '../../lib/lane-seams.ts';
-import * as timerStart from './timer-start.ts';
+import { withLaneFields } from '../../lib/lane-seams.ts';
+import { createTimersPanelApi, exportTimers, restoreTimers, startTimerAnnouncer, TIMERS_MIGRATION, timersRoutes } from './timers.ts';
 import * as weather from './weather.ts';
 import { exportHouse, HOUSE_MIGRATION, housePanelApi, houseRoutes, restoreHouse } from './house.ts';
 import { dinnerControl, dinnerRoute } from './dinner.ts';
@@ -25,7 +25,7 @@ import { exportSounds, readSounds, restoreSounds, SOUNDS_MIGRATION, soundsRoutes
  * THE HOUSE: the module that holds what the household shares about its home,
  * none of it drawn on a floor plan. The house's look (Wall settings → Theme),
  * the wall's House dashboard of Home Assistant entities (house.ts), the
- * parents' dinner call (dinner.ts), the wall's timers (timer-start.ts) and the
+ * parents' dinner call (dinner.ts), the wall's timers (timers.ts) and the
  * header weather (weather.ts); the household's own look packs (look-pack.ts)
  * the wall's intercom to the Echos (intercom.ts), and its tap sounds (sounds.ts).
  *
@@ -70,7 +70,7 @@ DROP TABLE IF EXISTS map_oath;`,
 };
 
 function exportHouseModule(db: DB): ExportFile[] {
-  return [...exportLook(db), ...exportFamilyName(db), ...exportPacks(db), ...exportHouse(db), ...exportIntercom(db), ...exportSounds(db)];
+  return [...exportLook(db), ...exportFamilyName(db), ...exportPacks(db), ...exportHouse(db), ...exportIntercom(db), ...exportSounds(db), ...exportTimers(db)];
 }
 
 function restoreHouseModule(db: DB, files: readonly ExportFile[]): void {
@@ -80,6 +80,7 @@ function restoreHouseModule(db: DB, files: readonly ExportFile[]): void {
   restoreHouse(db, files);
   restoreIntercom(db, files);
   restoreSounds(db, files);
+  restoreTimers(db, files);
 }
 
 async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
@@ -99,9 +100,14 @@ async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
   // The worn look pack's pictures (look-pack.ts): the wall's own addresses only.
   const pack = lookPackPanelApi(ctx, (c) => inNets(c.ip || '127.0.0.1', wallNets() ?? '127.0.0.1,::1'));
   if (pack) return pack;
-  // The lanes' wall routes, each only while its lane is on (wall beats Skylight, foundation A-R1).
-  return firstPanelAnswer(ctx, () => null, [[timerStart, timerStart.timerStartPanelApi]]);
+  // The wall's timers (timers.ts): the wall's own addresses only.
+  return timersPanelApi(ctx);
 }
+
+const timersPanelApi = createTimersPanelApi({
+  wallAllowed: (c) => inNets(c.ip || '127.0.0.1', wallNets() ?? '127.0.0.1,::1'),
+  now: () => Date.now(),
+});
 
 export const map: BurrowModule = {
   id: 'map',
@@ -126,6 +132,7 @@ export const map: BurrowModule = {
       name: 'map/019_family_name.sql',
       sql: readFileSync(join(import.meta.dir, 'migrations', '019_family_name.sql'), 'utf8'),
     },
+    TIMERS_MIGRATION,
   ],
 
   // The house's look (Settings › The screen › Theme) is the season every surface wears.
@@ -146,7 +153,11 @@ export const map: BurrowModule = {
     ...houseRoutes({ homeAssistant }),
     ...intercomRoutes({ homeAssistant }),
     ...soundsRoutes,
+    ...timersRoutes({ homeAssistant }),
   ],
+
+  // Says a done timer on the parent's Echo (timers.ts).
+  start: (db) => { startTimerAnnouncer(db, homeAssistant); },
 
   widget: (_ctx: ViewCtx) => ({ quiet: true }),
 

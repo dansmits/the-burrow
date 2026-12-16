@@ -214,3 +214,28 @@ export function installTapSounds(
   doc.addEventListener('pointerdown', onDown, { capture: true, passive: true });
   return () => doc.removeEventListener('pointerdown', onDown, { capture: true });
 }
+
+/**
+ * A done timer's alarm on the wall itself (server/modules/map/timers.ts): three
+ * bright bell notes, played again by the done card every couple of seconds
+ * until someone taps STOP or the ring length runs out. Not a tap sound, so the
+ * tap sounds' off switch and night quiet do not silence it: a timer always
+ * rings. Never throws.
+ */
+export function playAlarm(): void {
+  const a = audio();
+  if (!a) return;
+  if (a.state === 'suspended') void a.resume().catch(() => undefined);
+  const t = a.currentTime + 0.01;
+  const out = a.createGain();
+  out.gain.value = 0.9;
+  out.connect(a.destination);
+  try {
+    for (const [at, note] of [[0, 1318.51], [0.28, 1046.5], [0.56, 1567.98]] as const) {
+      tone(a, out, 'sine', note, note, t + at, 0.55, 0.4);
+      tone(a, out, 'triangle', note * 2, note * 2, t + at, 0.2, 0.08);
+    }
+  } catch {
+    // A browser that refuses one node refuses quietly.
+  }
+}

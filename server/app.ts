@@ -427,9 +427,9 @@ async function api(db: DB, req: Request, url: URL, ip: string, secure: boolean):
       isDemoMode() &&
       modId === 'map' &&
       req.method === 'POST' &&
-      (subPath === '/timers/start' || subPath === '/timers/cancel')
+      subPath === '/timers/start'
     ) {
-      subPath = subPath === '/timers/start' ? '/timer-start' : '/timer-cancel';
+      subPath = '/timer-start';
       const raw = await body<Record<string, unknown>>({ optional: true });
       const normalized =
         raw && typeof raw === 'object' && 'id' in raw && 'seconds' in raw && 'name' in raw

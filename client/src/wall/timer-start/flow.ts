@@ -1,25 +1,24 @@
 /**
- * The Timer sheet's state as a pure function of (state, tap) (run ISA
- * wall-kit F11, ISC-95). Two taps start a timer: TIMER, then
- * a length. Three with a name: TIMER, a name, a length. Three typed: TIMER,
- * the minutes, START. A tap that starts one hands back what to send; the sheet
- * then waits for the house's answer and either closes or says what went wrong.
- *
- * Nothing here counts a timer down: the house counts it, and the wall hears it
- * on the voice service's feed like any spoken timer (ISC-128).
+ * The Timer sheet's state as a pure function of (state, tap) (approved mockup
+ * var/mockup-timers.html). One tap on a quick timer starts it. A plain length
+ * starts a timer with no name; so does START after typed minutes. Custom
+ * opens a keyboard: type a name, tap a length, and it starts. A tap that
+ * starts one hands back what to send; the sheet then waits for the Burrow's
+ * answer and either closes or says what went wrong.
  */
-import { TIMER_LENGTHS, TIMER_NAME_CHOICES, TYPED_MAX_MINUTES } from './presets.ts';
-import { heyAssistant } from '../../assistant.ts';
+import { CUSTOM_LENGTHS, NAME_MAX, TIMER_LENGTHS, TYPED_MAX_MINUTES, typedName } from './presets.ts';
 
-export type TimerProblem = 'not_set_up' | 'house' | 'too_many' | 'away' | 'failed';
+export type TimerProblem = 'away' | 'too_many' | 'failed';
 
 export type TimerSheetState = {
   open: boolean;
-  /** The chosen name's key, or null for none. */
-  name: string | null;
+  /** The main sheet, or the keyboard for a custom name. */
+  mode: 'pick' | 'custom';
   /** The digits typed so far, as minutes. */
   typed: string;
-  /** A start is on its way to the house: every start button rests until it answers. */
+  /** The custom name typed so far. */
+  name: string;
+  /** A start is on its way: every start button rests until it answers. */
   sending: boolean;
   problem: TimerProblem | null;
 };
@@ -27,17 +26,21 @@ export type TimerSheetState = {
 export type TimerTap =
   | { kind: 'open' }
   | { kind: 'close' }
-  | { kind: 'name'; key: string }
-  | { kind: 'typed'; value: string }
+  | { kind: 'quick'; name: string; seconds: number }
   | { kind: 'length'; minutes: number }
-  | { kind: 'start-typed' };
+  | { kind: 'typed'; value: string }
+  | { kind: 'start-typed' }
+  | { kind: 'custom' }
+  | { kind: 'back' }
+  | { kind: 'name'; value: string }
+  | { kind: 'custom-length'; minutes: number };
 
 export type TimerAnswer = { kind: 'answer'; ok: true } | { kind: 'answer'; ok: false; problem: TimerProblem };
 
-/** What a starting tap asks the house for. */
+/** What a starting tap asks the Burrow for. */
 export type TimerStartAsk = { seconds: number; name: string | null };
 
-export const CLOSED: TimerSheetState = { open: false, name: null, typed: '', sending: false, problem: null };
+export const CLOSED: TimerSheetState = { open: false, mode: 'pick', typed: '', name: '', sending: false, problem: null };
 
 /** The minutes typed, or null when nothing usable is typed. */
 export function typedMinutes(typed: string): number | null {
@@ -46,32 +49,48 @@ export function typedMinutes(typed: string): number | null {
   return minutes >= 1 && minutes <= TYPED_MAX_MINUTES ? minutes : null;
 }
 
+/** The keyboard's text, kept to letters, digits, spaces and an apostrophe, and to NAME_MAX. */
+export function keptName(value: string): string {
+  return [...value.replace(/[^\p{L}\p{N} '’]/gu, '').replace(/ {2,}/g, ' ').replace(/^ /, '')].slice(0, NAME_MAX).join('');
+}
+
+const sending = (state: TimerSheetState): TimerSheetState => ({ ...state, sending: true, problem: null });
+
 export function timerTap(state: TimerSheetState, tap: TimerTap): { state: TimerSheetState; start?: TimerStartAsk } {
+  if (tap.kind === 'open') return { state: { ...CLOSED, open: true } };
+  if (tap.kind === 'close') return { state: CLOSED };
+  if (!state.open || state.sending) return { state };
   switch (tap.kind) {
-    case 'open':
-      return { state: { ...CLOSED, open: true } };
-    case 'close':
-      return { state: CLOSED };
-    case 'name': {
-      if (!state.open || state.sending || !TIMER_NAME_CHOICES.some((choice) => choice.key === tap.key)) return { state };
-      return { state: { ...state, name: state.name === tap.key ? null : tap.key, problem: null } };
+    case 'quick': {
+      const name = typedName(tap.name);
+      if (!name || !Number.isInteger(tap.seconds) || tap.seconds < 1) return { state };
+      return { state: sending(state), start: { seconds: tap.seconds, name } };
     }
+    case 'length':
+      if (!TIMER_LENGTHS.includes(tap.minutes)) return { state };
+      return { state: sending(state), start: { seconds: tap.minutes * 60, name: null } };
     case 'typed':
-      if (!state.open || state.sending) return { state };
       return { state: { ...state, typed: tap.value, problem: null } };
-    case 'length': {
-      if (!state.open || state.sending || !TIMER_LENGTHS.includes(tap.minutes)) return { state };
-      return { state: { ...state, sending: true, problem: null }, start: { seconds: tap.minutes * 60, name: state.name } };
-    }
     case 'start-typed': {
       const minutes = typedMinutes(state.typed);
-      if (!state.open || state.sending || minutes === null) return { state };
-      return { state: { ...state, sending: true, problem: null }, start: { seconds: minutes * 60, name: state.name } };
+      if (minutes === null) return { state };
+      return { state: sending(state), start: { seconds: minutes * 60, name: null } };
+    }
+    case 'custom':
+      return { state: { ...state, mode: 'custom', problem: null } };
+    case 'back':
+      return { state: { ...state, mode: 'pick', problem: null } };
+    case 'name':
+      return { state: { ...state, name: keptName(tap.value), problem: null } };
+    case 'custom-length': {
+      const name = typedName(state.name);
+      if (state.mode !== 'custom' || !name || !CUSTOM_LENGTHS.includes(tap.minutes)) return { state };
+      return { state: sending(state), start: { seconds: tap.minutes * 60, name } };
     }
   }
 }
 
-/** The house's answer to a start: the sheet closes on a timer started, and says why on anything else. */
+/** The Burrow's answer to a start: the sheet closes on a timer started, and says why on anything else. */
 export function timerAnswer(state: TimerSheetState, answer: TimerAnswer): TimerSheetState {
   if (!state.open || !state.sending) return state;
   return answer.ok ? CLOSED : { ...state, sending: false, problem: answer.problem };
@@ -80,19 +99,15 @@ export function timerAnswer(state: TimerSheetState, answer: TimerAnswer): TimerS
 /** A start's refusal, read from the route's status and reason. */
 export function problemOf(status: number | null, reason: unknown): TimerProblem {
   if (status === 404) return 'away';
-  if (reason === 'not_set_up') return 'not_set_up';
-  if (reason === 'too_many') return 'too_many';
-  if (reason === 'house_said_no' || reason === 'house_unreachable') return 'house';
+  if (reason === 'too_many' || status === 429) return 'too_many';
   return 'failed';
 }
 
-/** A refusal in words, so a tap that did nothing never looks like a broken button. Every line names the voice road too. */
+/** A refusal in words, so a tap that did nothing never looks like a broken button. */
 export function problemWords(problem: TimerProblem): string {
   switch (problem) {
-    case 'not_set_up': return `Timers by touch are not set up yet. Say “${heyAssistant()}, set a timer”.`;
-    case 'away': return `Timers by touch work at home only. Say “${heyAssistant()}, set a timer”.`;
+    case 'away': return 'Timers start on the kitchen wall at home only.';
     case 'too_many': return 'That is a lot of timers at once. Wait a moment and try again.';
-    case 'house': return `The house did not start it. Try again, or say “${heyAssistant()}, set a timer”.`;
-    case 'failed': return `That did not go through. Try again, or say “${heyAssistant()}, set a timer”.`;
+    case 'failed': return 'That did not go through. Try again.';
   }
 }

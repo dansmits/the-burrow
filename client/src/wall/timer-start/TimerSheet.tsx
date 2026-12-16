@@ -20,9 +20,10 @@ import type { ReactNode } from 'react';
 import { KitPicture } from '../kit/KitPicture.tsx';
 import { NumberPad } from '../kit/NumberPad.tsx';
 import { problemWords, typedMinutes, type TimerSheetState, type TimerTap } from './flow.ts';
-import { lengthParts, nameWord, TIMER_LENGTHS, TIMER_NAME_CHOICES, TYPED_DIGITS, TYPED_MAX_MINUTES } from './presets.ts';
+import {
+  CUSTOM_LENGTHS, lengthParts, lengthWords, NAME_MAX, pictureOf, QUICK_SHOWN, TIMER_LENGTHS, TYPED_DIGITS, TYPED_MAX_MINUTES, typedName, type QuickTimer,
+} from './presets.ts';
 import './wall-timer-start.css';
-import { assistantName, heyAssistant } from '../../assistant.ts';
 
 /** The header's button: wide while the header has no timers, round beside them. */
 export function TimerButtonView({ beside, onOpen }: { beside: boolean; onOpen: (stage: HTMLElement | null) => void }) {
@@ -68,45 +69,45 @@ export function LengthDial({ minutes }: { minutes: number }) {
 
 export type TimerSheetViewProps = {
   state: TimerSheetState;
+  /** The house's quick timers (Wall settings → Timers). */
+  quick: readonly QuickTimer[];
+  /** How many timers run now, for the Running timers button. */
+  running: number;
   onTap: (tap: TimerTap) => void;
+  /** "Running timers": the sheet gives way to the list. */
+  onRunning: () => void;
   /** Any touch on the sheet: the idle wait and the wall's hold start again. */
   onTouch: () => void;
 };
 
-/** The words at the top: what two taps do, what a chosen name does, or what is happening. */
+/** The words at the top: what a tap does, or what is happening. */
 export function sheetHow(state: TimerSheetState): string {
-  const name = nameWord(state.name);
-  if (state.sending) return name ? `Starting the ${name.toLowerCase()} timer` : 'Starting the timer';
-  return name ? `${name} chosen: now a length, and it starts` : 'two taps: pick a length and it starts';
-}
-
-/** The words under "How long". */
-export function lengthHint(state: TimerSheetState): string {
-  const name = nameWord(state.name);
-  return name ? `tap one and the ${name.toLowerCase()} timer starts` : 'tap one and it starts';
+  if (state.sending) return 'Starting the timer';
+  return state.mode === 'custom' ? 'name it, then tap how long' : 'one tap on a quick timer and it starts';
 }
 
 /** What START says: the timer it starts, or what it needs first. */
 export function startWords(state: TimerSheetState): { go: boolean; line: string } {
   const minutes = typedMinutes(state.typed);
-  const name = nameWord(state.name);
   if (minutes === null) return { go: false, line: 'type the minutes first' };
-  return { go: true, line: `${name ? `${name} timer` : 'Timer'} · ${minutes} min` };
+  return { go: true, line: `Timer · ${minutes} min` };
 }
 
-/** The voice line under START: the timer by its name, as Pat knows it. */
-export function voiceLine(state: TimerSheetState): ReactNode {
-  const name = nameWord(state.name);
-  return <>It rings out loud, and {assistantName()} knows it:<br />“{heyAssistant()}, cancel the {name ? `${name.toLowerCase()} ` : ''}timer”</>;
-}
+const KEY_ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'] as const;
 
-export function TimerSheetView({ state, onTap, onTouch }: TimerSheetViewProps) {
-  const start = startWords(state);
-  const resting = state.sending;
+const closeButton = (onTap: (tap: TimerTap) => void) => (
+  <button type="button" className="wall-ts-close" data-timer-start="close" onClick={() => onTap({ kind: 'close' })}>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" /></svg>
+    Close
+  </button>
+);
+
+export function TimerSheetView({ state, quick, running, onTap, onRunning, onTouch }: TimerSheetViewProps) {
+  const custom = state.mode === 'custom';
   return (
     <div className="wall-ts" data-timer-start="layer">
       <button type="button" className="wall-ts-scrim" data-timer-start="scrim" data-no-press="" aria-label="Close the timer sheet" onClick={() => onTap({ kind: 'close' })} />
-      <section className="wall-ts-sheet" data-timer-start="sheet" role="dialog" aria-modal="true" aria-label="Start a timer" onPointerDown={onTouch}>
+      <section className="wall-ts-sheet" data-timer-start="sheet" data-mode={state.mode} role="dialog" aria-modal="true" aria-label="Start a timer" onPointerDown={onTouch}>
         <div className="wall-ts-head">
           <h1 className="wall-ts-title">
             <LookGlyph name="timer" on="card" size={60} />
@@ -115,59 +116,129 @@ export function TimerSheetView({ state, onTap, onTouch }: TimerSheetViewProps) {
               ? <em className="wall-ts-problem" role="alert" data-timer-start="problem"><span className="wall-ts-problem-mark" aria-hidden="true">!</span>{problemWords(state.problem)}</em>
               : <em data-timer-start="how" aria-live="polite">{sheetHow(state)}</em>}
           </h1>
-          <button type="button" className="wall-ts-close" data-timer-start="close" onClick={() => onTap({ kind: 'close' })}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" /></svg>
-            Close
-          </button>
-        </div>
-        <div className="wall-ts-body">
-          <div className="wall-ts-left">
-            <div className="wall-ts-step"><i>1</i>Name it <em>if you like</em></div>
-            <div className="wall-ts-grid" data-timer-start="names">
-              {TIMER_NAME_CHOICES.map((choice) => {
-                const on = state.name === choice.key;
-                return (
-                  <button key={choice.key} type="button" className="wall-ts-name" data-timer-start="name" data-name={choice.key} aria-pressed={on} disabled={resting} onClick={() => onTap({ kind: 'name', key: choice.key })}>
-                    <KitPicture place={choice.picture.place} name={choice.picture.name} on="card" size={66} />
-                    <b>{choice.word}</b>
-                    {on ? <span className="wall-ts-tick" aria-hidden="true" /> : null}
-                  </button>
-                );
-              })}
-            </div>
-            <div className="wall-ts-gap" />
-            <div className="wall-ts-step"><i>2</i>How long <em data-timer-start="length-hint">{lengthHint(state)}</em></div>
-            <div className="wall-ts-grid" data-timer-start="lengths">
-              {TIMER_LENGTHS.map((minutes) => {
-                const { value, unit } = lengthParts(minutes);
-                return (
-                  <button key={minutes} type="button" className="wall-ts-length" data-timer-start="length" data-minutes={minutes} aria-label={`${value} ${unit}`} disabled={resting} onClick={() => onTap({ kind: 'length', minutes })}>
-                    <LengthDial minutes={minutes} />
-                    <b>{value}<small>{unit}</small></b>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-          <div className="wall-ts-right">
-            <NumberPad
-              kind="number"
-              length={TYPED_DIGITS}
-              max={TYPED_MAX_MINUTES}
-              value={state.typed}
-              onChange={(value) => onTap({ kind: 'typed', value })}
-              heading={<span className="wall-ts-step">Or type it <em>in minutes</em></span>}
-              unit="min"
-              disabled={resting}
-            />
-            <button type="button" className="wall-ts-start" data-timer-start="start" data-go={start.go ? 'true' : undefined} disabled={!start.go || resting} onClick={() => onTap({ kind: 'start-typed' })}>
-              <b>START</b>
-              <span>{start.line}</span>
-            </button>
-            <p className="wall-ts-hint">{voiceLine(state)}</p>
+          <div className="wall-ts-head-buttons">
+            {custom
+              ? <button type="button" className="wall-ts-close" data-timer-start="back" disabled={state.sending} onClick={() => onTap({ kind: 'back' })}>‹ Back</button>
+              : (
+                <button type="button" className="wall-ts-running" data-timer-start="running" onClick={onRunning}>
+                  <span className="wall-ts-running-count">{running}</span>Running timers
+                </button>
+              )}
+            {closeButton(onTap)}
           </div>
         </div>
+        <div className="wall-ts-body">{custom ? customBody(state, onTap) : pickBody(state, quick, onTap)}</div>
       </section>
     </div>
+  );
+}
+
+function pickBody(state: TimerSheetState, quick: readonly QuickTimer[], onTap: (tap: TimerTap) => void) {
+  const start = startWords(state);
+  const resting = state.sending;
+  return (
+    <>
+      <div className="wall-ts-left">
+        <div className="wall-ts-step"><i>1</i>Quick timers <em>one tap starts it</em></div>
+        <div className="wall-ts-grid" data-timer-start="quick">
+          {quick.slice(0, QUICK_SHOWN).map((one) => {
+            const picture = pictureOf(one.picture);
+            return (
+              <button key={one.id} type="button" className="wall-ts-name wall-ts-quick" data-timer-start="quick-timer" data-quick={one.id}
+                aria-label={`${one.name}, ${lengthWords(one.seconds / 60)}`} disabled={resting}
+                onClick={() => onTap({ kind: 'quick', name: one.name, seconds: one.seconds })}>
+                {picture ? <KitPicture place={picture.place} name={picture.name} on="card" size={56} /> : null}
+                <b>{one.name}</b>
+                <span className="wall-ts-quick-len">{lengthWords(one.seconds / 60)}</span>
+              </button>
+            );
+          })}
+          <button type="button" className="wall-ts-name wall-ts-quick wall-ts-custom" data-timer-start="custom" disabled={resting} onClick={() => onTap({ kind: 'custom' })}>
+            <span className="wall-ts-custom-mark" aria-hidden="true">Aa</span>
+            <b>Custom</b>
+            <span className="wall-ts-quick-len">type a name</span>
+          </button>
+        </div>
+        <div className="wall-ts-gap" />
+        <div className="wall-ts-step"><i>2</i>Or just a length <em>a timer with no name</em></div>
+        <div className="wall-ts-grid" data-timer-start="lengths">
+          {TIMER_LENGTHS.map((minutes) => {
+            const { value, unit } = lengthParts(minutes);
+            return (
+              <button key={minutes} type="button" className="wall-ts-length" data-timer-start="length" data-minutes={minutes} aria-label={`${value} ${unit}`} disabled={resting} onClick={() => onTap({ kind: 'length', minutes })}>
+                <LengthDial minutes={minutes} />
+                <b>{value}<small>{unit}</small></b>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div className="wall-ts-right">
+        <NumberPad
+          kind="number"
+          length={TYPED_DIGITS}
+          max={TYPED_MAX_MINUTES}
+          value={state.typed}
+          onChange={(value) => onTap({ kind: 'typed', value })}
+          heading={<span className="wall-ts-step">Or type it <em>in minutes</em></span>}
+          unit="min"
+          disabled={resting}
+        />
+        <button type="button" className="wall-ts-start" data-timer-start="start" data-go={start.go ? 'true' : undefined} disabled={!start.go || resting} onClick={() => onTap({ kind: 'start-typed' })}>
+          <b>START</b>
+          <span>{start.line}</span>
+        </button>
+        <p className="wall-ts-hint">A typed length starts a timer with no name.</p>
+      </div>
+    </>
+  );
+}
+
+function customBody(state: TimerSheetState, onTap: (tap: TimerTap) => void) {
+  const name = typedName(state.name);
+  const resting = state.sending;
+  const type = (next: string) => onTap({ kind: 'name', value: next });
+  const key = (label: string, value: () => string, className = 'wall-ts-key') => (
+    <button key={label} type="button" className={className} data-timer-start="key" data-key={label} disabled={resting} onClick={() => type(value())}>{label}</button>
+  );
+  return (
+    <>
+      <div className="wall-ts-left">
+        <div className="wall-ts-step"><i>1</i>Type a name <em>{`up to ${NAME_MAX} letters`}</em></div>
+        <div className="wall-ts-field" data-timer-start="field">
+          {state.name ? <span>{state.name}</span> : <span className="wall-ts-placeholder">What is it for?</span>}
+          <i className="wall-ts-caret" aria-hidden="true" />
+          <small>{`${[...state.name].length} / ${NAME_MAX}`}</small>
+        </div>
+        <div className="wall-ts-kb" data-timer-start="keyboard">
+          {KEY_ROWS.map((row, i) => (
+            <div className="wall-ts-kb-row" key={row}>
+              {[...row].map((letter) => key(letter, () => state.name + (state.name ? letter.toLowerCase() : letter)))}
+              {i === 2 ? key('⌫ Back', () => [...state.name].slice(0, -1).join(''), 'wall-ts-key wall-ts-key-wide') : null}
+            </div>
+          ))}
+          <div className="wall-ts-kb-row">
+            {key('Clear', () => '', 'wall-ts-key wall-ts-key-wide')}
+            {key('space', () => `${state.name} `, 'wall-ts-key wall-ts-key-space')}
+            {key("'", () => `${state.name}'`, 'wall-ts-key wall-ts-key-wide')}
+          </div>
+        </div>
+      </div>
+      <div className="wall-ts-right wall-ts-custom-right">
+        <div className="wall-ts-step"><i>2</i>How long <em>tap one and it starts</em></div>
+        <div className="wall-ts-len-grid" data-timer-start="custom-lengths" data-resting={name ? undefined : 'true'}>
+          {CUSTOM_LENGTHS.map((minutes) => {
+            const { value, unit } = lengthParts(minutes);
+            return (
+              <button key={minutes} type="button" className="wall-ts-len" data-timer-start="custom-length" data-minutes={minutes}
+                aria-label={`${value} ${unit}`} disabled={!name || resting} onClick={() => onTap({ kind: 'custom-length', minutes })}>
+                <b>{value}</b><small>{unit}</small>
+              </button>
+            );
+          })}
+        </div>
+        <p className="wall-ts-hint">{name ? `“${name}” starts the moment you tap a length.` : 'Type a name first, or go Back for a timer with no name.'}</p>
+      </div>
+    </>
   );
 }

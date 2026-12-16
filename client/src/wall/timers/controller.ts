@@ -7,7 +7,7 @@
  * tests exactly as the browser does. It stores, logs and forwards nothing
  * (ISC-95): a timer's name is something a person said.
  */
-import { initialTimersState, timersNextDeadline, timersStep, type TimersInput, type TimersState } from './model.ts';
+import { initialTimersState, isBurrowTimer, timersNextDeadline, timersStep, type ServerTimer, type TimersInput, type TimersState } from './model.ts';
 
 export interface WallTimersDeps {
   now: () => number;
@@ -16,6 +16,8 @@ export interface WallTimersDeps {
   onChange: (state: TimersState) => void;
   /** Send a command on the voice service's feed: true when it went out, false when the link was not open. */
   send: (command: string) => boolean;
+  /** Tell the Burrow these of its timers were stopped on the done card. */
+  stopBurrow?: (ids: string[]) => void;
 }
 
 export interface WallTimers {
@@ -35,6 +37,8 @@ export interface WallTimers {
   cancel: (id: string) => void;
   /** The wall stopped showing the home board: an open list closes, so coming home shows the board. */
   leaveHome: () => void;
+  /** The Burrow's running timers, read from the server. */
+  sync: (timers: readonly ServerTimer[], ringSeconds: number) => void;
   /** Stop the clock; nothing happens after this. */
   dispose: () => void;
 }
@@ -79,7 +83,11 @@ export function createWallTimers(deps: WallTimersDeps): WallTimers {
       if (disposed) return;
       apply({ kind: 'tick' });
       if (!state.ringing) return;
-      apply({ kind: 'stop', sent: deps.send('stop_timer_ringing') });
+      const burrow = state.ringing.timers.filter((t) => isBurrowTimer(t.id)).map((t) => t.id);
+      if (burrow.length) deps.stopBurrow?.(burrow);
+      // A card of the Burrow's timers only rings on this wall: it stops here, with nothing to send on the feed.
+      const burrowOnly = burrow.length === state.ringing.timers.length;
+      apply({ kind: 'stop', sent: burrowOnly ? true : deps.send('stop_timer_ringing') });
     },
     openList: () => apply({ kind: 'open-list' }),
     closeList: () => apply({ kind: 'close-list' }),
@@ -88,6 +96,7 @@ export function createWallTimers(deps: WallTimersDeps): WallTimers {
     dismiss: () => apply({ kind: 'dismiss' }),
     cancel: (id) => apply({ kind: 'cancel', id }),
     leaveHome: () => apply({ kind: 'leave-home' }),
+    sync: (timers, ringSeconds) => apply({ kind: 'sync', timers, ringSeconds }),
     dispose: () => {
       disposed = true;
       if (timer !== null) deps.clearTimer(timer);

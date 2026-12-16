@@ -1,45 +1,31 @@
 /**
- * What the Timer control offers (run ISA wall-kit F11,
- * ISC-95; approved mockup beats-8-timer.html): ten names, each with its kit
- * picture, and ten lengths. The names are the server's fixed list
- * (`server/modules/map/timer-start.ts`, TIMER_NAMES), word for word, held to it
- * by test/wall-touch-timer.test.tsx; the server refuses any other.
+ * What the Timer sheet offers (approved mockup var/mockup-timers.html, Dan
+ * 2026-12-15): the house's quick timers, which a parent sets in Wall settings
+ * → Timers and the wall reads from the Burrow, a Custom button for a typed
+ * name, and plain lengths for a timer with no name.
  */
 import type { KitPlace } from '../kit/kit.ts';
 
-export type TimerNameChoice = {
-  /** The word sent to the house, as the family says it. */
-  key: string;
-  /** The word on the button. */
-  word: string;
-  /** Its kit picture. */
-  picture: { place: KitPlace; name: string };
-};
+/** A quick timer as the wall reads it (server/modules/map/timers.ts). */
+export type QuickTimer = { id: string; name: string; picture: string; seconds: number };
 
-export const TIMER_NAME_CHOICES: readonly TimerNameChoice[] = [
-  { key: 'dinner', word: 'Dinner', picture: { place: 'mark', name: 'dinner' } },
-  { key: 'bath', word: 'Bath', picture: { place: 'task', name: 'bath' } },
-  { key: 'homework', word: 'Homework', picture: { place: 'task', name: 'school' } },
-  { key: 'piano', word: 'Piano', picture: { place: 'task', name: 'piano' } },
-  { key: 'reading', word: 'Reading', picture: { place: 'task', name: 'book' } },
-  { key: 'bedtime', word: 'Bedtime', picture: { place: 'task', name: 'bed' } },
-  { key: 'laundry', word: 'Laundry', picture: { place: 'task', name: 'laundry' } },
-  { key: 'tidy up', word: 'Tidy up', picture: { place: 'task', name: 'toys' } },
-  { key: 'teeth', word: 'Teeth', picture: { place: 'task', name: 'teeth' } },
-  { key: 'dogs', word: 'Dogs', picture: { place: 'task', name: 'dogs' } },
-];
-
-/** The preset lengths, in minutes: one tap each starts the timer. */
+/** The plain lengths on the sheet, in minutes: one tap each starts a timer with no name. */
 export const TIMER_LENGTHS: readonly number[] = [1, 3, 5, 10, 15, 20, 30, 45, 60, 120];
+/** The lengths beside the keyboard once a name is typed. */
+export const CUSTOM_LENGTHS: readonly number[] = [1, 2, 3, 5, 8, 10, 12, 15, 20, 30, 45, 60];
 
 /** A typed length: at most three digits of minutes. */
 export const TYPED_DIGITS = 3;
 export const TYPED_MAX_MINUTES = 999;
+/** A typed name's longest, as the server holds it (TIMER_NAME_MAX). */
+export const NAME_MAX = 24;
+/** The sheet holds nine quick timers; the tenth place is Custom. */
+export const QUICK_SHOWN = 9;
 
-/** A preset's number and its unit on its button: 5 "min", 1 "hour", 2 "hours". */
+/** A preset's number and its unit on its button: 5 "min", 1 "hour", 2 "hours", 90 → 1.5 "hours". */
 export function lengthParts(minutes: number): { value: number; unit: string } {
   if (minutes < 60) return { value: minutes, unit: 'min' };
-  return { value: minutes / 60, unit: minutes === 60 ? 'hour' : 'hours' };
+  return { value: Math.round((minutes / 60) * 10) / 10, unit: minutes === 60 ? 'hour' : 'hours' };
 }
 
 /** A length in words: "12 min", "1 hour", "2 hours". */
@@ -48,5 +34,14 @@ export function lengthWords(minutes: number): string {
   return `${value} ${unit}`;
 }
 
-/** The name's word for one key, or null. */
-export const nameWord = (key: string | null): string | null => TIMER_NAME_CHOICES.find((choice) => choice.key === key)?.word ?? null;
+/** A quick timer's picture address, `<group>/<key>`, as the kit reads it; null for anything else. */
+export function pictureOf(picture: string): { place: KitPlace; name: string } | null {
+  const match = /^(task|shop|mark)\/([a-z0-9-]+)$/.exec(picture);
+  return match ? { place: match[1] as KitPlace, name: match[2]! } : null;
+}
+
+/** A typed name as the server takes it: spaces folded, the first letter capital; empty when nothing is typed. */
+export function typedName(value: string): string {
+  const folded = value.replace(/\s+/g, ' ').trim();
+  return folded ? folded[0]!.toUpperCase() + folded.slice(1) : '';
+}

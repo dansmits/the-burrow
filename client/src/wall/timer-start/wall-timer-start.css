@@ -153,3 +153,59 @@
 .wall-ts-start[data-go="true"] > b { font-size: 44px; letter-spacing: .2em; }
 .wall-ts-start[data-go="true"]:disabled { opacity: .7; }
 .wall-ts-hint { margin: 10px 0 0; font-size: 22px; line-height: 1.25; color: var(--ink-2); text-align: center; }
+
+/* ---------- the house's quick timers, Custom and Running timers (approved mockup var/mockup-timers.html) ---------- */
+.wall-ts-head-buttons { flex: none; display: flex; gap: 16px; }
+.wall-ts-running {
+  display: inline-flex; align-items: center; gap: 14px; min-height: 72px; padding: 0 28px 0 14px;
+  border: 3px solid var(--gold); border-radius: 999px; background: var(--surface); color: var(--ink);
+  font-size: 28px; font-weight: 600;
+}
+.wall-ts-running-count {
+  display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%;
+  background: var(--accent); color: var(--surface); font-size: 28px; font-weight: 700;
+}
+.wall-ts-sheet .wall-ts-quick { height: 134px; gap: 0; }
+.wall-ts-quick .wall-kit-picture { width: 56px; height: 56px; }
+.wall-ts-quick > b { font-size: 26px; margin-top: 2px; max-width: 100%; overflow: clip; text-overflow: ellipsis; }
+.wall-ts-quick-len { font-size: 21px; line-height: 1.15; color: var(--ink-2); }
+.wall-ts-sheet .wall-ts-custom { border: 3px dashed var(--gold-ink); background: var(--surface); }
+.wall-ts-custom-mark {
+  display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%;
+  background: var(--gold-ink); color: var(--surface); font-size: 26px; font-weight: 700; font-style: italic;
+}
+.wall-ts-sheet[data-mode="pick"] .wall-ts-length { height: 130px; }
+.wall-ts-sheet[data-mode="pick"] .wall-ts-length .wall-ts-dial { width: 52px; height: 52px; }
+.wall-ts-sheet[data-mode="pick"] .wall-ts-length > b { font-size: 46px; }
+.wall-ts-sheet .wall-ts-quick:disabled { opacity: .55; }
+
+/* Custom: a name field, the wall's keyboard, and lengths that start it */
+.wall-ts-field {
+  position: relative; display: flex; align-items: center; height: 104px; margin-top: 14px; padding: 0 28px;
+  border-radius: 16px; background: var(--surface); box-shadow: inset 0 0 0 3px var(--accent-ink);
+  font-size: 54px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: clip;
+}
+.wall-ts-placeholder { font-weight: 400; font-style: italic; color: var(--ink-2); }
+.wall-ts-caret { flex: none; display: block; width: 4px; height: 60px; margin-left: 6px; background: var(--accent-ink); }
+.wall-ts-field small { margin-left: auto; padding-left: 16px; font-size: 22px; font-weight: 400; color: var(--ink-2); }
+.wall-ts-kb { display: flex; flex-direction: column; gap: 12px; margin-top: 22px; }
+.wall-ts-kb-row { display: flex; justify-content: center; gap: 10px; }
+.wall-ts-sheet .wall-ts-key {
+  flex: none; width: 95px; height: 88px; border-radius: 14px; border: 2px solid var(--line-soft);
+  background: var(--surface-2); color: var(--ink); font-size: 36px; font-weight: 600;
+  box-shadow: inset 0 -4px 0 var(--surface-3);
+}
+.wall-ts-sheet .wall-ts-key-wide { width: 200px; font-size: 26px; }
+.wall-ts-sheet .wall-ts-key-space { width: 520px; font-size: 26px; color: var(--ink-2); }
+.wall-ts-custom-right { padding-top: 22px; }
+.wall-ts-len-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 18px; }
+.wall-ts-sheet .wall-ts-len {
+  display: flex; align-items: baseline; justify-content: center; gap: 6px; height: 104px;
+  border-radius: 18px; border: 3px solid var(--gold); background: var(--surface); color: var(--ink);
+  box-shadow: inset 0 -5px 0 var(--surface-3);
+}
+.wall-ts-len b { font-size: 48px; font-weight: 600; line-height: 104px; }
+.wall-ts-len small { font-size: 24px; font-weight: 600; color: var(--ink-2); }
+.wall-ts-sheet .wall-ts-len:disabled { opacity: .45; }
+.wall-ts-custom-right .wall-ts-hint { margin-top: auto; font-size: 24px; }
+.wall-ts-sheet :is(.wall-ts-running, .wall-ts-key, .wall-ts-len, .wall-ts-quick):focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 4px; }

@@ -123,6 +123,30 @@
 .wall-timer-ring.wall-timer-ring-big::before { inset: 11px; background: var(--surface); }
 .wall-timer-hint { box-sizing: border-box; margin-top: 20px; margin-bottom: 0; height: 80px; overflow: clip; font-size: 28px; line-height: 1.25; text-align: center; color: var(--ink-2); }
 
+/* Running timers: a name with when it started, the time left, and Dismiss (approved mockup var/mockup-timers.html) */
+.wall-timer-list-card { width: 1400px; }
+.wall-timer-row-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.wall-timer-row-name b { flex: none; font-size: 52px; }
+.wall-timer-row-name small { font-size: 22px; color: var(--ink-2); }
+.wall-timer-row-time { flex: none; display: flex; align-items: baseline; gap: 16px; }
+.wall-timer-row-time em { width: auto; }
+.wall-timer-row-soon { font-size: 28px; font-style: italic; font-weight: 600; color: var(--accent-ink); }
+.wall-timer-row[data-soon="true"] .wall-timer-ring-big { box-shadow: 0 0 0 4px var(--accent); }
+.wall-timer-row .wall-timer-row-cancel {
+  height: 84px; min-width: 210px; padding: 0 34px; border: 3px solid var(--line); background: var(--accent); color: var(--surface);
+  font-size: 32px; font-weight: 700; letter-spacing: .06em; box-shadow: inset 0 0 0 4px var(--wall-shade-4);
+}
+.wall-timer-list-head .wall-timer-new { border: 3px solid var(--accent); background: var(--surface); color: var(--accent-ink); }
+.wall-timer-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 26px 0 8px; text-align: center; }
+.wall-timer-empty-bell { width: 96px; height: 96px; fill: none; stroke: var(--gold-ink); stroke-width: 3; stroke-linejoin: round; }
+.wall-timer-empty b { font-size: 52px; font-weight: 600; }
+.wall-timer-empty span { font-size: 28px; color: var(--ink-2); }
+.wall-timer-empty-start {
+  margin: 18px 0 0; height: 104px; min-width: 460px; padding: 0 48px; border-radius: 20px; cursor: pointer; touch-action: manipulation;
+  border: 3px solid var(--line); background: var(--accent); color: var(--surface);
+  font-size: 40px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; box-shadow: inset 0 0 0 4px var(--wall-shade-4);
+}
+
 /* ---------- a timer is done: the whole screen until it is stopped (ISC-120, ISC-125) ----------
    It comes and goes by mounting: no exit fade can hold it past Stop's 500 ms. */
 .wall-timer-done { position: absolute; inset: 0; z-index: 120; display: grid; place-items: center; pointer-events: auto; }
