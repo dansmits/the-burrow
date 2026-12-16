@@ -104,16 +104,24 @@ freshDocument();
 openAs(STAMP.a);
 
 /** A screen's mount effect: each read's answer is delivered to its `.then`, which sets state; React renders that in a
- *  task of its own (`renderMs` after delivery: 0 is a free main thread) and the commit mutates `.main`. */
+ *  task of its own (`renderMs` after delivery: 0 is a free main thread) and the commit mutates `.main`. Answers
+ *  delivered while a render is still waiting join it, as React batches the state they set into one render: two
+ *  answers landing together are one commit, never two a fraction of a millisecond apart. */
 function mountScreen(reads: (() => Promise<unknown>)[], renderMs = 0): void {
+  let waiting = false;
+  const render = () => {
+    if (waiting) return;
+    waiting = true;
+    setTimeout(() => { waiting = false; note('rendered'); mutate(); }, renderMs);
+  };
   for (const read of reads) {
     void read().then(() => {
       note('delivered');
       note(`outstanding at delivery ${kept.visitReads(kept.currentVisit()).outstanding}`);
-      setTimeout(() => { note('rendered'); mutate(); }, renderMs);
+      render();
     }, () => {
       note('read failed');                          // the screen renders its own error
-      setTimeout(() => { note('rendered'); mutate(); }, renderMs);
+      render();
     });
   }
 }
