@@ -44,16 +44,16 @@ const render = (node: Parameters<typeof renderToStaticMarkup>[0]) => renderToSta
 
 describe('the words', () => {
   test('a balance, a debt said whole, what a task pays, and a step held to 0 to 500 (ISC-88)', () => {
-    expect([koinWords(16), koinWords(0), koinWords(-3)]).toEqual(['16 Koin', '0 Koin', 'owes 3']);
-    expect([payWords(FAMILY.tasks[0]!), payWords(FAMILY.tasks[1]!), payWords(FAMILY.tasks[2]!)]).toEqual(['Pays 2 Koin', 'Pays nothing', 'Not a whole number: set it again']);
+    expect([koinWords(16), koinWords(0), koinWords(-3)]).toEqual(['16 credits', '0 credits', 'owes 3']);
+    expect([payWords(FAMILY.tasks[0]!), payWords(FAMILY.tasks[1]!), payWords(FAMILY.tasks[2]!)]).toEqual(['Pays 2 credits', 'Pays nothing', 'Not a whole number: set it again']);
     expect([stepPay(null, 1), stepPay(0, -1), stepPay(500, 1), stepPay(7, -1)]).toEqual([1, 0, 500, 6]);
     expect(tasksOf(FAMILY, 'u-dot').map((t) => t.id)).toEqual(['t2', 't3']);
   });
 
   test('a hand entry is checked before it is sent: a reason, a whole number, a girl who earns, and no take below zero', () => {
     const [cora, dot, fen] = FAMILY.people as [typeof FAMILY.people[0], typeof FAMILY.people[0], typeof FAMILY.people[0]];
-    expect(handCheck(cora, true, 5, 'A made-up reason')).toEqual({ ok: true, label: 'Give Cora 5', after: 21 });
-    expect(handCheck(cora, false, 16, 'A made-up reason')).toEqual({ ok: true, label: 'Take 16 from Cora', after: 0 });
+    expect(handCheck(cora, true, 5, 'A made-up reason')).toEqual({ ok: true, label: 'Give Cora 5 credits', after: 21 });
+    expect(handCheck(cora, false, 16, 'A made-up reason')).toEqual({ ok: true, label: 'Take 16 credits from Cora', after: 0 });
     expect(handCheck(cora, false, 17, 'A made-up reason')).toMatchObject({ ok: false, why: expect.stringContaining("can't put her below zero") });
     expect(handCheck(dot, false, 1, 'A made-up reason')).toMatchObject({ ok: false, why: 'Dot has none to take.' });
     expect(handCheck(fen, true, 1, 'A made-up reason')).toMatchObject({ ok: false, why: expect.stringContaining('not earning') });
@@ -68,8 +68,8 @@ describe('the words', () => {
 describe('the pages', () => {
   test('what jobs pay: her switch in words, each of her tasks with Less and More, and no Save step', () => {
     const html = render(createElement(PayView, { family: FAMILY, picked: 'u-dot', saving: null, message: '', actions: { onPick: noop, onEarns: noop, onPay: noop } }));
-    expect(html).toContain('Dot earns Koin');
-    expect(html).toMatch(/aria-pressed="true"[^>]*><span>Dot earns Koin<\/span><b class="koin-switch-word">On<\/b>/);
+    expect(html).toContain('Dot earns credits');
+    expect(html).toMatch(/aria-pressed="true"[^>]*><span>Dot earns credits<\/span><b class="koin-switch-word">On<\/b>/);
     expect(html).toContain('data-koin-task="t2"');
     expect(html).toContain('data-koin-task="t3"');
     expect(html).not.toContain('data-koin-task="t1"');
@@ -92,11 +92,11 @@ describe('the pages', () => {
     expect(html).toContain('Parents never earn.');
   });
 
-  test('give or take: her balance before and after, a one-tap send that names what it does, and her newest Koin', () => {
+  test('give or take: her balance before and after, a one-tap send that names what it does, and her newest credits', () => {
     const draft: GiveDraft = { girl: 'u-cora', give: true, amount: 5, reason: 'A made-up reason' };
     const html = render(createElement(GiveView, { family: FAMILY, draft, saving: false, message: '', actions: { onDraft: noop, onSend: noop } }));
-    expect(html).toContain('Cora: 16 Koin, then 21 Koin');
-    expect(html).toMatch(/<button type="button" class="btn koin-send">Give Cora 5<\/button>/);
+    expect(html).toContain('Cora: 16 credits, then 21 credits');
+    expect(html).toMatch(/<button type="button" class="btn koin-send">Give Cora 5 credits<\/button>/);
     expect(html).toContain('+4 by hand: Helped a made-up neighbour');
     expect(html).toContain('owes 3');
     const take = render(createElement(GiveView, { family: FAMILY, draft: { ...draft, give: false, amount: 20 }, saving: false, message: '', actions: { onDraft: noop, onSend: noop } }));
@@ -104,13 +104,16 @@ describe('the pages', () => {
     expect(take).toContain('Cora has 16. Taking can&#x27;t put her below zero.');
   });
 
-  // Restated for Settings (2026-12-16): coin requests are their own row; the other four pages share the Coins row's tabs.
-  test('the coin pages are on in Settings, for a parent only', async () => {
-    expect(SETTINGS_SECTIONS.filter((s) => s.group === 'family').map((s) => s.id)).toEqual(['tasks', 'coin-requests', 'coins']);
-    for (const id of ['coin-requests', 'coins']) expect(settingsPage(`/settings/${id}`, 'admin')).toBe(id);
-    for (const role of ['member', 'guest'] as const) expect(settingsPage('/settings/coins', role)).toBeNull();
-    const { COIN_TABS } = await import('../client/src/screens/settings/koin/CoinsSection.tsx');
-    expect(COIN_TABS.map((t) => t.id)).toEqual(['pay', 'shop', 'earners', 'give']);
+  // Restated 2026-12-16 (approved mockup var/mockup-tasks-credits.html): tasks, requests and the coin pages are one
+  // section, Tasks & credits, with five tabs; an old address opens the right tab.
+  test('the credits pages are one Settings section, for a parent only', async () => {
+    expect(SETTINGS_SECTIONS.filter((s) => s.group === 'family').map((s) => s.id)).toEqual(['tasks', 'zone-mode']);
+    expect(settingsPage('/settings/tasks', 'admin')).toBe('tasks');
+    for (const role of ['member', 'guest'] as const) expect(settingsPage('/settings/tasks', role)).toBeNull();
+    const { CREDIT_TABS, tabFromHash } = await import('../client/src/screens/settings/koin/TasksCreditsSection.tsx');
+    expect(CREDIT_TABS.map((t) => t.id)).toEqual(['tasks', 'values', 'requests', 'balances', 'shop']);
+    expect(tabFromHash('#requests')).toBe('requests');
+    expect(tabFromHash('#nothing')).toBe('tasks');
     expect(readFileSync(join(import.meta.dir, '../client/src/screens/settings/koin/KoinParts.tsx'), 'utf8')).toContain(`const SETTINGS_PATH = '${SETTINGS_PATH}';`);
   });
 
@@ -153,8 +156,8 @@ describe('her own list says what a task pays (ISC-121)', () => {
     const { TaskRow } = await import('../client/src/screens/TaskList.tsx');
     const item = { id: 't1', name: 'Water the made-up fern', picture: 'fern', part: 'anytime', day: '2026-11-22', done: false, state: 'to_do', steps: [], note: null, habit: false, streak: null, your_turn: false, repeat: 'every day', pays: 3 } as never;
     const actions = { onMark: noop, onHear: noop };
-    expect(render(createElement(TaskRow, { item, readAloud: false, actions }))).toContain('Any time today · pays 3 Koin');
-    expect(render(createElement(TaskRow, { item: { ...(item as object), done: true, state: 'done' } as never, readAloud: false, actions }))).toContain('Any time today · earned 3 Koin');
+    expect(render(createElement(TaskRow, { item, readAloud: false, actions }))).toContain('Any time today · pays 3 credits');
+    expect(render(createElement(TaskRow, { item: { ...(item as object), done: true, state: 'done' } as never, readAloud: false, actions }))).toContain('Any time today · earned 3 credits');
     const wall = render(createElement(TaskRow, { item, readAloud: false, actions, links: false }));
     expect(wall).not.toContain('Any time today · pays');
     expect(wall).toContain('class="tasks-pays"');

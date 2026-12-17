@@ -54,7 +54,7 @@ describe('the purse number: the server\'s balance, counted up only for her own f
   test('the card draws the balance the board sent, and never a number of its own', () => {
     const html = list(today(HALF), 4, 43);
     expect(html).toContain('<b class="twl-balance">43</b>');
-    expect(html).toContain('aria-label="Cora has 43 Burrow Koin to spend"');
+    expect(html).toContain('aria-label="Cora has 43 credits to spend"');
     expect(list(today(HALF), 4, -4)).toContain('<span class="twl-owes"><small>owes</small><b>4</b></span>');
   });
 });
@@ -281,7 +281,7 @@ describe('step completions, queued paying taps, shop->list refresh, and custom g
       await act(async () => { propsOf(stepBtn).onClick!({ currentTarget: stepBtn, clientX: 10, clientY: 10 }); });
       const firstDone = { ...first, done: true, state: 'done' as const, steps: [s1, { ...s2, done: true }] };
       await renderList(today([firstDone, second, third]));
-      expect(dom.container.textContent).toContain('+5Koin');
+      expect(dom.container.textContent).toContain('+5credits');
       expect(dom.container.querySelector('.twl-flight')).not.toBeNull();
 
       // Now tap two paying tasks back-to-back before updates settle: both get +N badges.
@@ -298,8 +298,8 @@ describe('step completions, queued paying taps, shop->list refresh, and custom g
         { ...third, done: true, state: 'done' as const },
       ]));
       const earnTexts = dom.container.querySelectorAll('.twl-earnword').map((e) => e.textContent);
-      expect(earnTexts).toContain('+3Koin');
-      expect(earnTexts).toContain('+4Koin');
+      expect(earnTexts).toContain('+3credits');
+      expect(earnTexts).toContain('+4credits');
     } finally {
       await act(async () => { root.unmount(); });
       restore();

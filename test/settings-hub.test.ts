@@ -5,7 +5,7 @@ import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  SETTINGS_GROUPS, SETTINGS_PATH, SETTINGS_SECTIONS, hubLabel, settingsPage, settingsRedirect,
+  SETTINGS_GROUPS, SETTINGS_PATH, SETTINGS_SECTIONS, settingsPage, settingsRedirect,
 } from '../client/src/screens/settings/sections.tsx';
 import { WALL_ZONES, zoneHref } from '../client/src/screens/settings/Settings.tsx';
 import { familyNameProblem, wordmarkName } from '../client/src/screens/settings/FamilyNameSection.tsx';
@@ -26,14 +26,15 @@ test('every section belongs to a group the hub draws, with a hint of its own', (
   expect(new Set(SETTINGS_SECTIONS.map((s) => s.id)).size).toBe(SETTINGS_SECTIONS.length);
 });
 
-test('hub labels say the house coin name, and fall back to Coin', () => {
-  const coins = SETTINGS_SECTIONS.find((s) => s.id === 'coins')!;
-  const asks = SETTINGS_SECTIONS.find((s) => s.id === 'coin-requests')!;
-  expect(hubLabel(coins, 'Dollar Bucks')).toBe('Dollar Bucks');
-  expect(hubLabel(asks, 'Dollar Bucks')).toBe('Dollar Bucks requests');
-  expect(hubLabel(asks)).toBe('Coin requests');
-  expect(hubLabel(asks, '  ')).toBe('Coin requests');
-  expect(hubLabel({ label: 'Dinner' }, 'Dollar Bucks')).toBe('Dinner');
+test('tasks and credits are one row, its old addresses open the right tab, and the currency is Credits', () => {
+  const family = SETTINGS_SECTIONS.filter((s) => s.group === 'family');
+  expect(family.map((s) => s.id)).toEqual(['tasks', 'zone-mode']);
+  expect(family[0]!.label).toBe('Tasks & credits');
+  expect(SETTINGS_GROUPS.find((g) => g.id === 'family')!.sub).toBe('tasks · credits');
+  const words = JSON.stringify(SETTINGS_SECTIONS.map(({ label, hint }) => ({ label, hint })));
+  for (const old of ['Coin', 'Koin', 'Dollar Bucks']) expect(words).not.toContain(old);
+  expect(settingsRedirect('/settings/coin-requests')).toBe('/settings/tasks#requests');
+  expect(settingsRedirect('/settings/coins')).toBe('/settings/tasks#values');
 });
 
 test('Settings is a parent\'s page: the hub and each section that is on', () => {
@@ -55,8 +56,8 @@ test('every older address lands where it lives now', () => {
   expect(settingsRedirect('/admin', '#remembrall')).toBe('/settings');
   expect(settingsRedirect('/calendar/keeper')).toBe('/settings/calendars');
   expect(settingsRedirect('/wall-settings')).toBe('/settings');
-  expect(settingsRedirect('/wall-settings/asks')).toBe('/settings/coin-requests');
-  expect(settingsRedirect('/wall-settings/give')).toBe('/settings/coins');
+  expect(settingsRedirect('/wall-settings/asks')).toBe('/settings/tasks#requests');
+  expect(settingsRedirect('/wall-settings/give')).toBe('/settings/tasks#balances');
   expect(settingsRedirect('/wall-settings/night')).toBe('/settings/night-hours');
   expect(settingsRedirect('/wall-settings/faces')).toBe('/settings/photos');
   expect(settingsRedirect('/wall-settings/gone')).toBe('/settings');

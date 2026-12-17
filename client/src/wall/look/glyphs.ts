@@ -2,7 +2,7 @@
  * The look's graphics (approved mockup icons v3, 2026-12-15): one solid shape
  * per place on a 48 grid, drawn beside a button's words with no badge behind
  * it. Each look draws them in its own style (LookGlyph.tsx); where a look tells
- * its own story it swaps the shape too (Workshop's credits, Briar Rose's
+ * its own story it swaps the shape too (the credits coin's C, Workshop's hex, Briar Rose's
  * castle, a season's coin). Static markup only: nothing here comes from a
  * person or the network.
  */
@@ -26,7 +26,7 @@ const BASE: Record<GlyphName, string> = {
   day: '<rect x="15" y="9" width="4" height="8" rx="2"/><rect x="29" y="9" width="4" height="8" rx="2"/><path fill-rule="evenodd" d="M12 13h24a4 4 0 0 1 4 4v19a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4V17a4 4 0 0 1 4-4zM11 21v15a1 1 0 0 0 1 1h24a1 1 0 0 0 1-1V21zM14 24h5v4h-5zM21.5 24h5v4h-5zM29 24h5v4h-5zM14 30.5h5v4h-5zM21.5 30.5h5v4h-5z"/>',
   family: '<circle cx="15" cy="16" r="5"/><circle cx="33" cy="16" r="5"/><circle cx="24" cy="21" r="4.2"/><path d="M6 37c0-6 4-11 9-11s9 5 9 11zM24 37c0-6 4-11 9-11s9 5 9 11z"/><path d="M16 40c0-5 3.6-9 8-9s8 4 8 9z"/>',
   house: '<path d="M24 7L5 23h5v17h10V30h8v10h10V23h5z"/><path d="M32 10h5v8l-5-4z"/>',
-  koin: '<path fill-rule="evenodd" d="M24 8a16 16 0 1 1 0 32 16 16 0 0 1 0-32zm0 3.5a12.5 12.5 0 1 0 0 25 12.5 12.5 0 0 0 0-25z"/><path d="M24 15.5l2.5 5.3 5.8.6-4.3 3.9 1.2 5.7L24 28.1l-5.2 2.9 1.2-5.7-4.3-3.9 5.8-.6z"/>',
+  koin: '<path fill-rule="evenodd" d="M24 8a16 16 0 1 1 0 32 16 16 0 0 1 0-32zm0 3.5a12.5 12.5 0 1 0 0 25 12.5 12.5 0 0 0 0-25z"/><path d="M30.3 18.7A8.2 8.2 0 1 0 30.3 29.3L27.7 27.1A4.8 4.8 0 1 1 27.7 20.9z"/>',
   timer: '<rect x="20" y="5" width="8" height="4" rx="1.5"/><rect x="22.5" y="8" width="3" height="4"/><path d="M34 11.5l2.8-2.8 2.8 2.8-2.8 2.8z"/><path fill-rule="evenodd" d="M24 12a15 15 0 1 1 0 30 15 15 0 0 1 0-30zm-1.6 6v10.2l7.3 4.2 1.6-2.7-5.7-3.3V18z"/>',
   note: '<path fill-rule="evenodd" d="M11 9h20l8 8v22a2 2 0 0 1-2 2H11a2 2 0 0 1-2-2V11a2 2 0 0 1 2-2zm4 13v3h18v-3zm0 6v3h18v-3zm0 6v3h11v-3z"/><path d="M31 9v8h8z" opacity=".55"/>',
   dinner: '<path fill-rule="evenodd" d="M25 14a11 11 0 1 1 0 22 11 11 0 0 1 0-22zm0 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z"/><path d="M6 9h2v8h1.5V9h2v8H13V9h2v9a4 4 0 0 1-3 3.9V40H9V21.9A4 4 0 0 1 6 18z"/><path d="M42 9v31h-3V27h-3V16c0-4 3-7 6-7z"/>',
@@ -45,7 +45,7 @@ const FAIRY: Partial<Record<GlyphName, string>> = {
 };
 
 const HUD: Partial<Record<GlyphName, string>> = {
-  koin: '<path fill-rule="evenodd" d="M24 6l15.6 9v18L24 42 8.4 33V15zm0 5.5L13.2 17.7v12.6L24 36.5l10.8-6.2V17.7z"/><path d="M20 17h6.2a4 4 0 0 1 1.5 7.7 4.2 4.2 0 0 1-1.2 8.3H20zm3.4 3.2v3.2h2.6a1.6 1.6 0 0 0 0-3.2zm0 6.3v3.3h3a1.65 1.65 0 0 0 0-3.3z"/>',
+  koin: '<path fill-rule="evenodd" d="M24 6l15.6 9v18L24 42 8.4 33V15zm0 5.5L13.2 17.7v12.6L24 36.5l10.8-6.2V17.7z"/><path d="M30.9 18.2A9 9 0 1 0 30.9 29.8L28.1 27.5A5.4 5.4 0 1 1 28.1 20.5z"/>',
   countdown: '<path fill-rule="evenodd" d="M24 6a18 18 0 1 1 0 36 18 18 0 0 1 0-36zm0 4a14 14 0 1 0 0 28 14 14 0 0 0 0-28z"/><path d="M24 12a12 12 0 0 1 10.4 6L24 24z"/><circle cx="24" cy="24" r="3"/>',
 };
 

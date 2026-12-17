@@ -43,7 +43,8 @@ export function zoneSettingsPatch(saved: ZoneSettings, draft: Draft): Partial<Zo
   return patch;
 }
 
-export function ZoneSettingsSection({ request }: { request: TaskTransport }) {
+/** `open`: Settings › Family › Zone mode, where it is the whole page and starts unfolded. */
+export function ZoneSettingsSection({ request, open = false }: { request: TaskTransport; open?: boolean }) {
   const [saved, setSaved] = useState<ZoneSettings | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
@@ -71,7 +72,7 @@ export function ZoneSettingsSection({ request }: { request: TaskTransport }) {
     }
   };
   return (
-    <details className="card zone-settings">
+    <details className="card zone-settings" open={open || undefined}>
       <summary className="label">Zone mode · minutes, music and what {assistantName()} says</summary>
       <form className="tasks-form" onSubmit={e => { e.preventDefault(); void save(); }}>
         <label className="tasks-field">How many minutes

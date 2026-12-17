@@ -46,7 +46,7 @@ export function KoinShopView({ shop, page, line, sheet, asking, canAsk, onAsk, o
         <h2 className="label">My purse <em>only mine</em></h2>
         <div className="koin-purse-head">
           <span className="koin-purse-coin" data-picture="koin" aria-hidden="true"><KitPicture place="root" name="koin" on="card" size={PURSE_PX} kit={kit} /></span>
-          <div>{owes ? <><span>You owe</span><b>{-shop.balance}</b><span>Koin</span></> : <><b>{shop.balance}</b><span>Koin to spend</span></>}</div>
+          <div>{owes ? <><span>You owe</span><b>{-shop.balance}</b><span>credits</span></> : <><b>{shop.balance}</b><span>credits to spend</span></>}</div>
         </div>
         {held ? <p className="koin-held">{held} set aside, waiting</p> : null}
         <h3 className="label koin-waiting-label">Waiting <em>up to {shop.most_waiting} at once</em></h3>
@@ -60,7 +60,7 @@ export function KoinShopView({ shop, page, line, sheet, asking, canAsk, onAsk, o
             {shop.answered.slice(0, 2).map((a) => <li key={a.seq}><b>{a.item_name}</b><span>{answerWords(a).title}</span></li>)}
           </ul>
         ) : null}
-        <p className="koin-quiet koin-foot">Mom or Dad answer on their phone. If they say no, your Koin come back to you.</p>
+        <p className="koin-quiet koin-foot">Mom or Dad answer on their phone. If they say no, your credits come back to you.</p>
       </section>
       <section className="card" aria-label="The shop">
         <h2 className="label">The shop <em>stocked by Mom and Dad</em></h2>

@@ -98,7 +98,7 @@ describe('a re-read that fails after the page has loaded stops the page (digest 
       expect(page.button('Pay more for Water the made-up fern')).toBeNull();
       expect(page.text()).toContain('The house is busy.');
       expect(page.text()).toContain('Go back and open it again');
-      expect(page.text()).toContain('Water the made-up fern pays 3 Koin from the next tick.');
+      expect(page.text()).toContain('Water the made-up fern pays 3 credits from the next tick.');
     } finally {
       await page.done();
     }
@@ -139,19 +139,19 @@ describe('a hand entry keeps its key until something about it changes (digest #5
       const change = reactProps(dom.container.querySelectorAll('input').find((i) => reactProps(i).type === 'text')!);
       const { act } = await import('react');
       await act(async () => { change.onChange({ currentTarget: { value: 'Helped a made-up neighbour' } }); });
-      await page.tap('Give Alma 5');
+      await page.tap('Give Alma 5 credits');
       expect(page.text()).toContain('not sure');
       // The parent taps what is already picked, then sends again after the lost answer.
       await page.tap('u-alma');
       await page.tap('5');
       await page.tap('Give');
-      await page.tap('Give Alma 5');
+      await page.tap('Give Alma 5 credits');
       const keys = sent.filter((s) => s.method === 'POST').map((s) => s.body.request_key);
       expect(keys).toHaveLength(2);
       expect(keys[1]).toBe(keys[0]);
       // A real change is a new entry with a new key.
       await page.tap('10');
-      await page.tap('Give Alma 10');
+      await page.tap('Give Alma 10 credits');
       const after = sent.filter((s) => s.method === 'POST').map((s) => s.body.request_key);
       expect(after).toHaveLength(3);
       expect(after[2]).not.toBe(after[0]);
@@ -170,7 +170,7 @@ describe('a hand entry keeps its key until something about it changes (digest #5
       const change = reactProps(dom.container.querySelectorAll('input').find((i) => reactProps(i).type === 'text')!);
       const { act } = await import('react');
       await act(async () => { change.onChange({ currentTarget: { value: 'Made-up kindness' } }); });
-      await page.tap('Give Alma 5');
+      await page.tap('Give Alma 5 credits');
       expect(page.disabled('Give')).toBe(true);
       expect(page.disabled('Take')).toBe(true);
       expect(page.disabled('10')).toBe(true);
@@ -181,7 +181,7 @@ describe('a hand entry keeps its key until something about it changes (digest #5
       const next = held.shift()!;
       next.reject(new TypeError('network dropped'));
       await act(async () => { for (let i = 0; i < 6; i += 1) await Bun.sleep(1); });
-      await page.tap('Give Alma 5');
+      await page.tap('Give Alma 5 credits');
       const posts = sent.filter((s) => s.method === 'POST');
       expect(posts).toHaveLength(2);
       expect(posts[1]!.body).toEqual(posts[0]!.body);
@@ -230,6 +230,55 @@ describe('ShopSection reloads the live price list after ambiguous create failure
       const readsAfterBack = sent.filter((s) => s.method === 'GET' && s.url === FAMILY_PATH).length;
       expect(readsAfterBack).toBe(3);
       expect(page.text()).toContain('A made-up popcorn night');
+    } finally {
+      await page.done();
+    }
+  });
+});
+
+// Settings › Tasks & credits (approved mockup var/mockup-tasks-credits.html, 2026-12-16): one section, one read of the
+// family shared by every tab, the waiting requests counted on their tab, and the pages' own sending rules kept.
+describe('Tasks & credits: one section with five tabs', () => {
+  test('the tabs open Values, Requests, Balances and Shop from one family read, and a pay change still sends once', async () => {
+    // The tasks page it carries reads the house theme from <html> when it loads; the tiny DOM has no dataset.
+    const doc = globalThis.document as unknown as { documentElement?: { dataset?: Record<string, string> } };
+    doc.documentElement ??= {};
+    doc.documentElement.dataset ??= {};
+    const { TasksCreditsSection } = await import('../client/src/screens/settings/koin/TasksCreditsSection.tsx');
+    (globalThis as unknown as { window: { location: { hash: string } } }).window.location.hash = '#values';
+    const waitingFamily: KoinFamily = {
+      ...family({ t1: 2, t2: 1 }),
+      asks: { waiting: [{ seq: 7, user_id: 'u-alma', name: 'Alma', item_name: 'A made-up kite', price: 4, at: '2026-12-16T15:00:00Z', balance: 6 }], answered_today: [] },
+    };
+    on(`GET ${FAMILY_PATH}`, { kind: 'json', value: waitingFamily });
+    on('GET /api/m/tasks/keeper', { kind: 'json', value: { people: [{ id: 'u-alma', name: 'Alma', glyph: 'A' }, { id: 'p-papa', name: 'Papa', glyph: 'P' }] } });
+    on('PUT /api/m/tasks/koin/pay/t1', { kind: 'json', value: { id: 't1', pays: 3 } });
+    const page = await mount(TasksCreditsSection as unknown as typeof PaySection);
+    const tab = (id: string) => dom.container.querySelectorAll('button').find((b) => b.getAttribute('data-credits-tab') === id)!;
+    const open = async (id: string) => {
+      const { act } = await import('react');
+      await act(async () => { (Object.entries(tab(id)).find(([k]) => k.startsWith('__reactProps$'))![1] as { onClick: () => void }).onClick(); });
+      await Bun.sleep(5);
+    };
+    try {
+      expect(page.text()).toContain('Tasks & credits');
+      expect(tab('requests').textContent).toBe('Requests1');
+      expect(page.text()).toContain('Alma · 10 credits');
+      expect(page.text()).toContain('Papa');
+      // Values: no picker or switch of its own; Less and More still send one set number.
+      expect(page.text()).not.toContain('Pick a kid');
+      await page.tap('Pay more for Water the made-up fern');
+      expect(sent.filter((s) => s.method === 'PUT').map((s) => s.body)).toEqual([{ koin: 3 }]);
+      await open('requests');
+      expect(page.text()).toContain('A made-up kite');
+      expect(page.text()).toContain('Approve');
+      await open('balances');
+      expect(page.text()).toContain('Alma earns credits');
+      expect(page.text()).toContain('Give or take');
+      expect(page.text()).toContain('Alma’s history');
+      await open('shop');
+      expect(page.text()).toContain('The price list');
+      expect(sent.some((s) => s.url.startsWith('/api/m/tasks/koin/') && s.method !== 'GET' && s.url !== '/api/m/tasks/koin/pay/t1')).toBe(false);
     } finally {
       await page.done();
     }

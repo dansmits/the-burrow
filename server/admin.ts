@@ -336,7 +336,7 @@ function scopeOptions() {
   labels.set('calendar:keeper', "Calendar · parent controls (acts for a Keeper)");
   labels.set('music:keeper', "Music · home speakers (acts for a Keeper)");
   labels.set('pensieve:keeper', "Photos · who is who in the photos (acts for a Keeper)");
-  labels.set('tasks:keeper', "Tasks · parent controls (acts for a Keeper); never Burrow Koin's gifts, takes, prices or approvals, what a task pays, who earns, the shape of a paying task or a PIN: those are a parent's on a phone");
+  labels.set('tasks:keeper', "Tasks · parent controls (acts for a Keeper); never credits' gifts, takes, prices or approvals, what a task pays, who earns, the shape of a paying task or a PIN: those are a parent's on a phone");
   labels.set('map:keeper', "The House · parent controls (acts for a Keeper)");
   return mintableScopes().map((scope) => ({
     scope, label: labels.get(scope)!, family_only: FAMILY_ONLY_MODULES.has(scope.split(':')[0]),

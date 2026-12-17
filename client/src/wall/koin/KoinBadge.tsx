@@ -46,7 +46,7 @@ export function KoinBadgeView({ koin, name, arriving = null, kit = KIT }: KoinBa
       {arriving ? (
         <span className="wall-koin-arrive" key={arriving.seq} aria-hidden="true">
           {drop}{drop}{drop}
-          <span className="wall-koin-plus">+{arriving.amount}<small>Koin</small></span>
+          <span className="wall-koin-plus">+{arriving.amount}<small>{arriving.amount === 1 ? 'credit' : 'credits'}</small></span>
         </span>
       ) : null}
     </span>
