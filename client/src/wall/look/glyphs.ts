@@ -7,7 +7,7 @@
  * person or the network.
  */
 
-export const GLYPH_NAMES = ['day', 'family', 'house', 'koin', 'timer', 'note', 'dinner', 'countdown', 'intercom'] as const;
+export const GLYPH_NAMES = ['day', 'family', 'house', 'koin', 'timer', 'note', 'dinner', 'countdown', 'intercom', 'lists'] as const;
 export type GlyphName = (typeof GLYPH_NAMES)[number];
 
 /** How a look draws its graphics: in its accent, as a hologram, in a cartoon line, or as a princess's. */
@@ -32,6 +32,8 @@ const BASE: Record<GlyphName, string> = {
   dinner: '<path fill-rule="evenodd" d="M25 14a11 11 0 1 1 0 22 11 11 0 0 1 0-22zm0 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z"/><path d="M6 9h2v8h1.5V9h2v8H13V9h2v9a4 4 0 0 1-3 3.9V40H9V21.9A4 4 0 0 1 6 18z"/><path d="M42 9v31h-3V27h-3V16c0-4 3-7 6-7z"/>',
   countdown: '<path d="M12 6h24v4H12zM12 38h24v4H12z"/><path d="M15 10h18c0 8-6 11-6 14s6 6 6 14H15c0-8 6-11 6-14s-6-6-6-14z" opacity=".45"/><path d="M18 13h12c-.8 3.5-4 5.7-6 7-2-1.3-5.2-3.5-6-7zM17 37c1-3.5 4-5.5 7-6 3 .5 6 2.5 7 6z"/>',
   intercom: '<path d="M6 19h7l13-9v28l-13-9H6a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2z"/><path class="lg-line" d="M31 17.5a8 8 0 0 1 0 13"/><path class="lg-line" d="M35.5 12.5a15 15 0 0 1 0 23"/>',
+  // The LISTS button (approved mockup lists v1): a sheet with three ticked boxes and their lines.
+  lists: '<path fill-rule="evenodd" d="M12 6h24a3 3 0 0 1 3 3v31a3 3 0 0 1-3 3H12a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3zm2 8v6h6v-6zm1.5 1.5h3v3h-3zM14 23v6h6v-6zm0 9v6h6v-6zm9-16.5v3h11v-3zm0 9v3h11v-3zm0 9v3h8v-3z"/>',
 };
 
 const FAIRY: Partial<Record<GlyphName, string>> = {

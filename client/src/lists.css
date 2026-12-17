@@ -1,0 +1,30 @@
+/* The phones' Lists page (approved mockup lists v1). It borrows the grocery page's cards, fields and buttons. */
+
+/* The list chips sit on the ground and paint their own card when picked. */
+.lists-picker { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.lists-chip {
+  min-height: 44px; padding: var(--sp-2) var(--sp-4); border: var(--border) solid var(--line); border-radius: var(--radius-pill);
+  background: var(--surface-2); color: var(--ink); font: inherit; cursor: pointer;
+}
+.lists-chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 700; }
+.lists-chip small { margin-left: var(--sp-1); color: inherit; opacity: .8; }
+
+.lists-new, .lists-add { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-3); align-items: end; }
+.lists-new { grid-template-columns: minmax(0, 1fr) auto auto; }
+.lists-new .grocery-action, .lists-add .grocery-action { width: auto; min-width: 110px; }
+.lists-mark-field select, .lists-head select { min-height: 44px; font-size: 20px; }
+
+.lists-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-3); }
+.lists-head .grocery-region-title { flex: 1; min-width: 0; margin: 0; }
+/* Text buttons on the ground, so the --on-* scale. */
+.lists-link {
+  min-height: 44px; padding: 0 var(--sp-2); border: 0; background: none; color: var(--on-bg); font: inherit;
+  text-decoration: underline; cursor: pointer;
+}
+.lists-link:disabled { opacity: .55; cursor: default; }
+.lists-rename { display: flex; flex: 1; gap: var(--sp-2); align-items: center; }
+.lists-rename .grocery-action { width: auto; }
+
+.lists-item[data-done="true"] strong { text-decoration: line-through; color: var(--ink-2); }
+.lists-actions { display: flex; gap: var(--sp-3); margin-top: var(--sp-3); }
+.lists-actions .grocery-action { width: auto; }

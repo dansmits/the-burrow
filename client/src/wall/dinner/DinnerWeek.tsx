@@ -120,7 +120,15 @@ export function CookMark({ cook, size }: { cook: DinnerCook; size: FaceRingSize 
 const sameCook = (cook: DinnerCook | null, choice: DinnerCookChoice) =>
   !!cook && (choice && typeof choice === 'object' ? cook.kind === 'person' && cook.id === choice.person : cook.kind === choice);
 
-export function DinnerWeek({ onClose, onChanged, calls = HOUSE }: { onClose: () => void; onChanged?: () => void; calls?: Calls }) {
+/**
+ * Inside the LISTS sheet (approved mockup lists v1, frame C) the board draws
+ * without its own card: the week fills the sheet's pane, and a day's page or a
+ * keyboard asks the sheet for its whole card (`onWide`). The sheet holds the
+ * wall and closes itself when idle, so the board does neither there.
+ */
+export type DinnerEmbed = { onWide: (wide: boolean) => void };
+
+export function DinnerWeek({ onClose, onChanged, calls = HOUSE, embed }: { onClose: () => void; onChanged?: () => void; calls?: Calls; embed?: DinnerEmbed }) {
   const [state, setState] = useState<WallDinnerState | null>(null);
   const [problem, setProblem] = useState('');
   const [view, setView] = useState<View>({ kind: 'week' });
@@ -131,14 +139,14 @@ export function DinnerWeek({ onClose, onChanged, calls = HOUSE }: { onClose: () 
   const [added, setAdded] = useState<string | null>(null);
   /** The thing just added on the item keyboard, ringed in the row for a moment (folded, as the server's norm). */
   const [fresh, setFresh] = useState('');
-  useWallHold(true, 'dinner week', touched);
+  useWallHold(!embed, 'dinner week', touched);
   const close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {
-    if (busy) return undefined;
+    if (busy || embed) return undefined;
     const id = setTimeout(() => close.current(), WALL_IDLE_MS);
     return () => clearTimeout(id);
-  }, [touched, busy]);
+  }, [touched, busy, embed]);
   useEffect(() => {
     let live = true;
     calls.read()
@@ -383,7 +391,7 @@ export function DinnerWeek({ onClose, onChanged, calls = HOUSE }: { onClose: () 
       <>
         <div className="wall-dinner-head">
           <span className="wall-dinner-title">Dinner this week</span>
-          <button type="button" className="wall-dinner-button" data-dinner="close" onClick={onClose}>Done</button>
+          {embed ? null : <button type="button" className="wall-dinner-button" data-dinner="close" onClick={onClose}>Done</button>}
         </div>
         <p className="wall-dinner-sub">Tap a day to write its dinner, say who cooks, and what it needs.</p>
         {problem ? <p className="wall-dinner-problem" role="alert">{problem}</p> : null}
@@ -442,6 +450,17 @@ export function DinnerWeek({ onClose, onChanged, calls = HOUSE }: { onClose: () 
   }, [state, view]);
 
   const keyboard = view.kind === 'dish' || view.kind === 'item';
+  const wide = view.kind !== 'week';
+  const onWide = embed?.onWide;
+  useEffect(() => { onWide?.(wide); }, [onWide, wide]);
+  if (embed) {
+    return (
+      <div className="wall-dinner-embed" data-dinner="week" data-view={view.kind} data-editing={keyboard ? 'true' : 'false'}>
+        {body()}
+        {added ? <p className="wall-dinner-added" role="status">{added}</p> : null}
+      </div>
+    );
+  }
   return (
     <div className="wall-dinner-sheet" data-dinner="week" data-view={view.kind} role="dialog" aria-modal="true" aria-label="Dinner this week">
       <button type="button" className="wall-dinner-backdrop" data-no-press="" aria-label="Close" onClick={onClose} />

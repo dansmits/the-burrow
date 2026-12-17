@@ -23,6 +23,7 @@ export function populateEveryModule(db: DB, exportDir: string): void {
   populateTasks(db);
   populateMap(db, media.picture);
   populateCalendarWall(db);
+  populateLists(db);
 }
 
 const AT = '2026-09-01T10:00:00.000Z';
@@ -32,6 +33,17 @@ const sam = () => userId('Sam');
 const maya = () => userId('Maya');
 const leo = () => userId('Leo');
 const nora = () => userId('Nora');
+
+/** Two of the family's lists: one from a phone with a checked thing, and an empty one made at the wall. */
+function populateLists(db: DB): void {
+  db.query('INSERT INTO lists_lists (id, name, norm_name, mark, created_by, created_at, used_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run('lst_fixture_pack', 'Zz Fixture packing', 'zz fixture packing', '🧳', alex(), AT, AT);
+  db.query('INSERT INTO lists_lists (id, name, norm_name, mark, created_by, created_at, used_at) VALUES (?, ?, ?, ?, NULL, ?, ?)')
+    .run('lst_fixture_wall', 'Zz Fixture wall list', 'zz fixture wall list', '📝', AT, AT);
+  const item = db.query('INSERT INTO lists_items (id, list_id, name, norm_name, done_at, added_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)');
+  item.run('lsi_fixture_one', 'lst_fixture_pack', 'Zz Fixture | swimsuits', 'zz fixture | swimsuits', null, nora(), AT);
+  item.run('lsi_fixture_two', 'lst_fixture_pack', 'Zz Fixture sunscreen', 'zz fixture sunscreen', AT, null, AT);
+}
 
 function populateCalendarWall(db: DB): void {
   db.query("INSERT INTO calendar_wall_events (google_id, added_by, via, state) VALUES (?, ?, 'wall', 'saved')")

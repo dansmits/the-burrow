@@ -5,6 +5,7 @@ import type { Actor } from '../../auth.ts';
 import { audit } from '../../audit.ts';
 import type { DB } from '../../db.ts';
 import { maskGuest, guestVisible } from '../../lib/guests.ts';
+import { inNets } from '../../lib/nets.ts';
 import { isDemoMode } from '../../demo/index.ts';
 import { badRequest, json, notFound } from '../../lib/http.ts';
 import { now, rid } from '../../lib/ids.ts';
@@ -20,7 +21,7 @@ import type {
   ViewCtx,
 } from '../../module.ts';
 import { addWallItem, norm } from './wall-item.ts';
-import { DINNER_FILE, dinnerPanelApi, dinnerRoutes, exportDinners, insertDinners, insertDishNeeds, panelDinner, readDinners, readDishNeeds } from './dinner.ts';
+import { DINNER_FILE, dinnerPanelApi, dinnerToday, dinnersAhead, dishNeeds, dinnerRoutes, exportDinners, insertDinners, insertDishNeeds, panelDinner, readDinners, readDishNeeds } from './dinner.ts';
 
 const PANEL_ACTOR = {
   kind: 'agent',
@@ -33,6 +34,8 @@ type GroceryPanelItem = {
   id: string;
   name: string;
   qty_note: string | null;
+  /** The planned dinner that needs it ("tonight", "Wed"), when the dinner board put it here; the wall's LISTS sheet edges it. */
+  for?: string;
 };
 
 export { norm };
@@ -197,9 +200,29 @@ function panelItems(db: DB): GroceryPanelItem[] {
   return rows;
 }
 
+/** Which planned dinner, today first, needs each folded name: "tonight", or the day's short name. */
+function dinnerFor(db: DB): Map<string, string> {
+  const today = dinnerToday();
+  const found = new Map<string, string>();
+  for (const dinner of dinnersAhead(db, today)) {
+    const when = dinner.day === today
+      ? 'tonight'
+      : new Date(`${dinner.day}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' });
+    for (const need of dishNeeds(db, dinner.dish)) if (!found.has(need.norm_name)) found.set(need.norm_name, when);
+  }
+  return found;
+}
+
 function panelState(db: DB) {
   const items = panelItems(db);
-  return { needs: items.length, items };
+  const needed = dinnerFor(db);
+  return {
+    needs: items.length,
+    items: items.map((item) => {
+      const when = needed.get(norm(item.name));
+      return when ? { ...item, for: when } : item;
+    }),
+  };
 }
 
 function panelItem(db: DB, id: string): GroceryPanelItem {
@@ -230,6 +253,30 @@ async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
   if (dinner) return dinner;
 
   if (ctx.method === 'GET' && ctx.subPath === '/state') {
+    return json(panelState(ctx.db));
+  }
+
+  // The LISTS sheet's check-off (approved mockup lists v1): done, and undone for a mis-tap, from the wall's own networks.
+  const check = ctx.subPath.match(/^\/items\/([^/]+)\/(done|undo)$/);
+  if (ctx.method === 'POST' && check) {
+    if (!inNets(ctx.ip, process.env.BURROW_WALL_NETS)) throw notFound('no such panel route');
+    const id = decodeURIComponent(check[1]!);
+    ctx.db.transaction(() => {
+      if (check[2] === 'done') {
+        const changed = ctx.db.query("UPDATE grocery_items SET state = 'done', resolved_at = ? WHERE id = ? AND state = 'active'").run(now(), id).changes;
+        if (!changed) throw notFound('no such active grocery item');
+        auditPanel(ctx.db, 'grocery.panel.item.done', id, {});
+        return;
+      }
+      const row = ctx.db.query<{ norm_name: string; state: string }, [string]>('SELECT norm_name, state FROM grocery_items WHERE id = ?').get(id);
+      if (!row) throw notFound('no such grocery item');
+      // Put back only when it is done and nothing of the same name went on the list since; the list never holds a name twice.
+      const listed = ctx.db.query<{ id: string }, [string]>("SELECT id FROM grocery_items WHERE state = 'active' AND norm_name = ?").get(row.norm_name);
+      if (row.state === 'done' && !listed) {
+        ctx.db.query("UPDATE grocery_items SET state = 'active', resolved_at = NULL WHERE id = ?").run(id);
+      }
+      auditPanel(ctx.db, 'grocery.panel.item.undo', id, {});
+    }).immediate();
     return json(panelState(ctx.db));
   }
 

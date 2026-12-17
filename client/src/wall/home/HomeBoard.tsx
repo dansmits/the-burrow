@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { WallDoor, WallPanel } from '../contract.ts';
 import { usePensieveTurn, wallSlides } from '../../screens/PensieveWall.tsx';
+import { weekDinners } from '../lists/lists.ts';
 import { WallHeader } from './WallHeader.tsx';
 import { TodayCard } from './TodayCard.tsx';
 import { MusicCard } from './MusicCard.tsx';
@@ -69,7 +70,8 @@ export function HomeBoard({
   return (
     <WallPlacesShown.Provider value={shown}>
     <div className="wall-home" inert={under}>
-      <WallHeader now={now} lost={lost} weather={blocks?.map?.weather} places={shown} title={wallTitleFor(panel)} />
+      <WallHeader now={now} lost={lost} weather={blocks?.map?.weather} places={shown} title={wallTitleFor(panel)}
+        lists={{ needs: blocks?.grocery?.needs ?? 0, dinners: weekDinners(blocks?.grocery?.dinner, day) }} onChanged={onChanged} />
       <TodayCard calendar={blocks?.calendar} now={now} />
       {shown.includes('dinner') ? <div className="wall-place" data-place="dinner"><DinnerLine dinner={dinner} day={day} onChanged={onChanged} /></div> : null}
       <MusicCard />

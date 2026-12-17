@@ -74,6 +74,15 @@
   display: flex; flex-direction: column; border-radius: 18px; overflow: clip; background: var(--surface); color: var(--ink);
   box-shadow: 0 0 0 3px var(--line), 0 0 0 11px var(--wall-shade-3), 0 30px 70px var(--wall-shade-2);
 }
+/* Inside the LISTS sheet (approved mockup lists v1, frame C): the board without its own card. */
+.wall-dinner-embed { position: relative; flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+/* The pane's seven columns are ~170 px, not ~215: the dish a step smaller, broken between words, never inside one. */
+.wall-dinner-embed .wall-dinner-week { gap: 12px; }
+.wall-dinner-embed .wall-dinner-day { padding: 16px 12px; }
+.wall-dinner-embed .wall-dinner-day > b { font-size: 20px; letter-spacing: .05em; }
+.wall-dinner-embed .wall-dinner-day-dish { font-size: 25px; overflow-wrap: normal; word-break: normal; hyphens: auto; }
+.wall-dinner-embed .wall-dinner-who { gap: 8px; font-size: 20px; }
+.wall-dinner-embed .wall-dinner-needs { font-size: 20px; padding: 6px 10px; }
 /* Writing a day: room for the wall's keyboard (KEYBOARD_BOX, 1720 by 518). */
 .wall-dinner-card[data-editing="true"] { width: 1840px; height: 860px; padding: 18px 60px 24px; }
 .wall-dinner-head {

@@ -1213,7 +1213,10 @@ describe('ISC-95 for timers: a timer\'s name is something a person said', () => 
     expect(layer(quiet.state())).toBe('<div class="wall-timers" data-timers="layer"></div>');
     expect(timersHoldReload(quiet.state())).toBe(false);
     const now = new Date('2026-11-21T20:34:10Z');
-    const html = renderToStaticMarkup(createElement(WallHeader, { now, lost: null }));
+    // The header as it always was, with LISTS (approved mockup lists v1) in its row.
+    const drawn = renderToStaticMarkup(createElement(WallHeader, { now, lost: null }));
+    expect(drawn).toContain('data-lists="open"');
+    const html = drawn.replace(/<button type="button" class="wall-lists-button"[\s\S]*?<\/button>/, '');
     expect(html).toBe('<header class="wall-header" data-wall-card="header"><div class="wall-word"><span class="wall-word-title" data-wall-title="">THE BURROW</span><small>FAMILY PORTAL</small></div><div class="wall-when"><div class="wall-date">Saturday 21 November</div><div class="wall-clock">2:34<span>PM</span></div></div></header>');
     // A bridge with no feed behind it sends nothing and never throws.
     const bridge = createFeedBridge();

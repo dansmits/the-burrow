@@ -9,6 +9,7 @@ import { HeaderWeather } from '../weather/HeaderWeather.tsx';
 import { IntercomButton, useIntercom } from '../intercom/Intercom.tsx';
 import { HeaderRoomGate, useHeaderRoom } from '../weather/HeaderRoom.tsx';
 import { TimerControl } from '../timer-start/TimerControl.tsx';
+import { ListsButton, type ListsCounts } from '../lists/ListsSheet.tsx';
 
 /** The header word as drawn: the house title in capitals, THE BURROW when there is none. */
 export function wallTitleText(title?: string, script = false): string {
@@ -67,6 +68,10 @@ export type WallHeaderProps = {
   places?: readonly WallPlaceId[];
   /** The house's wall title (branding.wallTitle); absent or blank, the wall says THE BURROW. */
   title?: string;
+  /** The LISTS button's counts (approved mockup lists v1): what is left on Groceries, and the week's dinners. */
+  lists?: ListsCounts;
+  /** The sheet wrote to the house: read the panel again now, so the counts follow. */
+  onChanged?: () => void;
 };
 
 /**
@@ -99,21 +104,27 @@ export type WallHeaderProps = {
  * from HeaderRoomGate, so the header draws again only when one of those changes
  * or its own props do.
  */
+const NO_LISTS: ListsCounts = { needs: 0, dinners: 0 };
+
 export function WallHeader(props: WallHeaderProps) {
   return <HeaderRoomGate><WallHeaderRow {...props} /></HeaderRoomGate>;
 }
 
-function WallHeaderRow({ now, lost, weather, places = [], title }: WallHeaderProps) {
+function WallHeaderRow({ now, lost, weather, places = [], title, lists = NO_LISTS, onChanged }: WallHeaderProps) {
   const clock = houseClock(now);
   const script = scriptLook(useContext(LookThemeContext));
   const room = useHeaderRoom();
   const timers = room.timers;
   const weatherOn = places.includes('weather') && room.weather && !(lost && timers);
-  const dateUnder = weatherOn && timers && !lost;
   // The intercom's CALL pill (approved mockup wall-next, frame D): only while the house has intercom rooms,
-  // and not beside running timers or a lost notice, where the header has no room. With it the date is short.
+  // and not beside running timers or a lost notice, where the header has no room.
   const intercom = useIntercom();
   const callOn = intercom !== null && !timers && !lost;
+  // LISTS is always in the row (approved mockup lists v1). With CALL and the weather both in the row the date moves
+  // under the name, as it does beside running timers; beside the clock it is the short one whenever the row is full
+  // (timers, CALL, or the TIMER control and the weather together), and the whole date otherwise.
+  const dateUnder = weatherOn && !lost && (timers || callOn);
+  const shortDate = timers || callOn || (places.includes('timer') && weatherOn);
   return (
     <header className="wall-header" data-wall-card="header">
       <div className="wall-word">
@@ -125,9 +136,11 @@ function WallHeaderRow({ now, lost, weather, places = [], title }: WallHeaderPro
       {timers ? <TimerPills /> : null}
       {places.includes('timer') ? <div className="wall-place" data-place="timer"><TimerControl /></div> : null}
       {weatherOn ? <div className="wall-place" data-place="weather"><HeaderWeather weather={weather} now={now} /></div> : null}
+      {/* LISTS (approved mockup lists v1, frame A): always here; 80 by 80 while timers run, so they keep their room. */}
+      <ListsButton counts={lists} compact={!!timers} onChanged={onChanged} />
       {callOn ? <IntercomButton intercom={intercom} /> : null}
       <div className="wall-when">
-        {dateUnder ? null : <div className="wall-date">{timers || callOn ? houseShortDate(now) : clock.date}</div>}
+        {dateUnder ? null : <div className="wall-date">{shortDate ? houseShortDate(now) : clock.date}</div>}
         <div className="wall-clock">{clock.time}<span>{clock.half}</span></div>
       </div>
     </header>

@@ -1416,7 +1416,15 @@ export type GroceryPanelItem = {
   id: string;
   name: string;
   qty_note: string | null;
+  /** The planned dinner that needs it ("tonight", "Wed"), when the dinner board put it on the list. */
+  for?: string;
 };
+/** One thing on one of the family's own lists (approved mockup lists v1). */
+export type ListItemView = { id: string; name: string; done: boolean };
+/** One of the family's own lists: its mark, its items, and how many are open and checked. */
+export type ListView = { id: string; name: string; mark: string; open: number; done: number; used_at: string; items: ListItemView[] };
+/** Every list on a phone; the wall's most recently used, and how many more the phones hold (`hidden`). */
+export type ListsState = { lists: ListView[]; hidden: number; marks: string[] };
 /** One day's dinner, one line (run ISA wall-kit F10, ISC-91 to ISC-93). */
 export type GroceryDinner = { day: string; dish: string; cook?: DinnerCook | null };
 export type GroceryPanelBlock = {
@@ -2896,6 +2904,33 @@ export const api = {
   panelDinnerShop: (day: string, have: string[]) =>
     call<WallDinnerState>(`/api/panel/m/grocery/dinner/${encodeURIComponent(day)}/shop`, { method: 'POST', body: JSON.stringify({ have }) }),
   panelDinnerShopAll: () => call<WallDinnerState>('/api/panel/m/grocery/dinner/shop', { method: 'POST' }),
+  /** The family's own lists (approved mockup lists v1): every write answers the whole state. */
+  listsState: () => call<ListsState>('/api/m/lists/state'),
+  listsCreate: (name: string, mark: string) => call<ListsState>('/api/m/lists/lists', { method: 'POST', body: JSON.stringify({ name, mark }) }),
+  listsChange: (id: string, change: { name?: string; mark?: string }) =>
+    call<ListsState>(`/api/m/lists/lists/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(change) }),
+  listsDelete: (id: string) => call<ListsState>(`/api/m/lists/lists/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  listsAdd: (id: string, name: string) =>
+    call<ListsState>(`/api/m/lists/lists/${encodeURIComponent(id)}/items`, { method: 'POST', body: JSON.stringify({ name }) }),
+  listsCheck: (itemId: string, done: boolean) =>
+    call<ListsState>(`/api/m/lists/items/${encodeURIComponent(itemId)}/done`, { method: 'POST', body: JSON.stringify({ done }) }),
+  listsClear: (id: string) => call<ListsState>(`/api/m/lists/lists/${encodeURIComponent(id)}/clear`, { method: 'POST' }),
+  listsUncheck: (id: string) => call<ListsState>(`/api/m/lists/lists/${encodeURIComponent(id)}/uncheck`, { method: 'POST' }),
+  /** The same lists from the kitchen wall: the house network only, anywhere else a 404. */
+  panelLists: () => call<ListsState>('/api/panel/m/lists/state'),
+  panelListsCreate: (name: string, mark: string) => call<ListsState>('/api/panel/m/lists/lists', { method: 'POST', body: JSON.stringify({ name, mark }) }),
+  panelListsChange: (id: string, change: { name?: string; mark?: string }) =>
+    call<ListsState>(`/api/panel/m/lists/lists/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(change) }),
+  panelListsDelete: (id: string) => call<ListsState>(`/api/panel/m/lists/lists/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  panelListsAdd: (id: string, name: string) =>
+    call<ListsState>(`/api/panel/m/lists/lists/${encodeURIComponent(id)}/items`, { method: 'POST', body: JSON.stringify({ name }) }),
+  panelListsCheck: (itemId: string, done: boolean) =>
+    call<ListsState>(`/api/panel/m/lists/items/${encodeURIComponent(itemId)}/done`, { method: 'POST', body: JSON.stringify({ done }) }),
+  panelListsClear: (id: string) => call<ListsState>(`/api/panel/m/lists/lists/${encodeURIComponent(id)}/clear`, { method: 'POST' }),
+  panelListsUncheck: (id: string) => call<ListsState>(`/api/panel/m/lists/lists/${encodeURIComponent(id)}/uncheck`, { method: 'POST' }),
+  /** The LISTS sheet's grocery check-off, and its undo for a mis-tap: the house network only. */
+  panelGroceryDone: (id: string) => call<GroceryPanelState>(`/api/panel/m/grocery/items/${encodeURIComponent(id)}/done`, { method: 'POST' }),
+  panelGroceryUndo: (id: string) => call<GroceryPanelState>(`/api/panel/m/grocery/items/${encodeURIComponent(id)}/undo`, { method: 'POST' }),
   panelAddGroceryItem: (name: string, qty_note?: string) =>
     call<GroceryPanelItem>('/api/panel/m/grocery/items', {
       method: 'POST',

@@ -7,7 +7,7 @@
  */
 
 /** Where a pack's pictures can go; an empty slot is the built-in look's drawing. */
-export const PACK_ICON_NAMES = ['day', 'family', 'house', 'koin', 'timer', 'note', 'dinner', 'countdown', 'intercom'] as const;
+export const PACK_ICON_NAMES = ['day', 'family', 'house', 'koin', 'timer', 'note', 'dinner', 'countdown', 'intercom', 'lists'] as const;
 export const PACK_SLOTS = [
   'background.wall',
   'background.ambient',
