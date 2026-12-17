@@ -55,6 +55,7 @@ const MAX_FAILS_PER_IP = 20;
 export const KEEPER_SCOPES: readonly string[] = [
   'owlery:keeper', // The note board — bring back the last cleared note.
   'grocery:keeper', // Groceries — no grown-up routes today; parity.
+  'lists:keeper', // Lists — no grown-up routes today; parity.
   'calendar:keeper', // The Calendar — pause, resume, sync a feed.
   'tasks:keeper', // Tasks — the family lists and their parent controls; never credits' gifts, takes, prices or approvals, what a task pays, who earns, the shape of a paying task or a PIN: those are a parent's on a phone.
   'map:keeper', // The House — the wall's House dashboard and the house's look.

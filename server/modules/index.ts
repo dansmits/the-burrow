@@ -8,6 +8,7 @@ import { music } from './music/index.ts';
 import { pensieve } from './pensieve/index.ts';
 import { tasks } from './tasks/index.ts';
 import { map } from './map/index.ts';
+import { lists } from './lists/index.ts';
 
 /**
  * THE REGISTRY.
@@ -17,7 +18,7 @@ import { map } from './map/index.ts';
  * navigation, the home screen, the wall panel and the export — with no other
  * edit anywhere in the codebase. (ISC-42)
  */
-export const MODULES: BurrowModule[] = [owlery, grocery, calendar, music, pensieve, tasks, map];
+export const MODULES: BurrowModule[] = [owlery, grocery, calendar, music, pensieve, tasks, map, lists];
 
 // Tasks asks the registered modules for the daily habits they keep (the contract's `dailyHabits`).
 habitsFrom(() => MODULES);

@@ -32,7 +32,7 @@ contract stays the built-in look's. (Tap sounds are not part of a pack yet.)
 | `character.dock` | Standing on the dock's top edge, above THE HOUSE | 320×76 at (1500, 822), transparent PNG |
 | `assistant.fairy1`–`3` | The three lights orbiting the `fairies` orb | 96×96, transparent PNG |
 | `assistant.core` | The fairy orb's centre | 128×128 |
-| `icons.<name>` | One of the wall's graphics: `day`, `family`, `house`, `koin`, `timer`, `note`, `dinner`, `countdown`, `intercom` | square, transparent PNG |
+| `icons.<name>` | One of the wall's graphics: `day`, `family`, `house`, `koin`, `timer`, `note`, `dinner`, `countdown`, `intercom`, `lists` | square, transparent PNG |
 
 An empty slot keeps the built-in look's drawing. The characters never take a tap; the board
 under them does.

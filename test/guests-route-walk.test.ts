@@ -109,6 +109,21 @@ test('ISC-377: registry GET route walk hides an active guest from family people 
         }
         row('grocery', 'grocery_items', 'added_by');
       },
+      lists: async () => {
+        app.db.query('INSERT OR IGNORE INTO module_grants(user_id,module_id,created_at) VALUES(?,?,?)').run(guest.id, 'lists', at);
+        const made = await call(guest.id, '/api/m/lists/lists', { name: '__route_walk_list__' });
+        const id = made.lists.find((list: { name: string }) => list.name === '__route_walk_list__').id;
+        const added = await call(guest.id, `/api/m/lists/lists/${id}/items`, { name: '__route_walk_thing__' });
+        const thing = added.lists.find((list: { id: string }) => list.id === id).items[0].id;
+        await call(guest.id, `/api/m/lists/items/${thing}/done`, { done: true });
+        await call(guest.id, `/api/m/lists/lists/${id}/uncheck`, {});
+        await call(guest.id, `/api/m/lists/lists/${id}/clear`, {});
+        await call(guest.id, `/api/m/lists/lists/${id}`, { mark: '⭐' }, 'PATCH');
+        await call(guest.id, '/api/m/lists/lists', { name: '__route_walk_gone__' });
+        const gone = (await call(guest.id, '/api/m/lists/state')).lists.find((list: { name: string }) => list.name === '__route_walk_gone__').id;
+        await call(guest.id, `/api/m/lists/lists/${gone}`, undefined, 'DELETE');
+        row('lists', 'lists_lists', 'created_by');
+      },
       tasks: async () => {
         for (const [path, body] of [
           ['/api/m/tasks/marks', {task_id:'task_seed_bed',done:true}],
@@ -120,7 +135,7 @@ test('ISC-377: registry GET route walk hides an active guest from family people 
     const writableModules = MODULES.filter((module) => module.routes.some((route) => !route.admin && !['GET', 'HEAD'].includes(route.method)));
     // The House (`map`) has no write a non-parent may try: its look, dashboard and dinner call are parents' (admin) routes.
     // The note board (`owlery`) is the same since its letters were retired (2026-12-16): its phone routes are a parent's.
-    expect(writableModules.length).toBe(4);
+    expect(writableModules.length).toBe(5);
     expect(Object.keys(fixtures).sort()).toEqual(writableModules.map((module) => module.id).sort());
     for (const module of writableModules) await fixtures[module.id]!();
     expect([...writes].sort(), 'every guest write route has a fixture action or an explicit refusal').toEqual(writeRoutes.map((route) => `${route.method} ${route.path}`).sort());

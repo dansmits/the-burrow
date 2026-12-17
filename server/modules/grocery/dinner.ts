@@ -90,6 +90,11 @@ export function dinnerWindow(today: string): string[] {
 
 let clock: () => Date = () => new Date();
 /** Tests only: the instant the routes read as now. Pass nothing to go back to the real clock. */
+/** Today's house day, by the dinner clock (a test may set it). */
+export function dinnerToday(): string {
+  return houseDayOf(clock());
+}
+
 export function setDinnerClock(next?: () => Date): void {
   clock = next ?? (() => new Date());
 }

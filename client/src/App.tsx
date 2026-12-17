@@ -31,6 +31,7 @@ import { TasksKeeperArea } from './screens/TasksKeeper.tsx';
 import { TasksFamily } from './screens/TasksFamily.tsx';
 import { TasksWall } from './screens/TasksWall.tsx';
 import { Grocery } from './screens/Grocery.tsx';
+import { Lists } from './screens/Lists.tsx';
 import { Calendar } from './screens/Calendar.tsx';
 import { Settings } from './screens/settings/Settings.tsx';
 import { FamilyNamePrompt, wordmarkName } from './screens/settings/FamilyNameSection.tsx';
@@ -333,6 +334,8 @@ export function App() {
       <Tasks me={me} go={go} />
     ) : path === '/grocery' ? (
       <Grocery me={me} />
+    ) : path === '/lists' ? (
+      <Lists key={me.id} />
     ) : path === '/calendar' ? (
       <Calendar me={me} go={go} />
     ) : null);

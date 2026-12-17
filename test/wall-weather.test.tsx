@@ -344,7 +344,7 @@ describe('the weather steps out of the header for the timers (the rule agreed wi
 
   test('none running: the weather in its place and the whole date beside the clock, as today', () => {
     const quiet = header(timers(0), ['weather']);
-    expect(parts(quiet)).toEqual(['div.wall-word', 'div.wall-place[weather]', 'div.wall-when']);
+    expect(parts(quiet)).toEqual(['div.wall-word', 'div.wall-place[weather]', 'button.wall-lists-button', 'div.wall-when']);
     expect(quiet).toContain('<small>FAMILY PORTAL</small>');
     expect(quiet).toContain('<div class="wall-date">Sunday 22 November</div>');
     expect(quiet).toContain('class="wall-wx"');
@@ -352,7 +352,7 @@ describe('the weather steps out of the header for the timers (the rule agreed wi
 
   test('one running: the weather stays, the pill beside it and the date under THE BURROW, as today', () => {
     const one = header(timers(1), ['weather']);
-    expect(parts(one)).toEqual(['div.wall-word', 'div.wall-timer-pills', 'div.wall-place[weather]', 'div.wall-when']);
+    expect(parts(one)).toEqual(['div.wall-word', 'div.wall-timer-pills', 'div.wall-place[weather]', 'button.wall-lists-button', 'div.wall-when']);
     expect(one.match(/data-timers="pill"/g)).toHaveLength(1);
     expect(one).toContain('<small>Sunday 22 November</small>');
     expect(one).not.toContain('class="wall-date"');
@@ -362,7 +362,7 @@ describe('the weather steps out of the header for the timers (the rule agreed wi
     for (const running of [2, 3]) {
       const state = timers(running);
       const busy = header(state, ['weather']);
-      expect(parts(busy), String(running)).toEqual(['div.wall-word', 'div.wall-timer-pills', 'div.wall-when']);
+      expect(parts(busy), String(running)).toEqual(['div.wall-word', 'div.wall-timer-pills', 'button.wall-lists-button', 'div.wall-when']);
       expect(busy, String(running)).not.toMatch(/data-place=|wall-wx/);
       // The date is back beside the clock, short, as the timers draw it; the family's name under THE BURROW.
       expect(busy, String(running)).toContain('<small>FAMILY PORTAL</small>');
@@ -375,7 +375,7 @@ describe('the weather steps out of the header for the timers (the rule agreed wi
   test('the quiet notice with none running: the weather steps out, the header is the no-weather header', () => {
     const state = timers(0, true);
     const tagged = header(state, ['weather']);
-    expect(parts(tagged)).toEqual(['div.wall-word', 'div.wall-timer-pills', 'div.wall-when']);
+    expect(parts(tagged)).toEqual(['div.wall-word', 'div.wall-timer-pills', 'button.wall-lists-button', 'div.wall-when']);
     expect(tagged).toContain('data-timers="missed"');
     expect(tagged).not.toMatch(/data-place=|wall-wx/);
     expect(tagged).toBe(header(state, []));
@@ -386,13 +386,13 @@ describe('the weather steps out of the header for the timers (the rule agreed wi
   test('lost the house: with the timers in the row the weather gives way, as today; with none it keeps its place', () => {
     for (const running of [1, 2, 3]) {
       const lost = header(timers(running), ['weather'], LOST);
-      expect(parts(lost), String(running)).toEqual(['div.wall-word', 'div.wall-timer-pills', 'div.wall-when']);
+      expect(parts(lost), String(running)).toEqual(['div.wall-word', 'div.wall-timer-pills', 'button.wall-lists-button', 'div.wall-when']);
       expect(lost, String(running)).toContain('role="alert"');
       expect(lost, String(running)).toContain('class="wall-date"');
       expect(lost, String(running)).toBe(header(timers(running), [], LOST));
     }
-    expect(parts(header(timers(0, true), ['weather'], LOST))).toEqual(['div.wall-word', 'div.wall-timer-pills', 'div.wall-when']);
-    expect(parts(header(timers(0), ['weather'], LOST))).toEqual(['div.wall-word', 'div.wall-place[weather]', 'div.wall-when']);
+    expect(parts(header(timers(0, true), ['weather'], LOST))).toEqual(['div.wall-word', 'div.wall-timer-pills', 'button.wall-lists-button', 'div.wall-when']);
+    expect(parts(header(timers(0), ['weather'], LOST))).toEqual(['div.wall-word', 'div.wall-place[weather]', 'button.wall-lists-button', 'div.wall-when']);
   });
 
   test('the places sheet: the header\'s gap only while a place is in its row, so a weather that stepped out leaves no gap', () => {

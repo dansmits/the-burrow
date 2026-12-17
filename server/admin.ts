@@ -111,6 +111,7 @@ export function activityArea(action: string): ActivityArea {
   if (action.startsWith('tasks.')) return 'tasks';
   if (action.startsWith('calendar.')) return 'calendar';
   if (action.startsWith('grocery.')) return 'groceries';
+  if (action.startsWith('lists.')) return 'groceries';
   if (action.startsWith('map.')) return 'house';
   return 'other';
 }
@@ -189,6 +190,7 @@ function auditWords(action: string, target: string | null): string {
   if (action.startsWith('tasks.')) return 'changed something in Tasks';
   if (action.startsWith('calendar.')) return 'changed the calendar';
   if (action.startsWith('grocery.')) return 'changed the groceries';
+  if (action.startsWith('lists.')) return 'changed the lists';
   if (action.startsWith('owlery.')) return 'changed the note board';
   if (action.startsWith('admin.')) return 'changed a setting';
   return 'changed something';
@@ -333,6 +335,7 @@ function scopeOptions() {
   // page that hands out access; there is no derivation to fall back on.
   labels.set('owlery:keeper', "Note board · bring back a cleared note (acts for a Keeper)");
   labels.set('grocery:keeper', "Groceries · parent controls (acts for a Keeper)");
+  labels.set('lists:keeper', "Lists · parent controls (acts for a Keeper)");
   labels.set('calendar:keeper', "Calendar · parent controls (acts for a Keeper)");
   labels.set('music:keeper', "Music · home speakers (acts for a Keeper)");
   labels.set('pensieve:keeper', "Photos · who is who in the photos (acts for a Keeper)");
