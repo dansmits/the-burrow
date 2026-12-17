@@ -11,7 +11,8 @@
 import { useState } from 'react';
 import { houseTimeZone } from '../../../wall/home/header.ts';
 import type { WallSettingsSectionProps } from '../sections.tsx';
-import { KoinHead, KoinWaiting, useKoinFamily } from './KoinParts.tsx';
+import { creditWords } from '../../../../../shared/credits.ts';
+import { KoinHead, KoinWaiting, useKoinSource } from './KoinParts.tsx';
 import { answeredWords, answerReplyWords, koinWords, sendAnswer, sendFailureWords, type KoinFamily } from './koin-client.ts';
 
 export const READY: boolean = true;
@@ -25,14 +26,14 @@ export function AsksView({ asks, saving, message, onAnswer }: { asks: KoinFamily
       {asks.waiting.length ? asks.waiting.map((ask) => (
         <section key={ask.seq} className="card koin-card koin-ask-card" aria-label={`${ask.name} asked for ${ask.item_name}`} data-koin-ask={ask.seq}>
           <p className="koin-ask-who"><b>{ask.name}</b> asked for this at the wall, {time(ask.at)}</p>
-          <p className="koin-ask-item"><b>{ask.item_name}</b><span>{ask.price} Koin</span></p>
-          <p className="koin-ask-after">Set aside {ask.price} · left after {koinWords(ask.balance)}</p>
+          <p className="koin-ask-item"><b>{ask.item_name}</b><span>{creditWords(ask.price)}</span></p>
+          <p className="koin-ask-after">Already set aside · {ask.name} has {koinWords(ask.balance)} left after it</p>
           <div className="koin-choice">
             <button type="button" className="btn koin-send" disabled={saving === ask.seq} onClick={() => onAnswer(ask.seq, true)}>Approve</button>
             <button type="button" className="btn btn-quiet koin-send" disabled={saving === ask.seq} onClick={() => onAnswer(ask.seq, false)}>Send back</button>
           </div>
         </section>
-      )) : <p className="koin-empty">Nothing is waiting. When a kid asks at the wall, it shows here.</p>}
+      )) : <p className="koin-empty">Nothing is waiting. When a kid asks for something in the shop, it shows here.</p>}
       {asks.answered_today.length ? (
         <section className="card koin-card" aria-label="Answered today">
           <h2 className="label">Answered today</h2>
@@ -44,7 +45,7 @@ export function AsksView({ asks, saving, message, onAnswer }: { asks: KoinFamily
 }
 
 export function AsksSection({ go }: WallSettingsSectionProps) {
-  const { family, problem, reload } = useKoinFamily();
+  const { family, problem, reload } = useKoinSource();
   const [saving, setSaving] = useState<number | null>(null), [message, setMessage] = useState('');
   const onAnswer = async (seq: number, yes: boolean) => {
     const ask = family?.asks.waiting.find((a) => a.seq === seq);

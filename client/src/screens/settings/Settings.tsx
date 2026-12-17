@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react';
 import type { Person } from '../../api.ts';
 import { readKoinFamily } from './koin/koin-client.ts';
 import { newEchos, readIntercom } from './IntercomSection.tsx';
-import { SETTINGS_GROUPS, SETTINGS_PATH, SETTINGS_SECTIONS, hubLabel, type SettingsGroup, type SettingsSection } from './sections.tsx';
+import { SETTINGS_GROUPS, SETTINGS_PATH, SETTINGS_SECTIONS, type SettingsGroup, type SettingsSection } from './sections.tsx';
 import './settings.css';
 
 /** How many Echos Home Assistant gained since a parent last looked, or 0 when it cannot be read (a hint, never a blocker). */
@@ -27,7 +27,7 @@ function useNewEchos(enabled: boolean): number {
   return count;
 }
 
-/** How many coin requests wait for a parent, or null until known (the badge is a hint, never a blocker). */
+/** How many credit requests wait for a parent, or null until known (the badge is a hint, never a blocker). */
 function useWaitingAsks(enabled: boolean): number | null {
   const [waiting, setWaiting] = useState<number | null>(null);
   useEffect(() => {
@@ -59,9 +59,9 @@ export const WALL_ZONES: readonly WallZone[] = [
   { id: 'upcoming', label: 'Upcoming', hint: 'next events · countdown', box: [40.2, 14, 28.1, 63.7], opens: { section: 'countdowns' } },
   { id: 'note', label: 'Note', hint: 'finger-drawn', box: [69.8, 14, 12, 35], opens: { section: 'note' } },
   { id: 'photo', label: 'Photo', hint: 'photo library', box: [82.5, 14, 15.2, 35], opens: { section: 'photos' } },
-  { id: 'tasks', label: 'Tasks', hint: "kids' lists · coins", box: [69.8, 51.8, 27.9, 25.9], opens: { section: 'tasks' } },
+  { id: 'tasks', label: 'Tasks', hint: "kids' lists · credits", box: [69.8, 51.8, 27.9, 25.9], opens: { section: 'tasks' } },
   { id: 'day', label: 'The Day', hint: 'calendar · photos', box: [2.3, 80.4, 23, 15.9], opens: { group: 'day' }, door: true },
-  { id: 'family', label: 'Family', hint: 'tasks · coins', box: [26.4, 80.4, 23, 15.9], opens: { group: 'family' }, door: true },
+  { id: 'family', label: 'Family', hint: 'tasks · credits', box: [26.4, 80.4, 23, 15.9], opens: { group: 'family' }, door: true },
   { id: 'assistant', label: 'Assistant', hint: 'no settings', box: [50.5, 80.4, 23, 15.9], opens: null, door: true },
   { id: 'house', label: 'The House', hint: 'cameras · lights', box: [74.6, 80.4, 23.1, 15.9], opens: { section: 'house' }, door: true },
 ];
@@ -116,13 +116,12 @@ function SectionPage({ section, me, go }: { section: SettingsSection; me: Person
   );
 }
 
-export function Settings({ me, page, go, coinName }: { me: Person; page: string; go: (href: string) => void; coinName?: string }) {
+export function Settings({ me, page, go }: { me: Person; page: string; go: (href: string) => void }) {
   const on = SETTINGS_SECTIONS.filter((section) => section.ready);
   const open = page === 'hub' ? null : on.find((section) => section.id === page);
-  const waiting = useWaitingAsks(!open && on.some((section) => section.id === 'coin-requests'));
+  const waiting = useWaitingAsks(!open && on.some((section) => section.id === 'tasks'));
   const echos = useNewEchos(!open && on.some((section) => section.id === 'intercom'));
   if (open) return <SectionPage section={open} me={me} go={go} />;
-  const coin = coinName?.trim() || 'Coin';
   return (
     <section className="settings" aria-label="Settings">
       <header className="page-head">
@@ -141,13 +140,13 @@ export function Settings({ me, page, go, coinName }: { me: Person; page: string;
                 <h2>{group.heading} <small>{group.sub}</small></h2>
                 <ul className="settings-list">
                   {rows.map((section) => {
-                    const badge = section.id === 'coin-requests' && waiting ? waiting : section.id === 'intercom' ? echos : 0;
+                    const badge = section.id === 'tasks' && waiting ? waiting : section.id === 'intercom' ? echos : 0;
                     const said = section.id === 'intercom' ? 'new' : 'waiting';
                     return (
                       <li key={section.id}>
                         <a href={`${SETTINGS_PATH}/${section.id}`} data-setting={section.id}>
                           <span className="settings-words">
-                            <b>{hubLabel(section, coin)}</b>
+                            <b>{section.label}</b>
                             <span>{section.hint}</span>
                           </span>
                           {badge ? <span className="settings-badge" aria-label={`${badge} ${said}`}>{badge}</span> : null}

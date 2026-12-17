@@ -261,9 +261,9 @@ describe('ISC-14 For the Keepers: admins only, and only when a parent is needed'
     expect(one.keepers).toEqual([expect.objectContaining({
       key: 'keeper-wall',
       icon: 'door',
-      title: 'Coin requests',
+      title: 'Credit requests',
       meta: '1 request waiting from the kids',
-      href: '/settings/coin-requests',
+      href: '/settings/tasks#requests',
     })]);
     const three = planDay({
       role: 'admin', userId: 'u_sam', now: MORNING,

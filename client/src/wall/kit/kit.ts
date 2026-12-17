@@ -46,8 +46,8 @@ export type KitEntry = {
  */
 export const KIT: Readonly<Record<KitPlace, readonly KitEntry[]>> = {
   root: [
-    { key: 'koin', label: 'Burrow Koin: a gold coin with a K', ground: true },
-    { key: 'koin-small', label: 'Burrow Koin, small: a gold coin with a K', ground: true },
+    { key: 'koin', label: 'Credits: a gold coin with a C', ground: true },
+    { key: 'koin-small', label: 'Credits, small: a gold coin with a C', ground: true },
     { key: 'family', label: 'The whole family: eight figures under the moon', ground: false },
     { key: 'masthead', label: 'The Daily Burrow, the front page title', ground: false },
   ],

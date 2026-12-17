@@ -79,7 +79,7 @@ export function restoreTasks(db: DB, files: readonly ExportFile[], people: Resto
     throw new Error('tasks/: incomplete or unknown export files');
   // A Burrow Koin row is never deleted, so a restore starts from a Burrow that holds none.
   if (anyKoin(db))
-    throw new Error('tasks/: this Burrow already holds Burrow Koin rows, which are kept forever; restore into an empty Burrow');
+    throw new Error('tasks/: this Burrow already holds credits rows, which are kept forever; restore into an empty Burrow');
   const read = (path: string) => jsonRows(files.find(f => f.path === `tasks/${path}.json`)!.content!, `tasks/${path}.json must hold rows`);
   const fail = (path: string): never => { throw new Error(`tasks/${path}.json: malformed row`); };
   const user = (value: unknown, path: string): string => { const id = people.byName(value); if (!id)

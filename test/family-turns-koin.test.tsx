@@ -131,8 +131,8 @@ describe('what each child is saving for', () => {
 });
 
 describe('the page on the wall', () => {
-  test('the second page is Turns · Koin', () => {
-    expect(FAMILY_PAGES.map((page) => page.label)).toEqual(['Tasks', 'Turns · Koin']);
+  test('the second page is Turns · Credits', () => {
+    expect(FAMILY_PAGES.map((page) => page.label)).toEqual(['Tasks', 'Turns · Credits']);
   });
 
   test('a goal\'s words and bar', () => {

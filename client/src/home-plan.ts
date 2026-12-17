@@ -261,9 +261,9 @@ function keeperLines(
     out.push({
       key: 'keeper-wall',
       icon: 'door',
-      title: 'Coin requests',
+      title: 'Credit requests',
       meta: `${asksWaiting} ${asksWaiting === 1 ? 'request' : 'requests'} waiting from the kids`,
-      href: '/settings/coin-requests',
+      href: '/settings/tasks#requests',
       slot: 'any',
       cta: 'Answer requests',
     });

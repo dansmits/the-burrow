@@ -328,7 +328,7 @@ export function App() {
     ) : path === '/tasks/keeper' && me.role === 'admin' ? (
       <TasksKeeperArea key={new URLSearchParams(window.location.search).get('user') ?? ''} initialUser={new URLSearchParams(window.location.search).get('user') ?? ''} onLeave={() => back('/tasks/family', go)} />
     ) : settings !== null ? (
-      <Settings key={me.id} me={me} page={settings} go={go} coinName={branding?.coinName} />
+      <Settings key={me.id} me={me} page={settings} go={go} />
     ) : path === '/tasks' && me.role !== 'guest' ? (
       <Tasks me={me} go={go} />
     ) : path === '/grocery' ? (

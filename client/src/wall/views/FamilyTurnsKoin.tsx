@@ -85,7 +85,7 @@ export function FamilyKoin({ board, coinName, onPerson }: { board: TasksBoard | 
             return (
               <button type="button" className="fp-saver" key={list.id} data-saver={list.id} aria-label={label} onClick={() => onPerson(list.id)}>
                 <TaskPersonMark id={list.id} name={list.name} size={84} />
-                <span className="fp-name" aria-hidden="true"><b>{list.name}</b><small><em>{have}</em> Koin</small></span>
+                <span className="fp-name" aria-hidden="true"><b>{list.name}</b><small><em>{have}</em> {have === 1 ? 'credit' : 'credits'}</small></span>
                 {goal ? (
                   <span className="fp-goal" aria-hidden="true">
                     <span className="fp-pic is-small"><KitPicture place="shop" name={shopPictureKey(goal.item.picture)} on="card" size={64} /></span>
@@ -102,7 +102,7 @@ export function FamilyKoin({ board, coinName, onPerson }: { board: TasksBoard | 
             );
           })}
         </div>
-      ) : <p className="fp-empty">Nobody collects {coinName} yet. A parent turns it on in Wall settings.</p>}
+      ) : <p className="fp-empty">Nobody earns {coinName.toLowerCase()} yet. A parent turns it on in Settings › Tasks &amp; credits.</p>}
       {shop.length ? (
         <div className="fp-shop">
           <span className="fp-shop-lead">In the shop</span>

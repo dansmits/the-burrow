@@ -21,7 +21,7 @@ import type { WallAutoView } from './auto-view.ts';
 
 export const FAMILY_PAGES: readonly WallPage[] = [
   { id: 'tasks', label: 'Tasks' },
-  { id: 'turns', label: 'Turns · Koin' },
+  { id: 'turns', label: 'Turns · Credits' },
 ];
 
 /**
@@ -102,7 +102,7 @@ export function WallFamily({
         <FamilyTurns turns={blocks.tasks?.turns ?? []} />
         <FamilyKoin
           board={blocks.tasks}
-          coinName={panel.branding?.coinName?.trim() || 'Burrow Koin'}
+          coinName="Credits"
           onPerson={(id) => { setTapped(id); setShownPage('tasks'); }}
         />
       </div>

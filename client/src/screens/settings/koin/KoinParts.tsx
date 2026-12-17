@@ -4,24 +4,35 @@
  * row of girls to pick from, and the read of the parents' Koin page. Lane G's file.
  * A girl's state is always said in words beside her name, never by colour alone.
  */
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 // The hub's address, written here rather than imported: sections.tsx imports these pages, so importing it back would be a ring.
 const SETTINGS_PATH = '/settings';
 
-/** The Coins section's tabs (CoinsSection.tsx), drawn under whichever coin page's head is open. */
-export const KoinTabsSlot = createContext<ReactNode>(null);
+/**
+ * Set by Settings › Tasks & credits (TasksCreditsSection.tsx) around the pages it draws inside its tabs: that
+ * section draws the one head and the person picker, hands every page its one read of the family (`koin`), and
+ * lets a page send the parent to another tab.
+ */
+export type KoinInside = { koin: KoinSource; toTab: (tab: string) => void };
+export const KoinInsideSlot = createContext<KoinInside | null>(null);
+export type KoinSource = { family: KoinFamily | null; problem: string; reload: () => Promise<void> };
+/** The family read a page uses: the section's when it is inside one, else its own. */
+export function useKoinSource(): KoinSource {
+  const inside = useContext(KoinInsideSlot);
+  const own = useKoinFamily(inside !== null);
+  return inside?.koin ?? own;
+}
 import { koinWords, readKoinFamily, type KoinFamily, type KoinGirl } from './koin-client.ts';
 import './koin-settings.css';
 
 export function KoinHead({ title, sub, go }: { title: string; sub: string; go: (href: string) => void }) {
-  const tabs = useContext(KoinTabsSlot);
+  if (useContext(KoinInsideSlot)) return null;
   return (
     <>
       <header className="koin-head">
         <button type="button" className="btn btn-quiet koin-back" onClick={() => go(SETTINGS_PATH)}>Back</button>
         <div><h1 className="page-title">{title}</h1><p className="koin-sub">{sub}</p></div>
       </header>
-      {tabs}
     </>
   );
 }
@@ -59,7 +70,7 @@ export function KoinWaiting({ problem, message, opening }: { problem: string; me
  * A re-read that fails after the page has loaded takes the page's numbers away with it, so no change is
  * ever made from numbers the house may no longer hold.
  */
-export function useKoinFamily() {
+export function useKoinFamily(skip = false) {
   const [family, setFamily] = useState<KoinFamily | null>(null);
   const [problem, setProblem] = useState('');
   const live = useRef(true);
@@ -75,9 +86,9 @@ export function useKoinFamily() {
       if (!live.current || mine !== reads.current) return;
       const words = error instanceof Error && error.message ? error.message : 'The Burrow did not answer.';
       if (loaded.current) setFamily(null);
-      setProblem(loaded.current ? `${words} This page could not read the newest Koin, so it stopped. Go back and open it again.` : words);
+      setProblem(loaded.current ? `${words} This page could not read the newest credits, so it stopped. Go back and open it again.` : words);
     }
   }, []);
-  useEffect(() => { live.current = true; void reload(); return () => { live.current = false; }; }, [reload]);
+  useEffect(() => { if (skip) return; live.current = true; void reload(); return () => { live.current = false; }; }, [reload, skip]);
   return { family, problem, reload, setFamily };
 }

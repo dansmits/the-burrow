@@ -472,3 +472,11 @@
 .tasks-wall-keeper .tasks-picture.btn { min-width: 64px; min-height: 64px; width: 64px; height: 64px; font-size: 22px; }
 .tasks-wall-keeper .tasks-record th { min-width: 68px; }
 .tasks-wall-keeper .tasks-record th[scope='row'] { min-width: 160px; max-width: 220px; }
+
+/* Settings › Tasks & credits: what a task pays, beside its row (TaskParent's PayChip). */
+.tasks-paychip { flex: none; display: inline-flex; align-items: center; gap: 4px; padding-inline: 6px; font-weight: 700; color: var(--gold-ink); white-space: nowrap; }
+.tasks-paychip > .wall-kit-picture { display: block; }
+.tasks-paychip.is-none { font-weight: 400; color: var(--ink-2); font-size: 14px; }
+.tasks-embedded .tasks-future { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; text-align: start; text-transform: none; letter-spacing: 0; }
+.tasks-embedded .tasks-future-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tasks-embedded .tasks-chevron { color: var(--ink-2); }

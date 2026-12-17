@@ -11,8 +11,8 @@
  */
 import type { ComponentType } from 'react';
 import type { Person } from '../../api.ts';
-import * as asks from './koin/AsksSection.tsx';
-import { CoinsSection } from './koin/CoinsSection.tsx';
+import { TasksCreditsSection } from './koin/TasksCreditsSection.tsx';
+import * as zone from './ZoneModeSection.tsx';
 import * as faces from './FacesSection.tsx';
 import * as countdowns from './CountdownsSection.tsx';
 import * as dinner from './DinnerSection.tsx';
@@ -28,7 +28,6 @@ import { FamilyNameSection } from './FamilyNameSection.tsx';
 import { ActivityStatsArea, AgentKeysArea, PeopleArea, SessionsLogArea } from '../Admin.tsx';
 import { CalendarKeeper } from '../CalendarKeeper.tsx';
 import { MusicKeeperArea } from '../Music.tsx';
-import { TasksKeeperArea } from '../TasksKeeper.tsx';
 
 /** What every section is handed: the signed-in parent and the app's navigation. */
 export type WallSettingsSectionProps = { me: Person; go: (href: string) => void };
@@ -38,7 +37,7 @@ export type SettingsGroup = 'home' | 'day' | 'family' | 'house' | 'screen' | 'ho
 export const SETTINGS_GROUPS: readonly { id: SettingsGroup; heading: string; sub: string }[] = [
   { id: 'home', heading: 'Home screen', sub: 'the main board' },
   { id: 'day', heading: 'The Day', sub: 'calendar · photos' },
-  { id: 'family', heading: 'Family', sub: 'tasks · coins' },
+  { id: 'family', heading: 'Family', sub: 'tasks · credits' },
   { id: 'house', heading: 'The House', sub: 'cameras · lights · climate' },
   { id: 'screen', heading: 'The screen', sub: 'the wall itself' },
   { id: 'household', heading: 'Household', sub: 'people and access' },
@@ -46,7 +45,7 @@ export const SETTINGS_GROUPS: readonly { id: SettingsGroup; heading: string; sub
 
 export type SettingsSection = {
   id: string;
-  /** The hub row's words. A `Coin` in it is said with the house's own coin name (`hubLabel`). */
+  /** The hub row's words. */
   label: string;
   /** The hub row's second line: what the section is for. */
   hint: string;
@@ -69,9 +68,8 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   { id: 'calendars', label: 'Calendars', hint: 'Which Google calendars the wall shows', group: 'day', ready: always, Section: () => <CalendarKeeper />, framed: true },
   { id: 'adding-events', label: 'Adding events at the wall', hint: 'Let family PINs add events', group: 'day', ready: calendar.READY, Section: calendar.CalendarSection },
   { id: 'photos', label: 'Photos', hint: 'Faces from the photo library', group: 'day', ready: faces.READY, Section: faces.FacesSection },
-  { id: 'tasks', label: 'Tasks and habits', hint: "Each child's lists, habits and zones", group: 'family', ready: always, Section: () => <TasksKeeperArea />, framed: true },
-  { id: 'coin-requests', label: 'Coin requests', hint: 'Rewards the kids asked for at the wall', group: 'family', ready: asks.READY, Section: asks.AsksSection },
-  { id: 'coins', label: 'Coins', hint: 'What jobs pay, the shop, who earns, give or take', group: 'family', ready: always, Section: CoinsSection },
+  { id: 'tasks', label: 'Tasks & credits', hint: 'Jobs, what they pay, requests, balances, shop', group: 'family', ready: always, Section: TasksCreditsSection },
+  { id: 'zone-mode', label: 'Zone mode', hint: 'How long a cleanup runs, its music and what is said', group: 'family', ready: zone.READY, Section: zone.ZoneModeSection, framed: true },
   { id: 'house', label: 'Devices on the wall', hint: 'Cameras, lights and controls', group: 'house', ready: house.READY, Section: house.HouseSection },
   { id: 'intercom', label: 'Intercom', hint: 'Which Echos the wall can call', group: 'house', ready: intercom.READY, Section: intercom.IntercomSection },
   { id: 'theme', label: 'Theme', hint: 'Colours and seasonal look', group: 'screen', ready: theme.READY, Section: theme.ThemeSection },
@@ -84,12 +82,6 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   { id: 'devices', label: 'Devices and change log', hint: 'Signed-in devices and every change', group: 'household', ready: always, Section: () => <SessionsLogArea />, framed: true },
   { id: 'api-keys', label: 'API keys', hint: 'Access for scripts and assistants', group: 'household', ready: always, Section: () => <AgentKeysArea />, framed: true },
 ];
-
-/** A hub row's words, with `Coin` said as the house's coin name ("Dollar Bucks requests"). */
-export function hubLabel(section: Pick<SettingsSection, 'label'>, coinName = 'Coin'): string {
-  const coin = coinName.trim() || 'Coin';
-  return section.label.replace(/^Coins$/, coin).replace(/\bCoin\b/g, coin);
-}
 
 /**
  * What an address opens: 'hub' for /settings, a section's id for
@@ -120,11 +112,11 @@ const OLD_DESK_AREAS: Record<string, string> = {
 
 /** The kitchen wall's old sections (`/wall-settings/<id>`), by the section that holds each now. */
 const OLD_WALL_SECTIONS: Record<string, string> = {
-  asks: 'coin-requests',
-  give: 'coins',
-  pay: 'coins',
-  shop: 'coins',
-  earners: 'coins',
+  asks: 'tasks#requests',
+  give: 'tasks#balances',
+  pay: 'tasks#values',
+  shop: 'tasks#shop',
+  earners: 'tasks#balances',
   dinner: 'dinner',
   countdowns: 'countdowns',
   note: 'note',
@@ -146,6 +138,9 @@ export function settingsRedirect(pathname: string, hash = ''): string | null {
     return area ? `${SETTINGS_PATH}/${area}` : SETTINGS_PATH;
   }
   if (pathname === '/calendar/keeper') return `${SETTINGS_PATH}/calendars`;
+  // Tasks, coin requests and coins became one section, Tasks & credits (2026-12-16).
+  if (pathname === `${SETTINGS_PATH}/coin-requests`) return `${SETTINGS_PATH}/tasks#requests`;
+  if (pathname === `${SETTINGS_PATH}/coins`) return `${SETTINGS_PATH}/tasks#values`;
   if (pathname === '/wall-settings') return SETTINGS_PATH;
   if (pathname.startsWith('/wall-settings/')) {
     const id = OLD_WALL_SECTIONS[pathname.slice('/wall-settings/'.length)];
