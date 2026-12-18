@@ -168,10 +168,17 @@ export const HA_ANNOUNCE_MAX = 150;
 /** The most rooms one announcement reaches. */
 export const HA_ANNOUNCE_MAX_ROOMS = 12;
 
-/** The sound a done wall timer plays on the parents' Echo, between its spoken lines (server/modules/map/timers.ts). */
-export const HA_ALEXA_ALARM_SOUND = 'bell_02';
-/** What the wall's Dismiss says to an Echo for its timer. */
-export const HA_ALEXA_CANCEL_TIMER = 'cancel the timer';
+/**
+ * The only things the Burrow says to an Echo as if someone had (server/modules/map/timers.ts and
+ * echo-timers.ts): ring a done wall timer with Alexa's own alarm, cancel an Echo's running timer
+ * (the wall's Dismiss), and silence a ringing one (the wall's STOP).
+ */
+export const HA_ALEXA_COMMANDS = {
+  ring_timer: 'set a timer for one second',
+  cancel_timer: 'cancel the timer',
+  stop: 'stop',
+} as const;
+export type HAAlexaCommand = keyof typeof HA_ALEXA_COMMANDS;
 
 /** A to-do list entity (Alexa lists, server/modules/alexa): `todo.<slug>`. */
 export const HA_TODO_ENTITY = /^todo\.[a-z0-9_]+$/;
@@ -618,20 +625,18 @@ export class HomeAssistantClient {
   }
 
   /**
-   * One of two things on an Echo, through Alexa Devices: play the timer alarm sound, or say "cancel
-   * the timer" to it as if someone had. Nothing else passes this door: the Burrow never sends an
-   * Echo free text. `entityId` names the Echo by one of its own entities.
+   * One of HA_ALEXA_COMMANDS said to an Echo, through Alexa Devices, as if someone had said it.
+   * Nothing else passes this door: the Burrow never sends an Echo free text. `entityId` names the
+   * Echo by one of its own entities.
    */
-  async alexaCommand(actor: string, entityId: string, command: 'alarm' | 'cancel_timer'): Promise<HACommandResult> {
+  async alexaCommand(actor: string, entityId: string, command: HAAlexaCommand): Promise<HACommandResult> {
     const deviceId = await this.alexaDeviceOf(entityId);
-    if (!deviceId || (command !== 'alarm' && command !== 'cancel_timer')) return { ok: false, reason: 'not_allowed', message: 'That command is not available.' };
+    if (!deviceId || !Object.hasOwn(HA_ALEXA_COMMANDS, command)) return { ok: false, reason: 'not_allowed', message: 'That command is not available.' };
     const refused = this.reserveCommands(actor, [`alexa:${deviceId}`], true);
     if (refused) return refused;
-    const [service, data] = command === 'alarm'
-      ? ['send_sound', { device_id: deviceId, sound: HA_ALEXA_ALARM_SOUND }]
-      : ['send_text_command', { device_id: deviceId, text_command: HA_ALEXA_CANCEL_TIMER }];
-    const response = await this.request(`/api/services/alexa_devices/${service}`, {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data), signal: AbortSignal.timeout(8_000),
+    const response = await this.request('/api/services/alexa_devices/send_text_command', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ device_id: deviceId, text_command: HA_ALEXA_COMMANDS[command] }), signal: AbortSignal.timeout(8_000),
     });
     if (!response.ok) throw new Error(`Home Assistant service call failed (${response.status})`);
     return { ok: true };

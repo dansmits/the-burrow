@@ -199,7 +199,7 @@ export function TimersSection({ go }: WallSettingsSectionProps) {
       {problem ? <p className="night-problem" role="alert">{problem}</p> : null}
       <div className="night-card house-set-card" data-timers-admin="alexa">
         <h2 className="house-set-h">Alexa timers</h2>
-        <p className="house-set-note">Timers set by asking an Echo show on the wall beside the wall's own, named for the Echo's room. Its Dismiss asks that Echo to cancel. Untick an Echo to keep its timers off the wall.</p>
+        <p className="house-set-note">Timers set by asking an Echo show on the wall beside the wall's own, named for the Echo's room. Dismiss asks that Echo to cancel it; when one rings, the wall shows it and STOP silences the Echo. Untick an Echo to keep its timers off the wall.</p>
         {page.echo_timers.length === 0
           ? <p className="house-set-note">No Echos found. Once Home Assistant has an Echo, its timers can show here.</p>
           : (
@@ -262,7 +262,7 @@ export function TimersSection({ go }: WallSettingsSectionProps) {
           </select>
         </label>
         <p className="house-set-note">{page.echos.length
-          ? 'The Echo rings and says “The pizza timer is done,” again every 20 seconds until someone taps Stop on the wall or the ringing stops. Speakers come from Home Assistant, as the Intercom finds them.'
+          ? 'The Echo rings with Alexa’s own timer alarm until someone taps STOP on the wall or the ringing time is up. A group such as Everywhere says “The pizza timer is done” once instead. Speakers come from Home Assistant, as the Intercom finds them.'
           : 'No Echos found. Once Home Assistant has an Echo, it can say when a timer is done.'}</p>
       </div>
     </section>

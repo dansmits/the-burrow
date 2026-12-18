@@ -161,6 +161,14 @@ export interface TimersState {
    * wall's in the pills and the list, never rung here. Each Echo rings its own.
    */
   echoTimers: WallTimer[];
+  /** Alexa's timers ringing now on their Echos, oldest first: the wall's done card for them, until STOP or the server lets them go. */
+  echoRinging: EchoRing[];
+}
+
+/** An Echo's timer ringing on its Echo: `echo:<echo>` and its room. */
+export interface EchoRing {
+  id: string;
+  name: string;
 }
 
 /** A timer the Burrow keeps (server/modules/map/timers.ts), as the wall reads it. */
@@ -209,7 +217,9 @@ export type TimersInput =
   | { kind: 'cancel'; id: string }
   | { kind: 'dismiss' }
   /** The Burrow's running timers, the Echos' own and the ring length, read from the server. */
-  | { kind: 'sync'; timers: readonly ServerTimer[]; ringSeconds: number; echo?: readonly ServerTimer[] };
+  | { kind: 'sync'; timers: readonly ServerTimer[]; ringSeconds: number; echo?: readonly ServerTimer[]; echoRinging?: readonly EchoRing[] }
+  /** STOP was tapped on Echo timers' done card. */
+  | { kind: 'echo-stop'; ids: readonly string[] };
 
 export type TimersCommand = 'stop_timer_ringing';
 
@@ -222,7 +232,7 @@ export interface TimersStep {
 const LIST_CLOSED: TimersState['list'] = { open: false, page: 0, until: 0 };
 
 export function initialTimersState(now: number): TimersState {
-  return { now, timers: [], due: [], pop: null, list: LIST_CLOSED, ringing: null, missed: null, replayUntil: null, lastEvent: '', cancelAt: null, ringLimitMs: TIMER_TIMING.ringLimitMs, stoppedIds: [], echoTimers: [] };
+  return { now, timers: [], due: [], pop: null, list: LIST_CLOSED, ringing: null, missed: null, replayUntil: null, lastEvent: '', cancelAt: null, ringLimitMs: TIMER_TIMING.ringLimitMs, stoppedIds: [], echoTimers: [], echoRinging: [] };
 }
 
 // ---------------------------------------------------------------- words
@@ -740,6 +750,22 @@ function echoSynced(state: TimersState, server: readonly ServerTimer[], now: num
   return { ...state, echoTimers: echo.sort(byEnd) };
 }
 
+/** The Echos ringing now, as the server read them; the same list keeps the same object. */
+function echoRang(state: TimersState, server: readonly EchoRing[]): TimersState {
+  const rings = server
+    .filter((ring) => typeof ring?.id === 'string' && isEchoTimer(ring.id))
+    .map((ring) => ({ id: ring.id, name: typeof ring.name === 'string' ? ring.name.replace(/\s+/g, ' ').trim().slice(0, MAX_NAME) : '' }));
+  const same = rings.length === state.echoRinging.length && rings.every((ring, i) => ring.id === state.echoRinging[i]!.id && ring.name === state.echoRinging[i]!.name);
+  return same ? state : { ...state, echoRinging: rings };
+}
+
+/** The words of an Echo's done card: "Kitchen timer" / "is done", or "Kitchen and Abby's Room timers" / "are done". */
+export function echoRingWords(rings: readonly EchoRing[]): { name: string; is: string } {
+  const names = rings.map((ring) => ring.name || 'Alexa');
+  if (names.length <= 1) return { name: `${names[0] ?? 'Alexa'} timer`, is: 'is done' };
+  return { name: `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} timers`, is: 'are done' };
+}
+
 /** The one transition function. Every time in it comes from `now`. */
 export function timersStep(input: TimersState, step: TimersInput, now: number): TimersStep {
   const state = settle(input, now);
@@ -792,7 +818,9 @@ export function timersStep(input: TimersState, step: TimersInput, now: number): 
     case 'dismiss':
       return { state: { ...state, missed: null }, command: null };
     case 'sync':
-      return { state: echoSynced(synced(state, step.timers, step.ringSeconds, now), step.echo ?? [], now), command: null };
+      return { state: echoRang(echoSynced(synced(state, step.timers, step.ringSeconds, now), step.echo ?? [], now), step.echoRinging ?? []), command: null };
+    case 'echo-stop':
+      return { state: { ...state, echoRinging: state.echoRinging.filter((ring) => !step.ids.includes(ring.id)) }, command: null };
   }
 }
 

@@ -47,6 +47,7 @@ import {
   type TimersState,
   isBurrowTimer,
   isEchoTimer,
+  echoRingWords,
   shownTimers,
   type WallTimer,
 } from './model.ts';
@@ -72,6 +73,8 @@ interface TimersActions {
   stop: () => void;
   dismiss: () => void;
   cancel: (id: string) => void;
+  /** STOP on Echo timers' done card. */
+  stopEcho: (ids: readonly string[]) => void;
   leaveHome: () => void;
   startLocal: (ask: { seconds: number; name: string | null }) => void;
   /** Read the Burrow's timers now (after a start, a dismiss). */
@@ -85,7 +88,7 @@ interface TimersActions {
 
 const QUIET = initialTimersState(0);
 const NO_ACTIONS: TimersActions = {
-  openList: () => {}, closeList: () => {}, page: () => {}, touchList: () => {}, stop: () => {}, dismiss: () => {}, cancel: () => {},
+  openList: () => {}, closeList: () => {}, page: () => {}, touchList: () => {}, stop: () => {}, dismiss: () => {}, cancel: () => {}, stopEcho: () => {},
   leaveHome: () => {}, startLocal: () => {}, refresh: () => {}, registerSheet: () => {}, openSheet: () => {}, current: () => QUIET,
 };
 
@@ -132,7 +135,7 @@ export function TimersProvider({ bridge, children }: { bridge: FeedBridge; child
       waiting = null;
       readWallTimers().then((answer) => {
         if (!live) return;
-        timers.sync(answer.timers, answer.ring_seconds, answer.echo_timers ?? []);
+        timers.sync(answer.timers, answer.ring_seconds, answer.echo_timers ?? [], answer.echo_ringing ?? []);
         setQuick(answer.quick);
       }, () => undefined).finally(() => {
         if (live) waiting = window.setTimeout(read, TIMERS_READ_MS);
@@ -158,6 +161,7 @@ export function TimersProvider({ bridge, children }: { bridge: FeedBridge; child
     stop: () => ref.current?.stop(),
     dismiss: () => ref.current?.dismiss(),
     cancel: (id) => ref.current?.cancel(id),
+    stopEcho: (ids) => ref.current?.stopEcho(ids),
     leaveHome: () => ref.current?.leaveHome(),
     // A start is the Burrow's now: the wall reads it back rather than inventing one of its own.
     startLocal: () => readNow.current(),
@@ -382,11 +386,19 @@ export function TimersLayer({ home }: { home: boolean }) {
     const id = window.setInterval(playAlarm, ALARM_EVERY_MS);
     return () => window.clearInterval(id);
   }, [ringsHere]);
+  // STOP on an Echo's ringing timer: the card goes at once, and the Burrow says "stop" to that Echo.
+  const stopEcho = () => {
+    const ids = state.echoRinging.map((ring) => ring.id);
+    if (!ids.length) return;
+    actions.stopEcho(ids);
+    void sendTimerStop(ids).then(() => actions.refresh());
+  };
   return (
     <TimersLayerView
       state={state}
       home={home}
       onStop={actions.stop}
+      onStopEcho={stopEcho}
       onCloseList={actions.closeList}
       onPage={actions.page}
       onTouchList={actions.touchList}
@@ -402,6 +414,8 @@ export interface TimersLayerViewProps {
   /** The home board is showing: the list opens only over it (its pills live in the home board's header). */
   home: boolean;
   onStop: () => void;
+  /** STOP on the done card of Alexa's own timers. */
+  onStopEcho?: () => void;
   onCloseList: () => void;
   onPage: (delta: 1 | -1) => void;
   /** A touch anywhere on the list's card, which restarts its idle wait (ISC-159). */
@@ -418,12 +432,15 @@ export interface TimersLayerViewProps {
  * card is the last thing drawn and sits above every layer of the stage,
  * Pat's included (ISC-125).
  */
-export function TimersLayerView({ state, home, onStop, onCloseList, onPage, onTouchList, onCancel, onNew, cancellingId }: TimersLayerViewProps) {
+export function TimersLayerView({ state, home, onStop, onStopEcho, onCloseList, onPage, onTouchList, onCancel, onNew, cancellingId }: TimersLayerViewProps) {
+  // The wall's own alarm comes first; an Echo's ring shows its card once that is answered.
+  const echoDone = !state.ringing && state.echoRinging.length > 0;
   return (
     <div className="wall-timers" data-timers="layer">
-      {home && state.list.open && !state.ringing ? listView(state, onCloseList, onPage, onTouchList, onCancel, onNew, cancellingId) : null}
-      {state.pop && !state.ringing ? popView(state) : null}
+      {home && state.list.open && !state.ringing && !echoDone ? listView(state, onCloseList, onPage, onTouchList, onCancel, onNew, cancellingId) : null}
+      {state.pop && !state.ringing && !echoDone ? popView(state) : null}
       {state.ringing ? doneView(state, onStop) : null}
+      {echoDone ? echoDoneView(state, onStopEcho ?? (() => {})) : null}
     </div>
   );
 }
@@ -548,6 +565,27 @@ function ListName({ label }: { label: string }) {
     if (el.scrollWidth > el.clientWidth) setLong(label);
   });
   return <b ref={ref} data-long={long === label ? 'true' : undefined}>{label}</b>;
+}
+
+/**
+ * One of Alexa's timers is ringing on its Echo: the same card as the wall's own, silent here (the Echo
+ * is the alarm). STOP says "stop" to that Echo; after "Alexa, stop" the card goes at the next read.
+ */
+function echoDoneView(state: TimersState, onStop: () => void): ReactNode {
+  const words = echoRingWords(state.echoRinging);
+  return (
+    <div className="wall-timer-done" data-timers="echo-done" role="alertdialog" aria-modal="true" aria-label={`${words.name} ${words.is}`}>
+      <div className="wall-timer-done-scrim" />
+      <div className="wall-timer-done-light" aria-hidden="true" />
+      <div className="wall-timer-done-card">
+        {bell('wall-timer-bell')}
+        <b className="wall-timer-done-name" data-long={words.name.length > 18 ? 'true' : undefined}>{words.name}</b>
+        <span className="wall-timer-done-is">{words.is}</span>
+        <button type="button" className="wall-timer-stop" data-timers="echo-stop" onClick={onStop}>STOP</button>
+        <p className="wall-timer-done-say">ringing on the Echo · or say “Alexa, stop”</p>
+      </div>
+    </div>
+  );
 }
 
 /** A timer is done: the whole screen until someone stops it, or the alarm rings out (ISC-120, ISC-121, ISC-123). */
