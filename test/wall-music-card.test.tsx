@@ -24,7 +24,7 @@ const idleHouse = () => house([
   room(KITCHEN, 'Kitchen'), room(STUDY, 'Study'),
   room(kids_2, 'Kids 2', { state: 'Offline', playable: false, reason: "Not answering · check it's plugged in" }),
 ]);
-const live = (state: WallMusicState | null, extra: Partial<WallMusic> = {}): WallMusic => ({ state, busy: false, problem: '', question: null, starting: false, run: () => {}, ...extra });
+const live = (state: WallMusicState | null, extra: Partial<WallMusic> = {}): WallMusic => ({ state, busy: false, problem: '', question: null, starting: false, run: () => {}, asking: '', ask: () => {}, ...extra });
 const card = (state: WallMusicState | null) => renderToStaticMarkup(createElement(MusicCard, { music: live(state) }));
 
 test('now playing: a group shows once by its leader with its title, and the card reads the speakers every 4 s', () => {

@@ -177,8 +177,23 @@ export const HA_ALEXA_COMMANDS = {
   ring_timer: 'set a timer for one second',
   cancel_timer: 'cancel the timer',
   stop: 'stop',
+  // Amazon Music played by Alexa (server/modules/music/amazon.ts): the card's and phone's controls.
+  pause: 'pause',
+  resume: 'resume',
+  next: 'next',
+  previous: 'previous',
+  volume_up: 'volume up',
+  volume_down: 'volume down',
 } as const;
 export type HAAlexaCommand = keyof typeof HA_ALEXA_COMMANDS;
+
+/**
+ * The one other shape of words the Burrow says to an Echo: a request for Amazon Music, built by
+ * `amazonSentence` (server/modules/music/amazon.ts) from a fixed pattern. It always starts "play"
+ * or "shuffle", ends "on Amazon Music", and between holds only letters, digits, spaces,
+ * apostrophes and full stops, so no other request can ride inside it.
+ */
+export const ALEXA_MUSIC_SENTENCE = /^(?:play|shuffle) [\p{L}\p{N}' .]{1,220} on Amazon Music$/u;
 
 /** A to-do list entity (Alexa lists, server/modules/alexa): `todo.<slug>`. */
 export const HA_TODO_ENTITY = /^todo\.[a-z0-9_]+$/;
@@ -637,6 +652,23 @@ export class HomeAssistantClient {
     const response = await this.request('/api/services/alexa_devices/send_text_command', {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ device_id: deviceId, text_command: HA_ALEXA_COMMANDS[command] }), signal: AbortSignal.timeout(8_000),
+    });
+    if (!response.ok) throw new Error(`Home Assistant service call failed (${response.status})`);
+    return { ok: true };
+  }
+
+  /**
+   * A request for Amazon Music said to an Echo, as if someone had said it. Only words matching
+   * ALEXA_MUSIC_SENTENCE pass; anything else is refused before Home Assistant is asked.
+   */
+  async alexaMusic(actor: string, entityId: string, sentence: string): Promise<HACommandResult> {
+    const deviceId = await this.alexaDeviceOf(entityId);
+    if (!deviceId || !ALEXA_MUSIC_SENTENCE.test(sentence)) return { ok: false, reason: 'not_allowed', message: 'That command is not available.' };
+    const refused = this.reserveCommands(actor, [`alexa:${deviceId}`], true);
+    if (refused) return refused;
+    const response = await this.request('/api/services/alexa_devices/send_text_command', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ device_id: deviceId, text_command: sentence }), signal: AbortSignal.timeout(8_000),
     });
     if (!response.ok) throw new Error(`Home Assistant service call failed (${response.status})`);
     return { ok: true };

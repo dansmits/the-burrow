@@ -2,6 +2,7 @@ import type { DB } from '../../db.ts';
 import { badRequest } from '../../lib/http.ts';
 import { hasLineBreak } from '../../lib/text.ts';
 import { musicArtwork, musicIdType, portalArtwork, type MusicType } from '../../lib/music-identity.ts';
+import { AMAZON_MIGRATION } from './amazon.ts';
 
 export const DEFAULT_MA_ENTRY = 'ma_default_entry';
 export const DEFAULT_MA_PROVIDER = 'spotify--default';
@@ -82,14 +83,16 @@ export const ROOM_NAMES: Record<string, string> = new Proxy({} as Record<string,
     return Object.getOwnPropertyDescriptor(resolveRoomNames(), prop);
   },
 });
-export type MusicItem = { id: string; type: MusicType; title: string; subtitle: string; art: string | null };
+/** `via: 'alexa'`: asked of an Echo on Amazon Music (amazon.ts), not played through Music Assistant. */
+export type MusicItem = { id: string; type: MusicType; title: string; subtitle: string; art: string | null; via?: 'alexa' };
 export function musicItem(value: unknown): MusicItem {
   const item = value as MusicItem;
   if (!item || !musicIdType(item.id)
     || item.type !== musicIdType(item.id) || typeof item.title !== 'string' || !item.title.trim() || item.title.length > 200
     || typeof item.subtitle !== 'string' || item.subtitle.length > 200 || hasLineBreak(item.title) || hasLineBreak(item.subtitle)
-    || !(item.art === null || musicArtwork(item.art))) throw badRequest('Choose a song, album, artist, playlist or station.');
-  return { id: item.id, type: item.type, title: item.title, subtitle: item.subtitle, art: portalArtwork(item.art) };
+    || !(item.art === null || musicArtwork(item.art)) || !(item.via === undefined || item.via === 'alexa')
+    || (/^alexa:\/\//.test(item.id) && item.via !== 'alexa')) throw badRequest('Choose a song, album, artist, playlist or station.');
+  return { id: item.id, type: item.type, title: item.title, subtitle: item.subtitle, art: portalArtwork(item.art), ...(item.via === 'alexa' ? { via: 'alexa' as const } : {}) };
 }
 export function roomId(value: unknown): string {
   if (typeof value !== 'string' || !Object.hasOwn(ROOM_NAMES, value)) throw badRequest('Choose a room in the house.');
@@ -113,4 +116,4 @@ export const migrations = [{ name: 'music', sql: `
   ALTER TABLE music_play_records ADD COLUMN next_item_id TEXT;
 ` }, { name: 'music-wall-recents', sql: `
   CREATE TABLE music_wall_recents (id TEXT PRIMARY KEY, item TEXT NOT NULL, at TEXT NOT NULL);
-` }];
+` }, AMAZON_MIGRATION];

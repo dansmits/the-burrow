@@ -1,0 +1,14 @@
+/* ============================================================
+   THE PARENTS' SETTINGS — Amazon Music
+   (approved mockup var/mockup-music-amazon.html, P2).
+   Built on The House's page (house-section.css): the picks on a cream
+   card (--ink inks). Tokens only, nothing transitions a colour, no text
+   under 20 px, every control at least 64 px.
+   ============================================================ */
+
+.amz-row { display: flex; align-items: center; gap: 10px; }
+.amz-words { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.amz-kind { font-size: 20px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+.amz-add { display: grid; gap: 6px; }
+.amz-kinds { display: flex; gap: 8px; flex-wrap: wrap; }
+.amz-kinds .house-set-btn[aria-checked="true"] { background: var(--accent); border-color: var(--accent-ink); color: var(--on-accent); }

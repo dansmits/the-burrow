@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, type MusicItem } from '../../api.ts';
 import { wallKeepRoom, wallNowPlaying, wallPlayRooms, wallWhere } from './music-live.ts';
 import { useWallMusic, type WallMusic } from './useWallMusic.ts';
-import { MusicAsk, MusicSheet } from './MusicSheet.tsx';
+import { AlexaEchos, MusicAsk, MusicSheet } from './MusicSheet.tsx';
 import { MusicBrowse } from './MusicBrowse.tsx';
 
 const BACK = <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2.5v14H6zM20 5v14L9.5 12z" /></svg>;
@@ -34,6 +34,9 @@ export function MusicCard({
   const live = music ?? own;
   const [rooms, setRooms] = useState(false);
   const [browsing, setBrowsing] = useState(false);
+  // Amazon Music (approved mockup var/mockup-music-amazon.html): the Echo Alexa plays in, chosen on its own sheet.
+  const [echos, setEchos] = useState(false);
+  const [echo, setEcho] = useState<string | null>(null);
   const [chosen, setChosen] = useState<string[]>([]);
   // The room the wall itself paused, and when: the card keeps it until it is played again or a while passes.
   const [pausedHere, setPausedHere] = useState<{ room: string; at: number } | null>(null);
@@ -69,7 +72,47 @@ export function MusicCard({
     if (action === 'pause') setPausedHere({ room: np.room, at: Date.now() });
     live.run(() => api.panelMusicControl(np.room, action));
   };
+  const amazon = state.amazon;
+  const alexaNow = amazon?.now ?? null;
+  const echoId = echo ?? alexaNow?.echo ?? amazon?.home ?? null;
+  const echoName = amazon?.echos.find((e) => e.id === echoId)?.name ?? '';
+  const askAlexa = (item: MusicItem, shuffle: boolean) => {
+    setBrowsing(false);
+    if (!echoId) { setEchos(true); return; }
+    live.ask(() => api.panelAlexaPlay(item, echoId, shuffle), `Asking Alexa in ${echoName}…`);
+  };
+  const alexaControl = (action: 'pause' | 'resume' | 'next' | 'previous') => {
+    if (alexaNow) live.ask(() => api.panelAlexaControl(alexaNow.echo, action));
+  };
   const lost = !state.connected && !np;
+  if (alexaNow) {
+    return (
+      <>
+        <section className="wall-card wall-music" data-wall-card="music" data-music="alexa" data-playing={alexaNow.paused ? 'false' : 'true'} aria-label="Music">
+          <h2 className="wall-label">Music <em>{alexaNow.echo_name} · Asked Alexa</em></h2>
+          <div className="wall-np">
+            <div className="wall-disc" aria-hidden="true" />
+            <div className="wall-np-words"><b>{alexaNow.item.title}</b><span><span className="wall-alexa-tag">Alexa</span>{alexaNow.item.subtitle}</span></div>
+            <div className="wall-ctl">
+              <button type="button" className="wall-ctl-small" aria-label="Back" data-music="alexa-back" disabled={live.busy} onClick={() => alexaControl('previous')}>{BACK}</button>
+              <button type="button" className="wall-ctl-big" data-music="alexa-toggle" aria-label={alexaNow.paused ? 'Play' : 'Pause'} aria-busy={live.busy} disabled={live.busy}
+                onClick={() => alexaControl(alexaNow.paused ? 'resume' : 'pause')}>{alexaNow.paused ? PLAY : PAUSE}</button>
+              <button type="button" className="wall-ctl-small" aria-label="Next" data-music="alexa-next" disabled={live.busy} onClick={() => alexaControl('next')}>{NEXT}</button>
+            </div>
+          </div>
+          <div className="wall-music-row">
+            <button type="button" className="wall-music-big" data-music="browse-open" onClick={() => setBrowsing(true)}>{BROWSE}Browse</button>
+            <button type="button" className="wall-music-big wall-music-where" data-music="echos" onClick={() => setEchos(true)}>
+              <em>Plays in</em><b>{alexaNow.echo_name}</b><span className="wall-music-chev" aria-hidden="true">›</span>
+            </button>
+          </div>
+          {live.asking ? <p className="wall-music-line wall-music-starting" role="status" data-music="asking"><span className="wall-eq" aria-hidden="true"><i /><i /><i /><i /></span>{live.asking}</p>
+            : live.problem ? <p className="wall-music-line" role="alert">{live.problem}</p> : null}
+        </section>
+        {sheets()}
+      </>
+    );
+  }
   return (
     <>
       <section className="wall-card wall-music" data-wall-card="music" data-music="live" data-playing={np?.state === 'playing' ? 'true' : 'false'} aria-label="Music">
@@ -109,12 +152,20 @@ export function MusicCard({
             <em>Plays in</em><b>{where}</b><span className="wall-music-chev" aria-hidden="true">›</span>
           </button>
         </div>
-        {live.starting ? (
+        {live.asking ? <p className="wall-music-line wall-music-starting" role="status" data-music="asking"><span className="wall-eq" aria-hidden="true"><i /><i /><i /><i /></span>{live.asking}</p>
+          : live.starting ? (
           <p className="wall-music-line wall-music-starting" role="status" data-music="starting">
             <span className="wall-eq" aria-hidden="true"><i /><i /><i /><i /></span>Starting in {where}…
           </p>
         ) : live.problem ? <p className="wall-music-line" role="alert">{live.problem}</p> : null}
       </section>
+      {sheets()}
+    </>
+  );
+
+  function sheets() {
+    return (
+    <>
       {browsing ? (
         <MusicBrowse
           recents={state.recents ?? []}
@@ -125,6 +176,10 @@ export function MusicCard({
           onPlay={playItem}
           onRooms={() => setRooms(true)}
           onClose={() => setBrowsing(false)}
+          amazon={amazon}
+          echoName={echoName}
+          onAskAlexa={askAlexa}
+          onEchos={() => setEchos(true)}
         />
       ) : null}
       {rooms ? (
@@ -137,7 +192,9 @@ export function MusicCard({
           onClose={() => setRooms(false)}
         />
       ) : null}
+      {echos && amazon ? <AlexaEchos echos={amazon.echos} chosen={echoId} live={live} onChosen={setEcho} onClose={() => setEchos(false)} /> : null}
       {live.question ? <MusicAsk question={live.question} /> : null}
     </>
-  );
+    );
+  }
 }

@@ -886,6 +886,15 @@ class InMemoryDemoHomeAssistant {
     return { ok: true };
   }
 
+  /** The demo Echos take Amazon Music requests and controls, and say and play nothing. */
+  async alexaMusic(_actor: string, entityId: string, _sentence: string): Promise<{ ok: boolean }> {
+    return { ok: DEMO_ECHOS.some(([id]) => id === entityId) };
+  }
+
+  async alexaCommand(_actor: string, entityId: string, _command: string): Promise<{ ok: boolean }> {
+    return { ok: DEMO_ECHOS.some(([id]) => id === entityId) || entityId.startsWith('sensor.') };
+  }
+
   async weatherForecasts(
     _entityId: string,
     _signal?: AbortSignal,

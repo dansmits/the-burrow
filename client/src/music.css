@@ -151,3 +151,8 @@
 .mu-row-play{margin-left:6px}.mu-chev{display:grid;place-items:center;color:var(--ink-3);font-size:26px}
 .mu-crumb{font-size:12px!important;letter-spacing:.12em;text-transform:uppercase;color:var(--on-bg-2);margin:4px 0 8px}
 .mu-more{width:100%;margin:0 0 12px;padding:10px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--ink)}
+/* Amazon Music played by Alexa (approved mockup var/mockup-music-amazon.html, P3). */
+.mu-alexa{display:inline-block;margin-right:6px;padding:0 6px;border-radius:99px;background:var(--accent-2);color:var(--on-bg);font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;vertical-align:1px}
+.mu-art-alexa{background:var(--accent-2);color:var(--on-bg)}
+.mu-alexa-now{display:flex;gap:8px;align-items:center;margin:16px 0 90px;padding:10px;background:var(--surface);color:var(--ink);border:2px solid var(--line);border-radius:var(--radius)}
+.mu-alexa-now .mu-text{flex:1;min-width:0}

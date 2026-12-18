@@ -1,3 +1,4 @@
+import { forgetAlexaNow, isAlexaId } from './amazon.ts';
 import { randomUUID } from 'node:crypto';
 import { getUser, actorRef } from '../../actor.ts';
 import type { DB } from '../../db.ts';
@@ -139,6 +140,8 @@ const speakerError = (room: string, affected: string[]) => ({
 export async function playMusic(ctx: Ctx, user: string | null, raw: unknown) {
   const b = raw as { room?: unknown; rooms?: unknown; item?: unknown; enqueue?: unknown; confirmation?: unknown; shuffle?: unknown };
   const room = roomId(b?.room); const item = musicItem(b.item);
+  // Amazon Music is asked of an Echo (amazon.ts); Music Assistant never sees one of Alexa's picks.
+  if (item.via === 'alexa' || isAlexaId(item.id)) throw badRequest('Amazon Music plays through Alexa. Choose an Echo.');
   const enqueue = b.enqueue === undefined ? 'replace' : b.enqueue;
   if (typeof enqueue !== 'string' || !['replace', 'play', 'next', 'add'].includes(enqueue) || b.shuffle !== undefined && typeof b.shuffle !== 'boolean') throw badRequest('Choose Play now, Play next or Add to Up next.');
   const chosen = b.rooms === undefined ? [room] : b.rooms;
@@ -147,6 +150,7 @@ export async function playMusic(ctx: Ctx, user: string | null, raw: unknown) {
   // Covers bootstrap, queue reads, a cold MA play and confirmation within the router's 30 s.
   const signal = AbortSignal.any([ctx.req.signal, AbortSignal.timeout(25000)]);
   const client = await sharedHomeAssistant(); if (!client) throw new HttpError(503, 'The house connection is not available. Ask a parent to check it.');
+  forgetAlexaNow();
   const players = await pairedMusicPlayers(client);
   if (!await client.observeMusicRooms(signal)) throw new HttpError(503, 'Room state could not be checked. Try again in a moment.');
   const affected = groupRooms(client, players, selected, user);
