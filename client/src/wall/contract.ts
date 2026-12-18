@@ -24,11 +24,13 @@ export type WallDoor = 'day' | 'family' | 'house';
 /** What GET /api/panel answers. */
 export type WallPanel = Awaited<ReturnType<typeof api.panel>>;
 
-/** The dock, left to right (ISC-28). pat is her button, not a view. */
+/**
+ * The dock, left to right (ISC-28): three doors sharing the row. Pat's button left it on
+ * 2026-12-17 (approved mockup var/mockup-wall-dock-three.png): Alexa is the house's voice.
+ */
 export const WALL_DOCK = [
   { id: 'day', label: 'THE DAY', sub: 'calendar · photos' },
   { id: 'family', label: 'FAMILY', sub: 'tasks · turns · credits' },
-  { id: 'pat', label: 'PAT', sub: 'say "Hey Pat" or tap' },
   { id: 'house', label: 'THE HOUSE', sub: 'cameras · lights · climate' },
 ] as const;
 

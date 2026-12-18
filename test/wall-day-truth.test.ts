@@ -64,7 +64,7 @@ describe('another day', () => {
   const YESTERDAY = ['Soccer games', 'Feed the dogs', 'All done!', 'Acts 16', 'Who came by night?', 'has read today', '11111111-2222-3333-4444-555555555555', 'On this day, 2018', 'eight years ago'];
   const home = (panel: WallPanel | null, now: Date) => renderToStaticMarkup(createElement(HomeBoard, {
     panel, now, lost: null,
-    onDoor: () => {}, onRing: () => {}, onMemories: () => {}, pat: null,
+    onDoor: () => {}, onRing: () => {}, onMemories: () => {},
   }));
 
   test('another day: Saturday\'s panel shows none of Saturday as today\'s on the home board', () => {
