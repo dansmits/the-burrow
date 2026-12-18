@@ -75,7 +75,7 @@ describe('ISC-13 every wall block is on the home board or one tap away', () => {
 
 describe('the Music card before the speakers answer', () => {
   test('the wall starts with no read of the speakers: the card does not know yet, and never claims silence', () => {
-    const html = renderToStaticMarkup(createElement(MusicCard, { music: { state: null, busy: false, problem: '', question: null, starting: false, run: () => {} } }));
+    const html = renderToStaticMarkup(createElement(MusicCard, { music: { state: null, busy: false, problem: '', question: null, starting: false, run: () => {}, asking: '', ask: () => {} } }));
     expect(html).not.toContain('Nothing playing');
     expect(html).toContain('Not sure what is playing');
     expect(html).toContain('The speakers are not on the wall yet');

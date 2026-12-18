@@ -23,6 +23,7 @@ import * as theme from './ThemeSection.tsx';
 import * as house from './HouseSection.tsx';
 import * as intercom from './IntercomSection.tsx';
 import * as alexaLists from './AlexaListsSection.tsx';
+import * as amazonMusic from './AmazonMusicSection.tsx';
 import * as timers from './TimersSection.tsx';
 import * as sounds from './TapSoundsSection.tsx';
 import { FamilyNameSection } from './FamilyNameSection.tsx';
@@ -74,6 +75,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   { id: 'house', label: 'Devices on the wall', hint: 'Cameras, lights and controls', group: 'house', ready: house.READY, Section: house.HouseSection },
   { id: 'intercom', label: 'Intercom', hint: 'Which Echos the wall can call', group: 'house', ready: intercom.READY, Section: intercom.IntercomSection },
   { id: 'alexa-lists', label: 'Alexa lists', hint: 'Alexa’s lists on the wall, both ways', group: 'house', ready: alexaLists.READY, Section: alexaLists.AlexaListsSection },
+  { id: 'amazon-music', label: 'Amazon Music', hint: 'What Alexa plays from the wall', group: 'house', ready: amazonMusic.READY, Section: amazonMusic.AmazonMusicSection },
   { id: 'theme', label: 'Theme', hint: 'Colours and seasonal look', group: 'screen', ready: theme.READY, Section: theme.ThemeSection },
   { id: 'sounds', label: 'Tap sounds', hint: 'A sound when a wall button is pressed', group: 'screen', ready: sounds.READY, Section: sounds.TapSoundsSection },
   { id: 'timers', label: 'Timers', hint: 'Quick timers and who hears them ring', group: 'screen', ready: timers.READY, Section: timers.TimersSection },

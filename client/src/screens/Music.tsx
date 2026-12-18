@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { api, isRefusal, type MusicBrowse, type MusicEntry, type MusicFolder, type MusicGroup, type MusicItem, type MusicPlay, type MusicQuestion, type MusicQueue, type MusicResult, type MusicRoom, type MusicRooms, type MusicSections, type Person } from '../api.ts';
+import { api, isRefusal, type MusicBrowse, type MusicEntry, type MusicFolder, type MusicGroup, type MusicItem, type MusicPlay, type MusicQuestion, type MusicQueue, type MusicResult, type MusicRoom, type MusicRooms, type MusicSections, type Person, type AmazonView } from '../api.ts';
 import { createVolumeSender, createVolumeSettler } from '../music-volume.ts';
 import { musicFailure } from '../music-errors.ts';
 import { scheduleMusicSearch } from '../music-search.ts';
@@ -11,6 +11,7 @@ import { readSince, saveLanded } from '../draft.ts';
 import { kept } from '../kept.ts';
 import { back, forgetOpened, initialOpened, useOpened } from '../navigation.ts';
 import { musicSource, musicSourceOrder } from '../music-source.ts';
+import { MusicAmazon } from './MusicAmazon.tsx';
 
 /** An album's or artist's opened level (O18): the item's id, never the item. */
 type MusicCollectionLevel = string;
@@ -172,7 +173,9 @@ export function Music({ me, go }: { me: Person; go: (path: string) => void }) {
   const [folder, setFolder] = useState<MusicFolder | null>(null);
   const [folderGenre, setFolderGenre] = useState<string | null>(null);
   const [folderShown, setFolderShown] = useState(FOLDER_STEP);
-  const [pane, setPane] = useState<'browse' | 'now' | 'collection' | 'folder'>(() =>
+  // Amazon Music played by Alexa (approved mockup var/mockup-music-amazon.html, P3): read once, and again after each ask.
+  const [amazon, setAmazon] = useState<AmazonView | null>(null);
+  const [pane, setPane] = useState<'browse' | 'now' | 'collection' | 'folder' | 'amazon'>(() =>
     reopenedCollection.item !== null ? 'collection' : initialOpened<'now'>('music:now') !== null ? 'now' : 'browse');
   const [sheet, setSheet] = useState(false);
   const [collection, setCollection] = useState<MusicItem | null>(reopenedCollection.item); const [tracks, setTracks] = useState<MusicItem[]>([]); const [collectionNote, setCollectionNote] = useState(() => reopenedCollection.item ? 'Loading songs…' : '');
@@ -189,6 +192,7 @@ export function Music({ me, go }: { me: Person; go: (path: string) => void }) {
     return true;
   });
   useEffect(() => { if (reopenedCollection.id !== null && reopenedCollection.item === null) forgetOpened('music:collection'); }, []);
+  useEffect(() => { const controller = new AbortController(); api.amazonView(controller.signal).then(result => { if (!controller.signal.aborted) setAmazon(result); }).catch(() => { /* Amazon Music stays hidden */ }); return () => controller.abort(); }, [me.id]);
   useEffect(() => { const controller = new AbortController(); api.musicFolder('', controller.signal).then(result => { if (!controller.signal.aborted) setSources(result); }).catch(() => { /* Browse stays hidden until the library answers */ }); return () => controller.abort(); }, [me.id]);
   const folderPath = folders.at(-1)?.path ?? null;
   useEffect(() => {
@@ -272,7 +276,7 @@ export function Music({ me, go }: { me: Person; go: (path: string) => void }) {
   const items = (list: MusicItem[]) => <ItemList items={list} favorites={browse.favorites} pending={pending} open={open} heart={heart} play={play} />;
   const tiles = (list: MusicItem[]) => <div className="mu-tiles">{list.map(item => <button className="mu-tile" key={item.id} disabled={pending} onClick={() => open(item)}><Art src={item.art} title={item.title} /><b>{item.title}</b><small>{labels[item.type]}{item.subtitle ? ` · ${item.subtitle}` : ''}</small></button>)}</div>;
   const group = (body: MusicGroup) => void execute(confirmation => api.musicGroup({ ...body, confirmation }));
-  const heading = pane === 'now' ? 'Now Playing' : pane === 'collection' ? labels[collection?.type ?? 'album'] : pane === 'folder' ? 'Browse' : query ? 'Search' : 'Music';
+  const heading = pane === 'now' ? 'Now Playing' : pane === 'collection' ? labels[collection?.type ?? 'album'] : pane === 'folder' ? 'Browse' : pane === 'amazon' ? 'Amazon Music' : query ? 'Search' : 'Music';
   const backFromPane = () => { if (pane === 'folder' && folders.length > 1) { setFolders(current => current.slice(0, -1)); return; } if (pane === 'collection' && folders.length) { setPane('folder'); return; } setFolders([]); setPane('browse'); };
   const sourceEntries = musicSourceOrder((sources?.entries ?? []).filter((e): e is Extract<MusicEntry, { kind: 'folder' }> => e.kind === 'folder'));
   const folderEntries = folder ? (folderGenre === null ? folder.entries : folder.entries.filter(e => e.kind === 'item' && e.genres.includes(folderGenre))) : [];
@@ -284,8 +288,9 @@ export function Music({ me, go }: { me: Person; go: (path: string) => void }) {
     {pane === 'browse' ? <>
       <label className="mu-search">⌕ <input aria-label="Search songs, artists, albums, playlists" placeholder="Songs, artists, albums, playlists" maxLength={120} value={query} onChange={e => { const value = e.currentTarget.value; setQuery(value); }} /><button onClick={() => setQuery('')}>Clear</button></label>
       {query ? <><div className="mu-filters">{(['all', 'songs', 'artists', 'albums', 'playlists', 'radio'] as const).map(key => <button key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>{key === 'all' ? 'All' : key[0].toUpperCase() + key.slice(1)}</button>)}</div>{searching ? <p role="status">Searching…</p> : sections ? Object.entries(sections).filter(([key]) => filter === 'all' || key === filter).map(([key, list]) => <section key={key}><h2>{key}</h2>{list.length ? items(list) : <p>No {key} found.</p>}</section>) : null}</>
-        : <><section><h2>My favorites ♡</h2>{browse.favorites.length ? tiles(browse.favorites) : <p>Heart something to keep it here.</p>}</section><section><h2>Recently played</h2>{browse.recents.length ? tiles(browse.recents) : <p>Your last plays will appear here.</p>}</section><section><h2>Family playlists</h2>{browse.playlists.length ? items(browse.playlists) : <p>No saved Spotify playlists to show yet.</p>}</section>{sourceEntries.length ? <section className="mu-browse"><h2>Browse</h2><EntryList entries={sourceEntries} pending={pending} openFolder={openFolder} openItem={item => open(item, true)} play={play} /></section> : null}</>}
-    </> : pane === 'folder' && folders.length ? <>
+        : <><section><h2>My favorites ♡</h2>{browse.favorites.length ? tiles(browse.favorites) : <p>Heart something to keep it here.</p>}</section><section><h2>Recently played</h2>{browse.recents.length ? tiles(browse.recents) : <p>Your last plays will appear here.</p>}</section><section><h2>Family playlists</h2>{browse.playlists.length ? items(browse.playlists) : <p>No saved Spotify playlists to show yet.</p>}</section>{sourceEntries.length || amazon?.on ? <section className="mu-browse"><h2>Browse</h2>{amazon?.on ? <div className="mu-list"><div className="mu-row"><button className="mu-item" data-music="amazon-open" onClick={() => setPane('amazon')}><div className="mu-art mu-art-alexa"><span aria-hidden="true">a♪</span></div><span className="mu-text"><b>Amazon Music</b><small>Played by Alexa on an Echo</small></span></button><span className="mu-icon mu-chev" aria-hidden="true">›</span></div></div> : null}<EntryList entries={sourceEntries} pending={pending} openFolder={openFolder} openItem={item => open(item, true)} play={play} /></section> : null}</>}
+    </> : pane === 'amazon' && amazon ? <MusicAmazon view={amazon} onView={setAmazon} />
+    : pane === 'folder' && folders.length ? <>
       <p className="mu-crumb">{['Browse', ...folders.map(f => f.title)].join(' › ')}</p>
       {folder?.genres.length ? <div className="mu-filters" role="group" aria-label="Genres"><button aria-pressed={folderGenre === null} onClick={() => { setFolderGenre(null); setFolderShown(FOLDER_STEP); }}>All</button>{folder.genres.map(g => <button key={g} aria-pressed={folderGenre === g} onClick={() => { setFolderGenre(g); setFolderShown(FOLDER_STEP); }}>{g}</button>)}</div> : null}
       {!folder ? <p role="status">Opening…</p> : folderEntries.length ? <EntryList entries={folderEntries.slice(0, folderShown)} pending={pending} openFolder={openFolder} openItem={item => open(item, true)} play={play} /> : <p>{folder.message ?? 'Nothing here yet.'}</p>}

@@ -45,7 +45,7 @@ export const wallOpens = (item: MusicItem): boolean => item.type === 'playlist' 
 
 /** Two letters for a tile with no picture. */
 export function wallInitials(title: string): string {
-  const words = title.replace(/[^\p{L}\p{N} ]/gu, ' ').split(' ').filter(Boolean);
+  const words = title.replace(/['’]/g, '').replace(/[^\p{L}\p{N} ]/gu, ' ').split(' ').filter(Boolean);
   if (!words.length) return '♪';
   return (words.length === 1 ? words[0]!.slice(0, 2) : words[0]!.charAt(0) + words[1]!.charAt(0)).toUpperCase();
 }
@@ -72,4 +72,42 @@ export function wallSearchGroups(sections: MusicSections): WallSearchGroup[] {
     { key: 'collections', title: 'Albums & playlists', items: [...sections.albums, ...sections.playlists] },
     { key: 'radio', title: 'Radio', items: sections.radio ?? [] },
   ];
+}
+
+// ---- Amazon Music played by Alexa (approved mockup var/mockup-music-amazon.html) ----
+
+/** Something Alexa is asked for: one of a parent's Amazon picks, or anything played that way before. */
+export const viaAlexa = (item: MusicItem): boolean => item.via === 'alexa' || item.id.startsWith('alexa://');
+
+/** What Alexa can be asked for from the catalogue: songs, albums and artists (Spotify's playlists and stations it can't find by name). */
+export const alexaCan = (item: MusicItem): boolean => item.type === 'track' || item.type === 'album' || item.type === 'artist';
+
+/** Search results inside Amazon Music: songs, artists and albums only. */
+export function alexaSearchGroups(sections: MusicSections): WallSearchGroup[] {
+  return [
+    { key: 'songs', title: 'Songs', items: sections.songs },
+    { key: 'collections', title: 'Albums', items: sections.albums },
+    { key: 'artists', title: 'Artists', items: sections.artists },
+  ];
+}
+
+/** A name as Alexa hears it, the way the server says it (server/modules/music/amazon.ts `spokenName`). */
+export function alexaSpoken(raw: string): string {
+  return [...raw.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').split(/\s[-–—]\s/)[0]!.replace(/&/g, ' and ').replace(/[’`]/g, "'")
+    .replace(/[^\p{L}\p{N}' .]/gu, ' ').replace(/\s+/g, ' ').trim()].slice(0, 80).join('').trim();
+}
+
+/** The sentence an Echo will hear, as the server builds it (`amazonSentence`), to show before it is sent. */
+export function alexaHears(item: MusicItem, shuffle = false): string {
+  const name = alexaSpoken(item.title);
+  const by = alexaSpoken(item.subtitle.split(',')[0] ?? '');
+  const verb = shuffle ? 'shuffle' : 'play';
+  if (item.id.startsWith('alexa://')) {
+    if (item.subtitle === 'Amazon station') return `play the ${name} station on Amazon Music`;
+    if (item.subtitle === 'Amazon genre') return `play ${name} music on Amazon Music`;
+    return `${verb} the playlist ${name} on Amazon Music`;
+  }
+  if (item.type === 'track') return by ? `play ${name} by ${by} on Amazon Music` : `play ${name} on Amazon Music`;
+  if (item.type === 'album') return by ? `${verb} the album ${name} by ${by} on Amazon Music` : `${verb} the album ${name} on Amazon Music`;
+  return `${verb} songs by ${name} on Amazon Music`;
 }

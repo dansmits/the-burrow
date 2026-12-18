@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { api, type WallMusicState } from '../../api.ts';
+import { api, type AmazonEcho, type WallMusicState } from '../../api.ts';
 import { useWallHold } from '../hold.ts';
 import { WALL_IDLE_MS } from '../views/auto-view.ts';
 import { wallPickRoom, wallShownRooms, wallVolumeStep, wallVolumeWords, type WallNowPlaying } from './music-live.ts';
@@ -128,6 +128,69 @@ export function MusicAsk({ question }: { question: WallMusicQuestion }) {
           <button type="button" className="wall-music-button" data-music="keep" onClick={question.keep}>Keep it</button>
           <button type="button" className="wall-music-button wall-music-button-go" data-music="replace" onClick={question.replace}>Replace</button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * PLAYS IN for Amazon Music (approved mockup var/mockup-music-amazon.html, frame 5): Alexa plays
+ * in one Echo at a time, so a tap picks that Echo and nothing else. The chosen one's volume is
+ * asked in words ("volume up"), since the Echo's own level can't be read. It closes by itself
+ * after the wall's idle wait.
+ */
+export function AlexaEchos({ echos, chosen, live, onChosen, onClose }: {
+  echos: AmazonEcho[];
+  chosen: string | null;
+  live: WallMusic;
+  onChosen: (echo: string) => void;
+  onClose: () => void;
+}) {
+  const [touched, setTouched] = useState(0);
+  useWallHold(true, 'music echos', touched);
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    const id = setTimeout(() => close.current(), WALL_IDLE_MS);
+    return () => clearTimeout(id);
+  }, [touched]);
+  return (
+    <div className="wall-music-sheet" data-music="echos" role="dialog" aria-modal="true" aria-label="Plays in, Amazon Music">
+      <button type="button" className="wall-music-backdrop" data-no-press="" aria-label="Close" onClick={onClose} />
+      <div className="wall-music-sheet-card wall-music-rooms-card" onPointerDown={() => setTouched((n) => n + 1)}>
+        <div className="wall-music-sheet-head">
+          <span className="wall-music-sheet-title">Plays in</span>
+          <button type="button" className="wall-music-button" data-music="close" onClick={onClose}>Done</button>
+        </div>
+        <p className="wall-music-sub">Amazon Music plays on one Echo at a time. Tap the Echo Alexa should play in.</p>
+        {echos.length ? (
+          <ul className="wall-music-rooms">
+            {echos.map((echo) => {
+              const picked = echo.id === chosen;
+              return (
+                <li key={echo.id} className="wall-music-room" data-music="echo" data-echo={echo.id} data-picked={picked ? 'true' : 'false'} data-unavailable="false">
+                  <button type="button" className="wall-music-room-pick" aria-pressed={picked} aria-label={`${echo.name}${picked ? ', chosen' : ''}`} onClick={() => onChosen(echo.id)}>
+                    <span className="wall-music-mark" aria-hidden="true">{picked ? '✓' : ''}</span>
+                    <span className="wall-music-room-words"><b>{echo.name}</b><em>Echo · Amazon Music</em></span>
+                  </button>
+                  {picked ? (
+                    <span className="wall-music-volume">
+                      <button type="button" className="wall-music-vol" aria-label={`${echo.name} quieter`} data-music="alexa-quieter" disabled={live.busy}
+                        onClick={() => live.ask(() => api.panelAlexaControl(echo.id, 'volume_down'))}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10.75h14v2.5H5z" /></svg></button>
+                      <span className="wall-music-level">Volume</span>
+                      <button type="button" className="wall-music-vol" aria-label={`${echo.name} louder`} data-music="alexa-louder" disabled={live.busy}
+                        onClick={() => live.ask(() => api.panelAlexaControl(echo.id, 'volume_up'))}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.75 5h2.5v5.75H19v2.5h-5.75V19h-2.5v-5.75H5v-2.5h5.75z" /></svg></button>
+                    </span>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        ) : <p className="wall-music-sub" role="status">Home Assistant has no Echos yet, so Alexa has nowhere to play.</p>}
+        <div className="wall-music-foot">
+          <span className="wall-music-note">Alexa won’t play one request in several rooms. Spotify, SiriusXM and the Library can still play in several.</span>
+        </div>
+        {live.problem ? <p className="wall-music-line" role="alert">{live.problem}</p> : null}
       </div>
     </div>
   );

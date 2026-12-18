@@ -9,8 +9,10 @@ import { playMusic, controlMusic, groupMusic, readQueue } from './commands.ts';
 import { boundedHABytes } from '../../ha.ts';
 import { sharedMusicHomeAssistant as sharedHomeAssistant } from '../../demo/index.ts';
 import { savedPlaylists, searchCatalogue, collectionTracks } from './catalogue.ts';
-import { musicPanelApi } from './wall.ts';
+import { musicPanelApi, wallHomeRoom } from './wall.ts';
 import { browseAllowed, openItem, readArt, readFolder } from './assistant.ts';
+import { addPick, alexaNow, amazonEchos, amazonOn, amazonPicks, amazonView, askAlexa, controlAlexa, homeEcho, offerAlexa, pickKind, pickName, removePick, setAmazonOn } from './amazon.ts';
+import { targetRoom } from './store.ts';
 
 export function musicPerson(ctx: Ctx): string {
   const id = ctx.actor.kind === 'user' ? ctx.actor.user.id : agentPerson(ctx.db, ctx.actor, ctx.url.searchParams.get('user'));
@@ -22,7 +24,8 @@ export const music: BurrowModule = {
   id: 'music', title: 'Music', nav: { label: 'Music', glyph: '♫', href: '/music', order: 61 }, migrations,
   routes: [
     { method: 'GET', path: '/search', scope: 'music:read', handler: async ctx => {
-      const { sections, message } = await searchCatalogue(musicPerson(ctx), ctx.url.searchParams.get('q') ?? '', ctx.req.signal); return { sections, message };
+      const { sections, message } = await searchCatalogue(musicPerson(ctx), ctx.url.searchParams.get('q') ?? '', ctx.req.signal);
+      offerAlexa(Object.values(sections).flat()); return { sections, message };
     } },
     { method: 'GET', path: '/collection', scope: 'music:read', handler: ctx => collectionTracks(musicPerson(ctx), ctx.url.searchParams.get('id') ?? '', ctx.url.searchParams.get('title') ?? '', ctx.req.signal) },
     { method: 'POST', path: '/control', scope: 'music:write', handler: async ctx => {
@@ -51,10 +54,54 @@ export const music: BurrowModule = {
       const user = musicPerson(ctx); return { favorites: personalItems(ctx.db, 'music_hearts', user), recents: personalItems(ctx.db, 'music_recents', user), ...await savedPlaylists(ctx.req.signal) };
     } },
     { method: 'GET', path: '/folder', scope: 'music:read', handler: async ctx => {
-      browseAllowed(musicPerson(ctx)); return readFolder(ctx.url.searchParams.get('path') ?? '', ctx.req.signal);
+      browseAllowed(musicPerson(ctx)); const folder = await readFolder(ctx.url.searchParams.get('path') ?? '', ctx.req.signal);
+      offerAlexa(folder.entries.flatMap(e => e.kind === 'item' ? [e.item] : [])); return folder;
     } },
     { method: 'GET', path: '/open', scope: 'music:read', handler: async ctx => {
-      browseAllowed(musicPerson(ctx)); return openItem(ctx.url.searchParams.get('id'), ctx.req.signal);
+      browseAllowed(musicPerson(ctx)); const opened = await openItem(ctx.url.searchParams.get('id'), ctx.req.signal);
+      offerAlexa([...opened.songs, ...opened.entries.flatMap(e => e.kind === 'item' ? [e.item] : [])]); return opened;
+    } },
+    // Amazon Music played by Alexa (amazon.ts): what the phone shows, asking an Echo, and its controls.
+    { method: 'GET', path: '/amazon', scope: 'music:read', handler: async ctx => {
+      const user = musicPerson(ctx); const room = targetRoom(ctx.db, user);
+      return amazonView(ctx.db, await sharedHomeAssistant(), room ? ROOM_NAMES[room] : undefined);
+    } },
+    { method: 'POST', path: '/amazon/play', scope: 'music:write', handler: async ctx => {
+      const user = musicPerson(ctx); const body = await ctx.body<{ item?: unknown; echo?: unknown; shuffle?: unknown }>();
+      const answer = await askAlexa(ctx.db, await sharedHomeAssistant(), user, body ?? {});
+      audit(ctx.db, ctx.actor, 'music.alexa.play', null, { ok: answer.ok, type: answer.ok ? answer.item.type : null });
+      return { ...answer, now: alexaNow() };
+    } },
+    { method: 'POST', path: '/amazon/control', scope: 'music:write', handler: async ctx => {
+      const user = musicPerson(ctx); const body = await ctx.body<unknown>();
+      const result = await controlAlexa(ctx.db, await sharedHomeAssistant(), user, body);
+      audit(ctx.db, ctx.actor, 'music.alexa.control', null, { action: (body as { action?: unknown })?.action ?? null, ok: result.ok }); return result;
+    } },
+    // A parent's Amazon Music settings (Settings › The House › Amazon Music).
+    { method: 'GET', path: '/amazon/keeper', scope: 'music:read', admin: true, handler: async ctx => {
+      keeperPerson(ctx.db, ctx.actor); const ha = await sharedHomeAssistant(); const echos = amazonEchos(ctx.db, ha);
+      return { on: amazonOn(ctx.db), connected: !!ha && ha.getSync().last_success !== null, picks: amazonPicks(ctx.db), echos, home: homeEcho(echos, ROOM_NAMES[wallHomeRoom()]) };
+    } },
+    { method: 'PUT', path: '/amazon/keeper', scope: 'music:write', admin: true, handler: async ctx => {
+      keeperPerson(ctx.db, ctx.actor); const body = await ctx.body<{ on?: unknown }>();
+      if (typeof body?.on !== 'boolean') throw badRequest('Turn Amazon Music on or off.');
+      setAmazonOn(ctx.db, body.on); audit(ctx.db, ctx.actor, 'music.amazon.on', null, { on: body.on }); return { ok: true };
+    } },
+    { method: 'POST', path: '/amazon/picks', scope: 'music:write', admin: true, handler: async ctx => {
+      keeperPerson(ctx.db, ctx.actor); const body = await ctx.body<{ name?: unknown; kind?: unknown }>();
+      const pick = addPick(ctx.db, pickName(body?.name), pickKind(body?.kind));
+      audit(ctx.db, ctx.actor, 'music.amazon.pick', null, { kind: pick.kind, added: true }); return pick;
+    } },
+    { method: 'DELETE', path: '/amazon/picks/:id', scope: 'music:write', admin: true, handler: ctx => {
+      keeperPerson(ctx.db, ctx.actor); const id = Number(ctx.params.id);
+      if (!Number.isSafeInteger(id) || id < 1 || !removePick(ctx.db, id)) throw badRequest('That one is no longer on the list.');
+      audit(ctx.db, ctx.actor, 'music.amazon.pick', null, { added: false }); return { ok: true };
+    } },
+    { method: 'POST', path: '/amazon/try', scope: 'music:write', admin: true, handler: async ctx => {
+      const parent = keeperPerson(ctx.db, ctx.actor); const body = await ctx.body<{ id?: unknown; echo?: unknown }>();
+      const ha = await sharedHomeAssistant(); const echo = body?.echo ?? homeEcho(amazonEchos(ctx.db, ha), ROOM_NAMES[wallHomeRoom()]);
+      const answer = await askAlexa(ctx.db, ha, parent, { item: { id: body?.id }, echo }, [], true);
+      audit(ctx.db, ctx.actor, 'music.amazon.try', null, { ok: answer.ok }); return answer;
     } },
     { method: 'GET', path: '/art', scope: 'music:read', handler: ctx => { musicPerson(ctx); return readArt(ctx.url.searchParams.get('id')); } },
     { method: 'GET', path: '/rooms', scope: 'music:read', handler: ctx => roomView(ctx.db, musicPerson(ctx)) },

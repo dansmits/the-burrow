@@ -11,6 +11,7 @@ import { panelArtwork } from '../../lib/music-identity.ts';
 import { controlMusic, groupMusic, playMusic } from './commands.ts';
 import { pairedMusicPlayers, roomState } from './state.ts';
 import { musicItem, ROOM_NAMES, roomId, type MusicItem } from './store.ts';
+import { amazonView, askAlexa, controlAlexa, offerAlexa } from './amazon.ts';
 
 /**
  * MUSIC ON THE KITCHEN WALL (run ISA burrow-wall-command-center F5, pass 2).
@@ -173,23 +174,28 @@ function chosenRooms(raw: unknown): string[] {
 
 export async function musicPanelApi(ctx: PanelApiCtx): Promise<Response | null> {
   if (ctx.method === 'GET' && ctx.subPath === '/state') {
-    return json({ ...await wallRooms(), lists: wallLists(ctx.db, await wallSavedLists()), home: wallHomeRoom(), recents: wallRecents(ctx.db).map(onWall) });
+    const amazon = amazonView(ctx.db, await sharedHomeAssistant(), ROOM_NAMES[wallHomeRoom()]);
+    return json({ ...await wallRooms(), lists: wallLists(ctx.db, await wallSavedLists()), home: wallHomeRoom(), recents: wallRecents(ctx.db).map(onWall),
+      amazon: { ...amazon, now: amazon.now ? { ...amazon.now, item: onWall(amazon.now.item) } : null } });
   }
 
   if (ctx.method === 'GET' && ctx.subPath === '/folder') {
     browseAllowed(WALL_BROWSER);
     const folder = await readFolder(new URL(ctx.req.url).searchParams.get('path') ?? '', ctx.req.signal);
+    offerAlexa(folder.entries.flatMap((e) => e.kind === 'item' ? [e.item] : []));
     return json({ ...folder, entries: folder.entries.map(entryOnWall) });
   }
 
   if (ctx.method === 'GET' && ctx.subPath === '/open') {
     browseAllowed(WALL_BROWSER);
     const opened = await openItem(new URL(ctx.req.url).searchParams.get('id'), ctx.req.signal);
+    offerAlexa([...opened.songs, ...opened.entries.flatMap((e) => e.kind === 'item' ? [e.item] : [])]);
     return json({ ...opened, songs: opened.songs.map(onWall), entries: opened.entries.map(entryOnWall) });
   }
 
   if (ctx.method === 'GET' && ctx.subPath === '/search') {
     const { sections, message } = await searchCatalogue(WALL_BROWSER, new URL(ctx.req.url).searchParams.get('q') ?? '', ctx.req.signal);
+    offerAlexa(Object.values(sections).flat());
     return json({ sections: Object.fromEntries(Object.entries(sections).map(([key, list]) => [key, list.map(onWall)])), message });
   }
 
@@ -228,6 +234,26 @@ export async function musicPanelApi(ctx: PanelApiCtx): Promise<Response | null> 
     if ('outcome' in result && (result.outcome === 'confirmed' || result.outcome === 'unknown')) rememberWallPlay(ctx.db, item);
     audit(ctx.db, WALL_ACTOR, 'music.panel.play', null, { rooms: rooms.length, type: item.type, outcome: outcomeOf(result) });
     return json(result);
+  }
+
+  // Amazon Music (amazon.ts): ask the chosen Echo for a pick, a found item or one in Jump back in.
+  if (ctx.method === 'POST' && ctx.subPath === '/alexa/play') {
+    const nets = wallNets() ?? '127.0.0.1,::1';
+    if (!inNets(ctx.ip || '127.0.0.1', nets)) throw notFound();
+    const body = await ctx.body<{ item?: unknown; echo?: unknown; shuffle?: unknown }>();
+    const answer = await askAlexa(ctx.db, await sharedHomeAssistant(), 'panel', body ?? {}, wallRecents(ctx.db));
+    if (answer.ok) rememberWallPlay(ctx.db, answer.item);
+    audit(ctx.db, WALL_ACTOR, 'music.panel.alexa.play', null, { ok: answer.ok, type: answer.ok ? answer.item.type : null });
+    return json(answer.ok ? { ...answer, item: onWall(answer.item) } : answer);
+  }
+
+  if (ctx.method === 'POST' && ctx.subPath === '/alexa/control') {
+    const nets = wallNets() ?? '127.0.0.1,::1';
+    if (!inNets(ctx.ip || '127.0.0.1', nets)) throw notFound();
+    const body = await ctx.body<unknown>();
+    const result = await controlAlexa(ctx.db, await sharedHomeAssistant(), 'panel', body);
+    audit(ctx.db, WALL_ACTOR, 'music.panel.alexa.control', null, { action: (body as { action?: unknown })?.action ?? null, ok: result.ok });
+    return json({ ...result, now: result.now ? { ...result.now, item: onWall(result.now.item) } : null });
   }
 
   if (ctx.method === 'POST' && ctx.subPath === '/group') {

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { api, type MusicEntry, type MusicFolder, type MusicItem, type MusicOpened, type MusicSections, type WallMusicList } from '../../api.ts';
+import { api, type AmazonView, type MusicEntry, type MusicFolder, type MusicItem, type MusicOpened, type MusicSections, type WallMusicList } from '../../api.ts';
 import { useWallHold } from '../hold.ts';
 import { Keyboard } from '../kit/Keyboard.tsx';
 import { WALL_IDLE_MS } from '../views/auto-view.ts';
 import {
   WALL_BROWSE_GROUP_ROWS, WALL_BROWSE_SONGS, WALL_BROWSE_TILES, WALL_SEARCH_WAIT_MS,
   wallGenreEntries, wallInitials, wallSourceOrder, wallKind, wallOpens, wallPage, wallQuickMatches, wallSearchGroups, wallSource, wallTileLine,
+  alexaCan, alexaHears, alexaSearchGroups, viaAlexa,
 } from './music-browse.ts';
 
 /**
@@ -20,6 +21,7 @@ import {
 
 type Level =
   | { kind: 'home' }
+  | { kind: 'amazon' }
   | { kind: 'folder'; path: string; title: string }
   | { kind: 'open'; item: MusicItem }
   | { kind: 'hearted' }
@@ -68,22 +70,23 @@ function Tile({ entry, busy, onFolder, onOpen, onPlay }: {
     );
   }
   const { item } = entry;
-  const opens = wallOpens(item);
+  const opens = wallOpens(item) && !item.id.startsWith('alexa://');
   return (
-    <div className="wb-tile" data-music="browse-item">
+    <div className="wb-tile" data-music="browse-item" data-alexa={viaAlexa(item) ? 'true' : undefined}>
       <button type="button" className="wb-tile-open" disabled={!opens && busy} onClick={() => opens ? onOpen(item) : onPlay(item)} aria-label={opens ? `Open ${item.title}` : `Play ${item.title}`}>
         <Art art={item.art} title={item.title} round={item.type === 'artist'} />
+        {viaAlexa(item) ? <span className="wb-tile-alexa">Alexa</span> : null}
         <span className="wb-t">{item.title}</span>
-        <span className="wb-s">{wallTileLine(item)}</span>
+        <span className="wb-s">{viaAlexa(item) && !item.id.startsWith('alexa://') ? `Amazon Music · ${wallKind(item).toLowerCase()}` : wallTileLine(item)}</span>
       </button>
       <button type="button" className="wb-tile-play" data-music="browse-play" aria-label={`Play ${item.title}`} disabled={busy} onClick={() => onPlay(item)}>{PLAY}</button>
     </div>
   );
 }
 
-function Row({ item, busy, number, onOpen, onPlay }: { item: MusicItem; busy: boolean; number?: number; onOpen: (item: MusicItem) => void; onPlay: (item: MusicItem) => void }) {
+function Row({ item, busy, number, alexa = false, onOpen, onPlay }: { item: MusicItem; busy: boolean; number?: number; alexa?: boolean; onOpen: (item: MusicItem) => void; onPlay: (item: MusicItem) => void }) {
   const opens = wallOpens(item);
-  const source = wallSource(item.id);
+  const source = alexa ? { key: 'alexa', name: 'Alexa' } : wallSource(item.id);
   return (
     <button type="button" className="wb-row" data-music={opens ? 'browse-row-open' : 'browse-row-play'} disabled={!opens && busy} onClick={() => opens ? onOpen(item) : onPlay(item)}>
       {number !== undefined ? <span className="wb-n">{number}</span> : null}
@@ -116,7 +119,7 @@ type Loaded =
   | { key: string; problem: string };
 const levelKey = (level: Level) => level.kind === 'folder' ? `folder:${level.path}` : level.kind === 'open' ? `open:${level.item.id}` : level.kind;
 
-export function MusicBrowse({ recents, lists = [], where, busy, problem, onPlay, onRooms, onClose }: {
+export function MusicBrowse({ recents, lists = [], where, busy, problem, onPlay, onRooms, onClose, amazon, echoName = '', onAskAlexa, onEchos }: {
   /** The wall's last five plays, newest first. */
   recents: MusicItem[];
   /** The family's hearted lists, hearted first, then saved playlists. */
@@ -128,6 +131,12 @@ export function MusicBrowse({ recents, lists = [], where, busy, problem, onPlay,
   onPlay: (item: MusicItem, shuffle: boolean) => void;
   onRooms: () => void;
   onClose: () => void;
+  /** Amazon Music played by Alexa (approved mockup var/mockup-music-amazon.html): the parent's picks and the Echos. */
+  amazon?: AmazonView;
+  /** The Echo Alexa plays in, in words. */
+  echoName?: string;
+  onAskAlexa?: (item: MusicItem, shuffle: boolean) => void;
+  onEchos?: () => void;
 }) {
   const [stack, setStack] = useState<Level[]>([{ kind: 'home' }]);
   const level = stack[stack.length - 1]!;
@@ -197,16 +206,26 @@ export function MusicBrowse({ recents, lists = [], where, busy, problem, onPlay,
   const back = () => { setStack((s) => s.length > 1 ? s.slice(0, -1) : s); setPage(0); setGenre(null); setChipPage(0); setLoaded(null); };
   const openFolder = (path: string, title: string) => go({ kind: 'folder', path, title });
   const openItem = (item: MusicItem) => go({ kind: 'open', item });
-  const play = (item: MusicItem, shuffle = false) => onPlay(item, shuffle);
+  // Inside Amazon Music everything is asked of Alexa; a pick or an earlier Alexa play is, wherever it shows.
+  const alexa = stack.some((l) => l.kind === 'amazon');
+  const play = (item: MusicItem, shuffle = false) => (alexa || viaAlexa(item)) && onAskAlexa ? onAskAlexa(item, shuffle) : onPlay(item, shuffle);
   const startSearch = () => { setQuery(''); setTyping(true); setSections(null); go({ kind: 'search' }); };
 
-  const crumbs = stack.slice(1).map((l) => l.kind === 'folder' ? l.title : l.kind === 'open' ? l.item.title : l.kind === 'hearted' ? 'Hearted' : query.trim() && !typing ? `Search › “${query.trim()}”` : 'Search');
+  const crumbs = stack.slice(1).map((l) => l.kind === 'folder' ? l.title : l.kind === 'open' ? l.item.title : l.kind === 'hearted' ? 'Hearted' : l.kind === 'amazon' ? 'Amazon Music' : query.trim() && !typing ? `Search › “${query.trim()}”` : 'Search');
   const ready = loaded && loaded.key === key ? loaded : null;
 
   let body: ReactNode;
   if (level.kind === 'home') {
     const sources = wallSourceOrder(root?.entries.filter((e): e is Extract<MusicEntry, { kind: 'folder' }> => e.kind === 'folder') ?? []).slice(0, 4);
-    const count = sources.length + (lists.length ? 1 : 0);
+    const amazonOn = !!amazon?.on && !!onAskAlexa;
+    const count = sources.length + (lists.length ? 1 : 0) + (amazonOn ? 1 : 0);
+    const amazonSource = amazonOn ? (
+      <button type="button" className="wb-src" data-music="browse-amazon" onClick={() => go({ kind: 'amazon' })}>
+        <span className="wb-logo" data-source="alexa" aria-hidden="true">a♪</span>
+        <span className="wb-src-words"><b>Amazon Music</b><small>Played by Alexa on an Echo</small></span>
+        <span className="wb-chev" aria-hidden="true">{CHEVRON}</span>
+      </button>
+    ) : null;
     const hearted = lists.length ? (
       <button type="button" className="wb-src" data-music="browse-hearted" onClick={() => go({ kind: 'hearted' })}>
         <span className="wb-logo" data-source="hearted" aria-hidden="true">♥</span>
@@ -224,6 +243,7 @@ export function MusicBrowse({ recents, lists = [], where, busy, problem, onPlay,
           : (
             <div className="wb-sources" data-count={count} style={{ gridTemplateColumns: `repeat(${count === 4 ? 2 : count > 4 ? 3 : Math.max(1, count)}, minmax(0, 1fr))` }}>
               {hearted}
+              {amazonSource}
               {sources.map((source) => {
                 const from = wallSource(source.path);
                 return (
@@ -242,6 +262,24 @@ export function MusicBrowse({ recents, lists = [], where, busy, problem, onPlay,
             {recents.slice(0, 5).map((item) => <Tile key={item.id} entry={{ kind: 'item', item, genres: [] }} busy={busy} onFolder={openFolder} onOpen={openItem} onPlay={play} />)}
           </div>
         ) : <p className="wb-note">What you play from the wall shows here, so it is one tap to play again.</p>}
+      </>
+    );
+  } else if (level.kind === 'amazon') {
+    const picks = amazon?.picks ?? [];
+    const { shown, page: at, pages } = wallPage(picks, page, WALL_BROWSE_TILES);
+    body = (
+      <>
+        <button type="button" className="wb-searchbar" data-music="browse-search" onClick={startSearch}>{SEARCH}<span>Find a song, album or artist for Alexa to play</span></button>
+        <div className="wb-colhead">Our Amazon playlists &amp; stations <em>▶ asks Alexa</em></div>
+        {!amazon?.echos.length ? <Problem title="No Echos yet" words="Home Assistant has no Echos, so Alexa has nowhere to play. A parent can check Home Assistant's Alexa Devices integration." />
+          : picks.length ? (
+            <>
+              <div className="wb-tiles">
+                {shown.map((item) => <Tile key={item.id} entry={{ kind: 'item', item, genres: [] }} busy={busy} onFolder={openFolder} onOpen={(i) => play(i)} onPlay={play} />)}
+              </div>
+              <Pager page={at} pages={pages} words={`Page ${at + 1} of ${pages}`} onPage={setPage} />
+            </>
+          ) : <Problem title="No Amazon playlists yet" words="A parent adds the ones the family plays in Settings › The House › Amazon Music, by the name the Amazon Music app shows. Until then, search above and Alexa will find it." />}
       </>
     );
   } else if (level.kind === 'hearted') {
@@ -294,9 +332,10 @@ export function MusicBrowse({ recents, lists = [], where, busy, problem, onPlay,
           <Art art={item.art} title={item.title} round={item.type === 'artist'} />
           <div className="wb-hero-words">
             <h2>{item.title}</h2>
-            <p>{[wallSource(item.id).key === 'library' ? null : wallSource(item.id).name, wallKind(item), opened ? count : null, item.subtitle || null].filter(Boolean).join(' · ')}</p>
+            <p>{[alexa ? 'Amazon Music' : wallSource(item.id).key === 'library' ? null : wallSource(item.id).name, wallKind(item), opened ? count : null, item.subtitle || null].filter(Boolean).join(' · ')}</p>
+            {alexa ? <p className="wb-says" data-music="alexa-hears"><span className="wb-who">Alexa hears</span><q>{alexaHears(item)}</q></p> : null}
             <div className="wb-acts">
-              <button type="button" className="wb-btn wb-primary" data-music="browse-play-all" disabled={busy} onClick={() => play(item)}>{PLAY}Play</button>
+              <button type="button" className="wb-btn wb-primary" data-music="browse-play-all" disabled={busy} onClick={() => play(item)}>{PLAY}{alexa ? 'Ask Alexa' : 'Play'}</button>
               <button type="button" className="wb-btn" data-music="browse-shuffle" disabled={busy} onClick={() => play(item, true)}>{SHUFFLE}Shuffle</button>
             </div>
           </div>
@@ -307,7 +346,7 @@ export function MusicBrowse({ recents, lists = [], where, busy, problem, onPlay,
           : (
             <>
               <div className="wb-rows">
-                {shown.map((song, i) => <Row key={`${song.id}-${i}`} item={song} busy={busy} number={item.type === 'artist' ? undefined : at * WALL_BROWSE_SONGS + i + 1} onOpen={openItem} onPlay={play} />)}
+                {shown.map((song, i) => <Row key={`${song.id}-${i}`} item={song} busy={busy} alexa={alexa} number={item.type === 'artist' ? undefined : at * WALL_BROWSE_SONGS + i + 1} onOpen={openItem} onPlay={play} />)}
               </div>
               <Pager page={at} pages={pages} onPage={setPage}
                 words={`${item.type === 'artist' ? 'Albums' : 'Songs'} ${at * WALL_BROWSE_SONGS + 1}–${at * WALL_BROWSE_SONGS + shown.length} of ${list.length}`} />
@@ -320,7 +359,7 @@ export function MusicBrowse({ recents, lists = [], where, busy, problem, onPlay,
     const searchbar = (
       <div className="wb-searchbar" data-typing={typing ? 'true' : 'false'}>
         {SEARCH}
-        <span className="wb-typed">{query || <em>Type a song, artist or station</em>}{typing ? <i className="wb-caret" aria-hidden="true" /> : null}</span>
+        <span className="wb-typed">{query || <em>{alexa ? 'Type a song, album or artist for Alexa' : 'Type a song, artist or station'}</em>}{typing ? <i className="wb-caret" aria-hidden="true" /> : null}</span>
         {typing ? (
           <>
             <button type="button" className="wb-btn wb-quiet" disabled={!query} onClick={() => setQuery('')}>Clear</button>
@@ -330,19 +369,19 @@ export function MusicBrowse({ recents, lists = [], where, busy, problem, onPlay,
       </div>
     );
     if (typing) {
-      const quick = wallQuickMatches(sections);
+      const quick = alexa ? wallQuickMatches(sections ? { ...sections, playlists: [], radio: [] } : null).filter(alexaCan) : wallQuickMatches(sections);
       body = (
         <>
           {searchbar}
           <div className="wb-quick" aria-live="polite">
-            {quick.length ? quick.map((item) => <Row key={item.id} item={item} busy={busy} onOpen={(i) => { setTyping(false); openItem(i); }} onPlay={play} />)
+            {quick.length ? quick.map((item) => <Row key={item.id} item={item} busy={busy} alexa={alexa} onOpen={(i) => { setTyping(false); openItem(i); }} onPlay={play} />)
               : <p className="wb-note">{searchProblem || (searching ? 'Searching…' : words.length >= 2 && sections ? 'Nothing found yet. Keep typing.' : 'Top matches show here as you type.')}</p>}
           </div>
           <div className="wb-keys"><Keyboard value={query} onChange={setQuery} max={60} label="Keyboard for music search" /></div>
         </>
       );
     } else {
-      const groups = sections ? wallSearchGroups(sections) : [];
+      const groups = sections ? (alexa ? alexaSearchGroups(sections) : wallSearchGroups(sections)) : [];
       body = (
         <>
           {searchbar}
@@ -350,13 +389,13 @@ export function MusicBrowse({ recents, lists = [], where, busy, problem, onPlay,
             : searchProblem ? <Problem title="Search isn't answering" words={searchProblem} />
             : !groups.some((g) => g.items.length) ? <Problem title={`Nothing found for “${words}”`} words="Check the spelling, or try an artist or station name." />
             : (
-              <div className="wb-groups">
+              <div className="wb-groups" data-alexa={alexa ? 'true' : undefined}>
                 {groups.map((group) => {
                   const { shown, page: at, pages } = wallPage(group.items, groupPages[group.key] ?? 0, WALL_BROWSE_GROUP_ROWS);
                   return (
                     <div key={group.key} className="wb-group" data-music="browse-group">
                       <div className="wb-colhead">{group.title}</div>
-                      {shown.length ? shown.map((item) => <Row key={item.id} item={item} busy={busy} onOpen={openItem} onPlay={play} />)
+                      {shown.length ? shown.map((item) => <Row key={item.id} item={item} busy={busy} alexa={alexa} onOpen={openItem} onPlay={play} />)
                         : <p className="wb-note">None found.</p>}
                       {Array.from({ length: Math.max(0, WALL_BROWSE_GROUP_ROWS - shown.length) }, (_, i) => <span key={`gap-${i}`} className="wb-row-gap" aria-hidden="true" />)}
                       {pages > 1 ? <button type="button" className="wb-btn wb-quiet wb-more" onClick={() => setGroupPages({ ...groupPages, [group.key]: (at + 1) % pages })}>{at === pages - 1 ? 'Back to the top' : 'More ›'}</button> : <span className="wb-more" aria-hidden="true" />}
@@ -379,8 +418,9 @@ export function MusicBrowse({ recents, lists = [], where, busy, problem, onPlay,
           <span className="wb-crumbs">
             {stack.length > 1 ? <>Browse{crumbs.map((c, i) => <span key={i}><i> › </i>{i === crumbs.length - 1 ? <b>{c}</b> : c}</span>)}</> : null}
           </span>
-          {level.kind !== 'home' && level.kind !== 'search' ? <button type="button" className="wb-btn wb-quiet wb-round" aria-label="Search" onClick={startSearch}>{SEARCH}</button> : null}
-          <button type="button" className="wb-btn wb-where" data-music="browse-rooms" onClick={onRooms}><em>Plays in</em>{where}</button>
+          {level.kind !== 'home' && level.kind !== 'search' && level.kind !== 'amazon' ? <button type="button" className="wb-btn wb-quiet wb-round" aria-label="Search" onClick={startSearch}>{SEARCH}</button> : null}
+          {alexa ? <button type="button" className="wb-btn wb-where" data-music="browse-echos" onClick={onEchos}><em>Plays in</em>{echoName || 'Choose an Echo'}</button>
+            : <button type="button" className="wb-btn wb-where" data-music="browse-rooms" onClick={onRooms}><em>Plays in</em>{where}</button>}
           <button type="button" className="wb-btn" data-music="browse-done" onClick={onClose}>Done</button>
         </div>
         <div className="wb-body">{body}</div>

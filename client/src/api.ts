@@ -1829,7 +1829,18 @@ export type GringottsWidget = {
   diff_dollars: number | null;
 };
 
-export type MusicItem = { id: string; type: 'track' | 'album' | 'artist' | 'playlist' | 'radio'; title: string; subtitle: string; art: string | null };
+/** `via: 'alexa'`: asked of an Echo on Amazon Music, not played through Music Assistant. */
+export type MusicItem = { id: string; type: 'track' | 'album' | 'artist' | 'playlist' | 'radio'; title: string; subtitle: string; art: string | null; via?: 'alexa' };
+/** Amazon Music played by Alexa (server/modules/music/amazon.ts). */
+export type AmazonEcho = { id: string; name: string };
+export type AlexaNow = { echo: string; echo_name: string; item: MusicItem; paused: boolean; at: string };
+export type AmazonView = { on: boolean; connected: boolean; echos: AmazonEcho[]; home: string | null; picks: MusicItem[]; now: AlexaNow | null };
+export type AlexaAnswer = { ok: true; item: MusicItem; echo: string; echo_name: string; sentence: string; now?: AlexaNow | null } | { ok: false; message: string };
+export type AlexaControl = 'pause' | 'resume' | 'next' | 'previous' | 'volume_up' | 'volume_down' | 'stop';
+export type AmazonKind = 'playlist' | 'station' | 'genre';
+/** A parent's pick as Browse names it (amazon.ts `pickItem`). */
+export const amazonPickId = (pick: { id: number; kind: AmazonKind }) => `alexa://${pick.kind === 'playlist' ? 'playlist' : 'radio'}/${pick.id}`;
+export type AmazonKeeper = { on: boolean; connected: boolean; picks: { id: number; name: string; kind: AmazonKind }[]; echos: AmazonEcho[]; home: string | null };
 /** One thing in a Music Assistant Browse folder: a folder to open, or something to play or open. */
 export type MusicEntry =
   | { kind: 'folder'; path: string; title: string; subtitle: string; art: string | null }
@@ -2009,7 +2020,7 @@ export type WallMusicRoom = {
 };
 export type WallMusicList = { id: string; type: 'playlist' | 'album'; title: string; subtitle: string };
 /** `recents`: the wall's last five plays, Browse's "Jump back in" (absent from a server before Browse). */
-export type WallMusicState = { connected: boolean; rooms: WallMusicRoom[]; lists: WallMusicList[]; home: string; recents?: MusicItem[] };
+export type WallMusicState = { connected: boolean; rooms: WallMusicRoom[]; lists: WallMusicList[]; home: string; recents?: MusicItem[]; amazon?: AmazonView };
 export type WallMusicAction = 'play' | 'pause' | 'next' | 'back' | 'volume';
 /** What a wall music command answers: confirmed, sent but unconfirmed, refused for a moment, or a question first. */
 export type WallMusicResult =
@@ -2259,6 +2270,14 @@ export const api = {
   musicHeart: (item: MusicItem, saved: boolean) => musicCall<{ favorites: MusicItem[] }>('/api/m/music/favorites', { method: 'POST', body: JSON.stringify({ item, saved }) }),
   musicKeeper: () => musicCall<{ people: { id: string; name: string; room: string | null }[]; rooms: Record<string, string> }>('/api/m/music/keeper'),
   musicHomeSpeaker: (user_id: string, room: string) => musicCall<{ ok: true }>('/api/m/music/home-speaker', { method: 'POST', body: JSON.stringify({ user_id, room }) }),
+  amazonView: (signal?: AbortSignal) => musicCall<AmazonView>('/api/m/music/amazon', { signal }),
+  amazonPlay: (item: MusicItem, echo: string, shuffle = false) => musicCall<AlexaAnswer>('/api/m/music/amazon/play', { method: 'POST', body: JSON.stringify({ item: { id: item.id }, echo, shuffle }) }),
+  amazonControl: (echo: string, action: AlexaControl) => musicCall<{ ok: boolean; message: string; now: AlexaNow | null }>('/api/m/music/amazon/control', { method: 'POST', body: JSON.stringify({ echo, action }) }),
+  amazonKeeper: () => call<AmazonKeeper>('/api/m/music/amazon/keeper'),
+  amazonSetOn: (on: boolean) => call<{ ok: true }>('/api/m/music/amazon/keeper', { method: 'PUT', body: JSON.stringify({ on }) }),
+  amazonAddPick: (name: string, kind: AmazonKind) => call<{ id: number; name: string; kind: AmazonKind }>('/api/m/music/amazon/picks', { method: 'POST', body: JSON.stringify({ name, kind }) }),
+  amazonRemovePick: (id: number) => call<{ ok: true }>(`/api/m/music/amazon/picks/${id}`, { method: 'DELETE' }),
+  amazonTry: (pick: AmazonKeeper['picks'][number], echo?: string) => call<AlexaAnswer>('/api/m/music/amazon/try', { method: 'POST', body: JSON.stringify({ id: amazonPickId(pick), echo }) }),
   videoShelf: (owner?: string) => call<{ videos: VideoSummary[] }>(
     '/api/m/videos/shelf' + (owner ? `?owner=${encodeURIComponent(owner)}` : ''),
   ),
@@ -2956,6 +2975,10 @@ export const api = {
   panelMusicFolder: (path: string, signal?: AbortSignal) => call<MusicFolder>(`/api/panel/m/music/folder?path=${encodeURIComponent(path)}`, { signal }),
   panelMusicOpen: (id: string, signal?: AbortSignal) => call<MusicOpened>(`/api/panel/m/music/open?id=${encodeURIComponent(id)}`, { signal }),
   panelMusicSearch: (query: string, signal?: AbortSignal) => call<{ sections: MusicSections; message: string | null }>(`/api/panel/m/music/search?q=${encodeURIComponent(query)}`, { signal }),
+  panelAlexaPlay: (item: MusicItem, echo: string, shuffle = false) =>
+    call<AlexaAnswer>('/api/panel/m/music/alexa/play', { method: 'POST', body: JSON.stringify({ item: { id: item.id }, echo, shuffle }) }),
+  panelAlexaControl: (echo: string, action: AlexaControl) =>
+    call<{ ok: boolean; message: string; now: AlexaNow | null }>('/api/panel/m/music/alexa/control', { method: 'POST', body: JSON.stringify({ echo, action }) }),
   panelMusicGroup: (room: string, rooms: string[], confirmation?: string) =>
     call<WallMusicResult>('/api/panel/m/music/group', { method: 'POST', body: JSON.stringify({ room, rooms, confirmation }) }),
   panel: () =>

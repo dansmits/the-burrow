@@ -19,6 +19,10 @@ export type WallMusic = {
    * instead of shown as unknown at once: most speakers start a moment after the server stops waiting.
    */
   run: (command: (confirmation?: string) => Promise<WallMusicResult>, play?: boolean) => void;
+  /** An Echo being asked for Amazon Music: the words the card shows meanwhile ("Asking Alexa in Kitchen…"). */
+  asking: string;
+  /** Ask an Echo (Amazon Music, server/modules/music/amazon.ts); a refusal becomes the card's line. */
+  ask: (command: () => Promise<{ ok: boolean; message?: string }>, words?: string) => void;
 };
 
 /**
@@ -33,6 +37,7 @@ export function useWallMusic(): WallMusic {
   const [problem, setProblem] = useState('');
   const [question, setQuestion] = useState<WallMusicQuestion | null>(null);
   const [starting, setStarting] = useState(false);
+  const [asking, setAsking] = useState('');
   const latest = useRef<WallMusicState | null>(null);
   // A play the server sent but could not confirm, with the line to show if it never starts.
   // `shown`: the line is already on the card (a speaker error), and is taken back if the room starts after all.
@@ -120,5 +125,27 @@ export function useWallMusic(): WallMusic {
     void send();
   }, [read]);
 
-  return { state, busy, problem, question, starting, run };
+  const ask = useCallback((command: () => Promise<{ ok: boolean; message?: string }>, words = '') => {
+    void (async () => {
+      setBusy(true);
+      setProblem('');
+      setQuestion(null);
+      setAsking(words);
+      try {
+        const result = await command();
+        if (alive.current && !result.ok) setProblem(result.message || 'The Echo did not answer. Try again.');
+      } catch (error) {
+        if (alive.current) setProblem(error instanceof Error && error.message ? error.message : 'The Echo did not answer. Try again.');
+      } finally {
+        settledAt.current = ++count.current;
+        if (alive.current) {
+          setBusy(false);
+          setAsking('');
+          void read();
+        }
+      }
+    })();
+  }, [read]);
+
+  return { state, busy, problem, question, starting, run, asking, ask };
 }
