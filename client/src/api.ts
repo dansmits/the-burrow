@@ -1421,10 +1421,17 @@ export type GroceryPanelItem = {
 };
 /** One thing on one of the family's own lists (approved mockup lists v1). */
 export type ListItemView = { id: string; name: string; done: boolean };
-/** One of the family's own lists: its mark, its items, and how many are open and checked. */
-export type ListView = { id: string; name: string; mark: string; open: number; done: number; used_at: string; items: ListItemView[] };
+/**
+ * One of the family's own lists: its mark, its items, and how many are open and checked. `owner` is who
+ * else keeps it ('Alexa' for a list synced with an Alexa list), or null: an owned list is renamed and
+ * deleted in its owner's app, never at the wall or on a phone.
+ */
+export type ListView = {
+  id: string; name: string; mark: string; open: number; done: number; used_at: string; items: ListItemView[]; owner: string | null;
+};
 /** Every list on a phone; the wall's most recently used, and how many more the phones hold (`hidden`). */
-export type ListsState = { lists: ListView[]; hidden: number; marks: string[] };
+/** `groceries_owner`: who else keeps the Groceries ('Alexa' while they're synced with an Alexa list), or null. */
+export type ListsState = { lists: ListView[]; hidden: number; marks: string[]; groceries_owner: string | null };
 /** One day's dinner, one line (run ISA wall-kit F10, ISC-91 to ISC-93). */
 export type GroceryDinner = { day: string; dish: string; cook?: DinnerCook | null };
 export type GroceryPanelBlock = {

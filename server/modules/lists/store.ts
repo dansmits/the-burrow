@@ -22,10 +22,45 @@ export const WALL_LISTS = 6;
 export const LIST_MARKS = ['📝', '🧳', '🔨', '🎁', '🎒', '🏕', '🎂', '🏠', '🧹', '🐶', '🚗', '⭐'] as const;
 
 export type ListItem = { id: string; name: string; done: boolean };
-export type ListView = { id: string; name: string; mark: string; open: number; done: number; used_at: string; items: ListItem[] };
-export type ListsState = { lists: ListView[]; hidden: number; marks: readonly string[] };
+/**
+ * `owner` names who keeps the list when it is not only the Burrow's: 'Alexa'
+ * for a list synced with an Alexa list (server/modules/alexa). Such a list is
+ * renamed and deleted where it lives, never here; its items are the family's
+ * to add to and check off like any other.
+ */
+export type ListView = {
+  id: string; name: string; mark: string; open: number; done: number; used_at: string; items: ListItem[]; owner: string | null;
+};
+/** `groceries_owner` is who else keeps the Groceries ('Alexa' while they're synced with an Alexa list), or null. */
+export type ListsState = { lists: ListView[]; hidden: number; marks: readonly string[]; groceries_owner: string | null };
 
 export type Recorder = (action: string, target: string, meta?: { [key: string]: unknown }) => void;
+
+/**
+ * Who keeps a list besides the house. Another module registers a reader here
+ * (Alexa lists does, at import) and the lists it names are shown with their
+ * owner and refused a rename or delete. Deleting that module's registry line
+ * takes its reader with it, so this module never imports it.
+ */
+export type ListOwners = (db: DB) => ReadonlyMap<string, string>;
+/** The key an owner reader uses for the Groceries (grocery module), which are no list of this module's. */
+export const GROCERIES_OWNED = 'groceries';
+const listOwnerReaders: ListOwners[] = [];
+
+export function registerListOwners(reader: ListOwners): void {
+  if (!listOwnerReaders.includes(reader)) listOwnerReaders.push(reader);
+}
+
+function listOwners(db: DB): Map<string, string> {
+  const owners = new Map<string, string>();
+  for (const read of listOwnerReaders) for (const [id, owner] of read(db)) if (!owners.has(id)) owners.set(id, owner);
+  return owners;
+}
+
+function refuseOwned(db: DB, id: string, what: string): void {
+  const owner = listOwners(db).get(id);
+  if (owner) throw badRequest(`this is ${owner}'s list: ${what} it in the ${owner} app`);
+}
 
 /** A name folded for matching: lower case, spaces collapsed. */
 export function fold(name: string): string {
@@ -62,22 +97,26 @@ export function readLists(db: DB): ListView[] {
     list.push({ id: item.id, name: item.name, done: item.done_at !== null });
     byList.set(item.list_id, list);
   }
+  const owners = listOwners(db);
   return lists.map((list) => {
     const own = byList.get(list.id) ?? [];
     const done = own.filter((item) => item.done).length;
-    return { ...list, open: own.length - done, done, items: own };
+    return { ...list, open: own.length - done, done, items: own, owner: owners.get(list.id) ?? null };
   });
 }
 
 /** The phones' state: every list. */
 export function listsState(db: DB): ListsState {
-  return { lists: readLists(db), hidden: 0, marks: LIST_MARKS };
+  return { lists: readLists(db), hidden: 0, marks: LIST_MARKS, groceries_owner: listOwners(db).get(GROCERIES_OWNED) ?? null };
 }
 
 /** The wall's state: the most recently used lists, and how many more the phones hold. */
 export function wallListsState(db: DB): ListsState {
   const lists = readLists(db);
-  return { lists: lists.slice(0, WALL_LISTS), hidden: Math.max(0, lists.length - WALL_LISTS), marks: LIST_MARKS };
+  return {
+    lists: lists.slice(0, WALL_LISTS), hidden: Math.max(0, lists.length - WALL_LISTS), marks: LIST_MARKS,
+    groceries_owner: listOwners(db).get(GROCERIES_OWNED) ?? null,
+  };
 }
 
 function listRow(db: DB, id: string): ListRow {
@@ -119,6 +158,7 @@ export function changeList(db: DB, id: string, body: { name?: unknown; mark?: un
   if (name === undefined && mark === undefined) throw badRequest('a new name or mark is required');
   db.transaction(() => {
     const row = listRow(db, id);
+    if (name !== undefined && name !== row.name) refuseOwned(db, id, 'rename');
     if (name !== undefined && nameTaken(db, fold(name), id)) throw badRequest(`there is already a list called ${name}`);
     db.query('UPDATE lists_lists SET name = ?, norm_name = ?, mark = ?, used_at = ? WHERE id = ?')
       .run(name ?? row.name, fold(name ?? row.name), mark ?? row.mark, now(), id);
@@ -130,6 +170,7 @@ export function changeList(db: DB, id: string, body: { name?: unknown; mark?: un
 export function deleteList(db: DB, id: string, record: Recorder): void {
   db.transaction(() => {
     listRow(db, id);
+    refuseOwned(db, id, 'delete');
     db.query('DELETE FROM lists_items WHERE list_id = ?').run(id);
     db.query('DELETE FROM lists_lists WHERE id = ?').run(id);
     record('lists.list.delete', id);
@@ -193,5 +234,28 @@ export function uncheckAll(db: DB, listId: string, record: Recorder): void {
     db.query('UPDATE lists_items SET done_at = NULL WHERE list_id = ?').run(listId);
     touch(db, listId);
     record('lists.list.uncheck', listId);
+  }).immediate();
+}
+
+/** Takes one item off its list (Alexa lists: an item deleted in the Alexa app). */
+export function removeItem(db: DB, itemId: string, record: Recorder): void {
+  db.transaction(() => {
+    const item = db.query<{ list_id: string }, [string]>('SELECT list_id FROM lists_items WHERE id = ?').get(itemId);
+    if (!item) throw notFound('no such item');
+    db.query('DELETE FROM lists_items WHERE id = ?').run(itemId);
+    touch(db, item.list_id);
+    record('lists.item.remove', itemId, { list: item.list_id });
+  }).immediate();
+}
+
+/** Renames one item (Alexa lists: an item renamed in the Alexa app). */
+export function renameItem(db: DB, itemId: string, value: unknown, record: Recorder): void {
+  const name = itemName(value);
+  db.transaction(() => {
+    const item = db.query<{ list_id: string }, [string]>('SELECT list_id FROM lists_items WHERE id = ?').get(itemId);
+    if (!item) throw notFound('no such item');
+    db.query('UPDATE lists_items SET name = ?, norm_name = ? WHERE id = ?').run(name, fold(name), itemId);
+    touch(db, item.list_id);
+    record('lists.item.rename', itemId, { list: item.list_id });
   }).immediate();
 }

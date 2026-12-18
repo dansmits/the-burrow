@@ -2,7 +2,8 @@
  * The phones' Lists page (approved mockup var/mockup-lists.html v1, Dan
  * 2026-12-16): the same family lists the kitchen wall's LISTS sheet holds,
  * every one of them (the wall shows the six most recently used). Make a list,
- * add to it, check things off, clear what is checked, rename or delete it.
+ * add to it, check things off, clear what is checked, rename or delete it. A list kept with
+ * Alexa (server/modules/alexa) says so, and is renamed or deleted in the Alexa app instead.
  * Groceries keep their own page; this is the family's other lists.
  */
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -71,7 +72,7 @@ export function Lists() {
         <nav className="lists-picker" aria-label="The lists">
           {state.lists.map((entry) => (
             <button key={entry.id} type="button" className="lists-chip" aria-pressed={entry.id === list?.id} onClick={() => setChosen(entry.id)}>
-              <span aria-hidden="true">{entry.mark}</span> {entry.name} <small>{entry.open || (entry.done ? '✓' : '')}</small>
+              <span aria-hidden="true">{entry.mark}</span> {entry.name}{entry.owner ? <span className="lists-by"> · {entry.owner}</span> : null} <small>{entry.open || (entry.done ? '✓' : '')}</small>
             </button>
           ))}
         </nav>
@@ -144,8 +145,14 @@ function ListCard({ list, marks, busy, send }: {
             <select aria-label="Its mark" value={list.mark} disabled={busy} onChange={(event) => { const mark = event.currentTarget.value; void send(() => api.listsChange(list.id, { mark })); }}>
               {marks.map((entry) => <option key={entry} value={entry}>{entry}</option>)}
             </select>
-            <button type="button" className="lists-link" disabled={busy} onClick={() => setRenaming(list.name)}>Rename</button>
-            <button type="button" className="lists-link" disabled={busy} onClick={remove}>Delete</button>
+            {list.owner ? (
+              <p className="lists-owned">{list.owner}’s list: rename or delete it in the {list.owner} app.</p>
+            ) : (
+              <>
+                <button type="button" className="lists-link" disabled={busy} onClick={() => setRenaming(list.name)}>Rename</button>
+                <button type="button" className="lists-link" disabled={busy} onClick={remove}>Delete</button>
+              </>
+            )}
           </>
         ) : (
           <form className="lists-rename" onSubmit={(event) => void rename(event)}>

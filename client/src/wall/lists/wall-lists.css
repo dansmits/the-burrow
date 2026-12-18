@@ -68,6 +68,11 @@
   background: var(--surface); border: 2px solid var(--line);
 }
 .wall-lists-tab-name { flex: 1; min-width: 0; overflow: clip; text-overflow: ellipsis; }
+/* Alexa's lists (approved mockup var/mockup-alexa-lists.html): the keeper's name under the list's. */
+.wall-lists-tab-words { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; line-height: 1.1; }
+.wall-lists-tab-words .wall-lists-tab-name { flex: none; }
+.wall-lists-tab-by { font-size: 20px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--gold-ink); }
+.wall-lists-by { font-weight: 700; letter-spacing: .06em; color: var(--gold-ink); }
 .wall-lists-tab-count { flex: none; font-size: 22px; color: var(--ink-2); }
 .wall-lists-tab[aria-current="true"] .wall-lists-tab-count { color: var(--accent-ink); font-weight: 700; }
 .wall-lists-tab[data-new="true"] { border-style: dashed; background: none; color: var(--ink-2); }
@@ -123,6 +128,11 @@
 /* A list's menu: rename, its mark, delete. */
 .wall-lists-menu { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
 .wall-lists-label { margin: 14px 0 0; font-size: 21px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: var(--gold-ink); }
+.wall-lists-say {
+  max-width: 1000px; margin: 0; padding: 22px 28px; border: 2px dashed var(--line-soft); border-radius: 16px;
+  font-size: 26px; line-height: 1.4; color: var(--ink-2);
+}
+.wall-lists-say b { color: var(--ink); }
 .wall-lists-label > span { margin-left: 14px; font-size: 20px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--ink-2); }
 
 /* The keyboard screens: the field, a row of chips, the marks, then the keyboard. */

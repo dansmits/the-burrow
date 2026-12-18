@@ -336,6 +336,7 @@ function scopeOptions() {
   labels.set('owlery:keeper', "Note board · bring back a cleared note (acts for a Keeper)");
   labels.set('grocery:keeper', "Groceries · parent controls (acts for a Keeper)");
   labels.set('lists:keeper', "Lists · parent controls (acts for a Keeper)");
+  labels.set('alexa:keeper', "Alexa lists · parent controls (acts for a Keeper)");
   labels.set('calendar:keeper', "Calendar · parent controls (acts for a Keeper)");
   labels.set('music:keeper', "Music · home speakers (acts for a Keeper)");
   labels.set('pensieve:keeper', "Photos · who is who in the photos (acts for a Keeper)");

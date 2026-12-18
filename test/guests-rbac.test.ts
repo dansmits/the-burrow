@@ -49,6 +49,7 @@ const MEMBER_WIDGETS = {
   tasks: { day: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), current_part: expect.stringMatching(/^(morning|afternoon|evening)$/), user_id: userId('Nora'), read_aloud: false, items: expect.any(Array) },
   grocery: { needs: 0 },
   lists: { lists: 0, open: 0 },
+  alexa: { quiet: true },
   calendar: {
     date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
     events: [],

@@ -1,0 +1,13 @@
+/* Settings › The House › Alexa lists (approved mockup var/mockup-alexa-settings.html). The cards paint their own paper, so the --ink scale inside them. */
+.alexa-on { display: flex; align-items: center; gap: 14px; }
+.alexa-on b { flex: 1; min-width: 0; font-size: 24px; line-height: 1.2; color: var(--ink); }
+.alexa-when { margin: 10px 0 0; font-size: 20px; font-style: italic; color: var(--ink-2); }
+.alexa-trouble { margin: 10px 0 0; font-size: 20px; line-height: 1.3; font-weight: 600; color: var(--accent-ink); }
+.alexa-list { list-style: none; margin: 0; padding: 0; }
+.alexa-row { display: flex; align-items: center; gap: 10px; min-height: 64px; border-top: 1.5px solid var(--surface-3); font-size: 20px; color: var(--ink); }
+.alexa-row:first-child { border-top: 0; }
+.alexa-row b { flex: 1; min-width: 0; font-size: 22px; overflow-wrap: anywhere; }
+.alexa-row span { flex: none; max-width: 55%; text-align: right; line-height: 1.25; color: var(--ink-2); }
+.alexa-row em { display: block; font-style: normal; font-weight: 600; color: var(--gold-ink); }
+/* On the ground, so the --on-* scale. */
+.alexa-ground { margin: 0; font-size: 20px; font-style: italic; line-height: 1.3; color: var(--on-bg-2); }

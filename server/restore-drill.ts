@@ -40,6 +40,8 @@ type Counts = Record<string, number>;
  * argued for in writing rather than arrived at by forgetting.
  */
 export const NOT_IN_THE_EXPORT: Record<string, string> = {
+  alexa_lists: 'which family list each Alexa list is kept as; the next sync pairs them again by name (Alexa keeps the lists)',
+  alexa_items: "each line's link to its Alexa twin; the next sync links them again by name (Alexa keeps its own items)",
   map_timers: 'running kitchen timers last minutes; a restore never restarts an old timer (quick timers and settings are exported)',
   tasks_pins: 'secret PIN hashes; a restore requires parents to set new wall PINs',
   tasks_wall_sessions: 'secret short-lived wall sessions; never export or restore a login',
