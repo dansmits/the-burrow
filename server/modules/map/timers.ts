@@ -6,8 +6,9 @@
  * needed to start or count one: a wall with no voice satellite (the kiosk has
  * no microphone) starts, lists, rings and dismisses timers all the same. When
  * a timer reaches zero the wall rings it, and, if a parent picked an Echo in
- * Wall settings → Timers, the Burrow says "<name> timer is done" on that Echo
- * through Home Assistant's announce door (the intercom's own).
+ * Settings › Timers, that Echo rings too, with Alexa's own alarm (a one-second
+ * timer it is asked to set), until STOP on the wall or the ring length ends it
+ * (Alexa's own timers: echo-timers.ts).
  *
  * Shared household content, per-house state: the quick timers a parent sets
  * (`map_quick_timers`) and the settings (`map_timer_settings`) are durable and
@@ -31,7 +32,7 @@ import { now as nowIso } from '../../lib/ids.ts';
 import { exactKeys, fileText, validIso } from '../../lib/restore.ts';
 import type { ExportFile, PanelApiCtx, Route } from '../../module.ts';
 import { ECHO_ANNOUNCE, intercomPage } from './intercom.ts';
-import { ECHO_TIMER_ID, echoTimers, echoTimerSources, markEchoCancelled, type EchoTimer } from './echo-timers.ts';
+import { ECHO_TIMER_ID, echoTimers, echoTimersNow, echoTimerSources, markEchoCancelled, markWallAlarm, stopEchoRinging } from './echo-timers.ts';
 
 export const TIMERS_MIGRATION = {
   name: 'map/020_timers.sql',
@@ -89,8 +90,6 @@ export const TIMER_BURST_MS = 60_000;
 export const TIMERS_RUNNING_MAX = 12;
 /** An announcement is made only this soon after a timer's zero, so a restart never announces an old one. */
 export const ANNOUNCE_WINDOW_MS = 60_000;
-/** While a done timer rings on the wall, its Echo rings again this often: the alarm sound, then its line. */
-export const ANNOUNCE_REPEAT_MS = 20_000;
 /** The most Echos a parent can keep off the wall: far more than a house has. */
 export const ECHO_HIDDEN_MAX = 50;
 
@@ -301,57 +300,92 @@ export function doneLine(name: string | null): string {
 
 const PANEL: Actor = { kind: 'agent', id: 'panel', name: 'Kitchen panel', scopes: [] };
 
-/**
- * The wall timers to ring on the parents' Echo now: each that reached zero inside the last minute and
- * was never rung there, and each still ringing on the wall (not stopped, inside its ring length) that
- * was last rung ANNOUNCE_REPEAT_MS ago or more.
- */
-function dueOnEcho(db: DB, at: number): { id: string; name: string | null; first: boolean }[] {
-  const ringMs = readTimerSettings(db).ring_seconds * 1000;
-  return db.query<{ id: string; name: string | null; announced_at: number | null }, [number, number, number, number]>(
-    `SELECT id, name, announced_at FROM map_timers WHERE stopped_at IS NULL AND ends_at <= ?1
-       AND ((announced_at IS NULL AND ends_at > ?2) OR (announced_at IS NOT NULL AND announced_at <= ?3 AND ends_at > ?4))
-     ORDER BY ends_at, id`,
-  ).all(at, at - ANNOUNCE_WINDOW_MS, at - ANNOUNCE_REPEAT_MS, at - ringMs)
-    .map((row) => ({ id: row.id, name: row.name, first: row.announced_at === null }));
+/** The wall timers to ring on the parents' Echo now: each that reached zero inside the last minute and was never rung there. */
+function dueOnEcho(db: DB, at: number): { id: string; name: string | null }[] {
+  return db.query<{ id: string; name: string | null }, [number, number]>(
+    'SELECT id, name FROM map_timers WHERE stopped_at IS NULL AND announced_at IS NULL AND ends_at <= ? AND ends_at > ? ORDER BY ends_at, id',
+  ).all(at, at - ANNOUNCE_WINDOW_MS);
 }
 
-/** How long the alarm sound is given before the line is said over it. */
-const SOUND_GAP_MS = 2_500;
+/** Per house: the wall timers ringing on an Echo now, by timer id, and the Echo's announce entity. */
+const echoAlarms = new WeakMap<DB, Map<string, string>>();
+const alarmsOf = (db: DB) => {
+  const alarms = echoAlarms.get(db) ?? new Map<string, string>();
+  echoAlarms.set(db, alarms);
+  return alarms;
+};
 
 /**
  * One pass of the announcer: every timer due on the Echo (`dueOnEcho`) is marked, then rung on the
- * parent's Echo if one is picked: Alexa's alarm sound, then "<name> timer is done". Marked first, so
- * two passes never ring it twice. It rings again every ANNOUNCE_REPEAT_MS until someone taps Stop or
- * Dismiss on the wall, or the wall's ring length runs out. Answers how many lines were said.
+ * parent's Echo if one is picked. The Echo is asked to "set a timer for one second", so it rings with
+ * Alexa's own alarm until someone taps STOP on the wall or the wall's ring length runs out
+ * (`ringOutOnEcho` then says "stop" to it). An Echo group ("Everywhere") is no one device and cannot
+ * set a timer: it says "<name> timer is done" once instead. Marked first, so two passes never ring
+ * it twice. Answers how many timers were rung.
  */
-export async function announceDone(db: DB, ha: HomeAssistantClient | undefined, at: number, wait = (ms: number) => Bun.sleep(ms)): Promise<number> {
+export async function announceDone(db: DB, ha: HomeAssistantClient | undefined, at: number): Promise<number> {
   const due = dueOnEcho(db, at);
   if (!due.length) return 0;
   for (const timer of due) db.query('UPDATE map_timers SET announced_at = ? WHERE id = ?').run(at, timer.id);
   const echo = readTimerSettings(db).announce_entity;
   if (!echo || !ha) return 0;
-  // An announce group ("Everywhere") is no one device, so it has no sound: its line alone.
-  let sound = false;
-  try {
-    sound = (await ha.alexaCommand('panel', echo, 'alarm')).ok;
-  } catch {
-    sound = false;
+  const alarms = alarmsOf(db);
+  // One alarm per Echo: a second timer done while it rings joins the ring already going.
+  let rings = [...alarms.values()].includes(echo);
+  if (!rings) {
+    try {
+      rings = (await ha.alexaCommand('panel', echo, 'ring_timer')).ok;
+    } catch {
+      rings = false;
+    }
+    if (rings) markWallAlarm(echo.replace(/^notify\./, '').replace(/_announce$/, ''), at);
   }
-  if (sound) await wait(SOUND_GAP_MS);
   let said = 0;
   for (const timer of due) {
+    let ok = rings;
+    if (rings) alarms.set(timer.id, echo);
+    else {
+      try {
+        ok = (await ha.announce('panel', [echo], doneLine(timer.name))).ok;
+      } catch {
+        ok = false;
+      }
+    }
+    if (ok) said += 1;
+    audit(db, PANEL, 'map.timer.announce', echo, { ok, alarm: rings, named: timer.name !== null });
+  }
+  return said;
+}
+
+/**
+ * The Echo stops ringing once no wall timer it rings for is still ringing: each was stopped on the
+ * wall (STOP, Dismiss) or rang out its ring length. Then it is told "stop". Answers how many Echos were.
+ */
+export async function ringOutOnEcho(db: DB, ha: HomeAssistantClient | undefined, at: number): Promise<number> {
+  const alarms = echoAlarms.get(db);
+  if (!alarms?.size) return 0;
+  const ringMs = readTimerSettings(db).ring_seconds * 1000;
+  const done = new Set<string>();
+  for (const [id, echo] of alarms) {
+    const row = db.query<{ ends_at: number; stopped_at: number | null }, [string]>('SELECT ends_at, stopped_at FROM map_timers WHERE id = ?').get(id);
+    if (!row || row.stopped_at !== null || row.ends_at + ringMs <= at) {
+      alarms.delete(id);
+      done.add(echo);
+    }
+  }
+  let stopped = 0;
+  for (const echo of done) {
+    if ([...alarms.values()].includes(echo) || !ha) continue;
     let ok = false;
     try {
-      ok = (await ha.announce('panel', [echo], doneLine(timer.name))).ok;
+      ok = (await ha.alexaCommand('panel', echo, 'stop')).ok;
     } catch {
       ok = false;
     }
-    if (ok) said += 1;
-    // The first ring is audited; its repeats are the same alarm.
-    if (timer.first) audit(db, PANEL, 'map.timer.announce', echo, { ok, sound, named: timer.name !== null });
+    if (ok) stopped += 1;
+    audit(db, PANEL, 'map.timer.alarm_stop', echo, { ok });
   }
-  return said;
+  return stopped;
 }
 
 /** The announcer's loop, started with the module; checks once a second. */
@@ -369,6 +403,7 @@ export function startTimerAnnouncer(db: DB, homeAssistant: () => Promise<HomeAss
           pruned = at;
         }
         if (dueOnEcho(db, at).length) await announceDone(db, await homeAssistant().catch(() => undefined), at);
+        if (echoAlarms.get(db)?.size) await ringOutOnEcho(db, await homeAssistant().catch(() => undefined), at);
       } catch {
         // A closed database at shutdown, or the house away: the next pass tries again.
       } finally {
@@ -395,8 +430,9 @@ export type TimersPanelDeps = {
  */
 export function wallTimers(db: DB, at: number, ha?: Pick<HomeAssistantClient, 'getStates'>) {
   const settings = readTimerSettings(db);
+  const echo = echoTimersNow(ha, settings.echo_hidden, at);
   return {
-    timers: runningTimers(db, at), echo_timers: echoTimers(ha, settings.echo_hidden, at) satisfies EchoTimer[],
+    timers: runningTimers(db, at), echo_timers: echo.running, echo_ringing: echo.ringing,
     quick: readQuickTimers(db), ring_seconds: settings.ring_seconds, now: at,
   };
 }
@@ -455,6 +491,26 @@ export function createTimersPanelApi(deps: TimersPanelDeps): (ctx: PanelApiCtx) 
       if (ok) markEchoCancelled(echo, timer.ends_at, at);
       audit(ctx.db, PANEL, 'map.panel.timer.cancel', 'echo', { stopped: ok ? 1 : 0, echo: true });
       return ok ? json({ ok: true, stopped: 1 }) : json({ ok: false, reason: 'echo_unreachable' }, { status: 502 });
+    }
+
+    // STOP on an Echo's ringing timer: say "stop" to each of those Echos, and the card goes.
+    if (ctx.subPath === '/timer-stop' && Array.isArray(body.timer_ids) && body.timer_ids.length > 0
+      && body.timer_ids.every((id) => typeof id === 'string' && id.startsWith('echo:'))) {
+      const echos = exactKeys(body, ['id', 'timer_ids']) && body.timer_ids.length <= TIMERS_RUNNING_MAX
+        ? (body.timer_ids as string[]).map((id) => ECHO_TIMER_ID.exec(id)?.[1]) : null;
+      if (!echos || echos.some((echo) => !echo)) throw badRequest('expected { id, timer_ids }');
+      const ha = await house();
+      let stopped = 0;
+      for (const echo of new Set(echos as string[])) {
+        if (!ha || !stopEchoRinging(ha, echo, at)) continue;
+        try {
+          if ((await ha.alexaCommand('panel', `sensor.${echo}_next_timer`, 'stop')).ok) stopped += 1;
+        } catch {
+          // The card goes anyway: the Echo stops by itself, or by "Alexa, stop".
+        }
+      }
+      audit(ctx.db, PANEL, 'map.panel.timer.stop', 'echo', { stopped, echo: true });
+      return json({ ok: true, stopped });
     }
 
     const ids = ctx.subPath === '/timer-cancel'

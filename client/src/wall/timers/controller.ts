@@ -7,7 +7,8 @@
  * tests exactly as the browser does. It stores, logs and forwards nothing
  * (ISC-95): a timer's name is something a person said.
  */
-import { initialTimersState, isBurrowTimer, timersNextDeadline, timersStep, type ServerTimer, type TimersInput, type TimersState } from './model.ts';
+import { initialTimersState, isBurrowTimer, timersNextDeadline, timersStep, type EchoRing,
+  type ServerTimer, type TimersInput, type TimersState } from './model.ts';
 
 export interface WallTimersDeps {
   now: () => number;
@@ -38,7 +39,9 @@ export interface WallTimers {
   /** The wall stopped showing the home board: an open list closes, so coming home shows the board. */
   leaveHome: () => void;
   /** The Burrow's running timers, read from the server. */
-  sync: (timers: readonly ServerTimer[], ringSeconds: number, echo?: readonly ServerTimer[]) => void;
+  sync: (timers: readonly ServerTimer[], ringSeconds: number, echo?: readonly ServerTimer[], echoRinging?: readonly EchoRing[]) => void;
+  /** STOP was tapped on an Echo's ringing timer: its card goes. */
+  stopEcho: (ids: readonly string[]) => void;
   /** Stop the clock; nothing happens after this. */
   dispose: () => void;
 }
@@ -96,7 +99,8 @@ export function createWallTimers(deps: WallTimersDeps): WallTimers {
     dismiss: () => apply({ kind: 'dismiss' }),
     cancel: (id) => apply({ kind: 'cancel', id }),
     leaveHome: () => apply({ kind: 'leave-home' }),
-    sync: (timers, ringSeconds, echo) => apply({ kind: 'sync', timers, ringSeconds, echo }),
+    sync: (timers, ringSeconds, echo, echoRinging) => apply({ kind: 'sync', timers, ringSeconds, echo, echoRinging }),
+    stopEcho: (ids) => apply({ kind: 'echo-stop', ids }),
     dispose: () => {
       disposed = true;
       if (timer !== null) deps.clearTimer(timer);

@@ -5,22 +5,24 @@
  *
  * No Home Assistant is reached: every house here is a fake.
  */
-import { describe, expect, test } from 'bun:test';
+import { beforeEach, describe, expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createApp } from '../server/app.ts';
 import { COOKIE } from '../server/auth.ts';
 import type { HAState, HomeAssistantClient } from '../server/ha.ts';
 import { sha256 } from '../server/lib/ids.ts';
-import { echoTimers, echoTimerSources } from '../server/modules/map/echo-timers.ts';
+import { echoTimers, echoTimersNow, echoTimerSources, markWallAlarm, resetEchoTimers } from '../server/modules/map/echo-timers.ts';
 import {
-  ANNOUNCE_REPEAT_MS, announceDone, createTimersPanelApi, doneLine, exportTimers, readTimerSettings, restoreTimers, startTimer,
+  announceDone, createTimersPanelApi, doneLine, exportTimers, readTimerSettings, restoreTimers, ringOutOnEcho, startTimer,
   stopTimers, TIMERS_EXPORT_PATH, wallTimers,
 } from '../server/modules/map/timers.ts';
 import { seedUsers, userId } from '../server/seed.ts';
 import { initialTimersState, shownTimers, timersHoldReload, timersStep, type ServerTimer, type TimersState } from '../client/src/wall/timers/model.ts';
 import { timersFront } from '../client/src/wall/timers/front.ts';
 import { TimerPillsView, TimersLayerView } from '../client/src/wall/timers/Timers.tsx';
+
+beforeEach(() => resetEchoTimers());
 import { hiddenAfter } from '../client/src/screens/settings/TimersSection.tsx';
 
 const T0 = Date.parse('2026-12-17T19:38:00.000Z');
@@ -115,37 +117,104 @@ describe('Dismiss on an Echo\'s timer asks that Echo to cancel it', () => {
   });
 });
 
-describe('a done wall timer rings on the parents\' Echo until it is stopped', () => {
-  function picked(app: ReturnType<typeof createApp>, ring = 120) {
-    app.db.run(`INSERT INTO map_timer_settings (id, announce_entity, ring_seconds, updated_at) VALUES (1, '${ECHO}', ${ring}, '2026-12-17T00:00:00.000Z')`);
+describe('a done wall timer rings the parents\' Echo with Alexa\'s own alarm until it is stopped', () => {
+  function picked(app: ReturnType<typeof createApp>, ring = 120, echo = ECHO) {
+    app.db.run(`INSERT INTO map_timer_settings (id, announce_entity, ring_seconds, updated_at) VALUES (1, '${echo}', ${ring}, '2026-12-17T00:00:00.000Z')`);
   }
-  const noWait = async () => undefined;
 
-  test('the alarm sound, then its line, again every 20 seconds while it rings', async () => {
+  test('the Echo is asked to ring once; STOP on the wall says "stop" to it', async () => {
     const { app } = house();
     picked(app);
     const { ha, sent } = fakeHouse([]);
     startTimer(app.db, 'ring_echo_0001', 60, 'Pizza', 0);
-    expect(await announceDone(app.db, ha, 60_000, noWait)).toBe(1);
-    expect(await announceDone(app.db, ha, 70_000, noWait)).toBe(0);
-    expect(await announceDone(app.db, ha, 60_000 + ANNOUNCE_REPEAT_MS, noWait)).toBe(1);
-    expect(sent).toEqual([`alarm ${ECHO}`, `say ${ECHO} ${doneLine('Pizza')}`, `alarm ${ECHO}`, `say ${ECHO} ${doneLine('Pizza')}`]);
-    const audits = app.db.query<{ n: number }, []>("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'map.timer.announce'").get()!.n;
-    expect(audits).toBe(1);
+    startTimer(app.db, 'ring_echo_0002', 60, 'Tea', 500);
+    expect(await announceDone(app.db, ha, 60_000)).toBe(1);
+    expect(await announceDone(app.db, ha, 61_000)).toBe(1);
+    expect(sent).toEqual([`ring_timer ${ECHO}`]);
+    stopTimers(app.db, ['t_ring_echo_0001'], 65_000);
+    expect(await ringOutOnEcho(app.db, ha, 65_000)).toBe(0);
+    stopTimers(app.db, ['t_ring_echo_0002'], 66_000);
+    expect(await ringOutOnEcho(app.db, ha, 66_000)).toBe(1);
+    expect(sent).toEqual([`ring_timer ${ECHO}`, `stop ${ECHO}`]);
+    expect(await ringOutOnEcho(app.db, ha, 67_000)).toBe(0);
   });
 
-  test('Stop on the wall ends it, and so does the ring length', async () => {
+  test('the ring length ends it on the Echo too', async () => {
     const { app } = house();
     picked(app, 30);
     const { ha, sent } = fakeHouse([]);
-    startTimer(app.db, 'ring_echo_0002', 60, 'Tea', 0);
-    startTimer(app.db, 'ring_echo_0003', 60, 'Bath', 1);
-    await announceDone(app.db, ha, 60_001, noWait);
-    stopTimers(app.db, ['t_ring_echo_0002'], 70_000);
-    await announceDone(app.db, ha, 80_001, noWait);
-    expect(sent.filter((one) => one.startsWith('say'))).toEqual([`say ${ECHO} ${doneLine('Tea')}`, `say ${ECHO} ${doneLine('Bath')}`, `say ${ECHO} ${doneLine('Bath')}`]);
-    // 30 seconds of ringing: no third ring at 100 s.
-    expect(await announceDone(app.db, ha, 100_001, noWait)).toBe(0);
+    startTimer(app.db, 'ring_echo_0003', 60, null, 0);
+    await announceDone(app.db, ha, 60_000);
+    expect(await ringOutOnEcho(app.db, ha, 89_000)).toBe(0);
+    expect(await ringOutOnEcho(app.db, ha, 90_000)).toBe(1);
+    expect(sent).toEqual([`ring_timer ${ECHO}`, `stop ${ECHO}`]);
+  });
+
+  test('an Echo that cannot set a timer (a group) says the line once instead', async () => {
+    const { app } = house();
+    picked(app, 120, 'notify.everywhere_announce');
+    const { ha, sent } = fakeHouse([], true);
+    startTimer(app.db, 'ring_echo_0004', 60, 'Bath', 0);
+    expect(await announceDone(app.db, ha, 60_000)).toBe(1);
+    expect(sent).toEqual(['ring_timer notify.everywhere_announce', `say notify.everywhere_announce ${doneLine('Bath')}`]);
+    expect(await ringOutOnEcho(app.db, ha, 200_000)).toBe(0);
+  });
+
+  test('the one-second timer it sets is the wall\'s alarm, never shown as Alexa\'s', () => {
+    markWallAlarm('kitchen', T0);
+    const { ha } = fakeHouse([kitchen(1_000)]);
+    expect(echoTimers(ha, [], T0)).toEqual([]);
+  });
+});
+
+describe('an Echo\'s timer that rings gets the wall\'s done card', () => {
+  test('it shows while the sensor keeps the passed end, and goes when it drops ("Alexa, stop")', () => {
+    const states: HAState[] = [kitchen(60_000)];
+    const { ha } = fakeHouse(states);
+    expect(echoTimersNow(ha, [], T0).ringing).toEqual([]);
+    expect(echoTimersNow(ha, [], T0 + 61_000).ringing).toEqual([{ id: 'echo:kitchen', name: 'Kitchen', ended_at: T0 + 60_000 }]);
+    expect(echoTimersNow(ha, ['kitchen'], T0 + 61_000).ringing).toEqual([]);
+    states[0] = state('sensor.kitchen_next_timer', 'unavailable', 'Kitchen Next timer');
+    expect(echoTimersNow(ha, [], T0 + 70_000).ringing).toEqual([]);
+  });
+
+  test('a sensor stuck on an old end is let go after 15 minutes; the wall\'s own one-second alarm never shows', () => {
+    const { ha } = fakeHouse([kitchen(0)]);
+    expect(echoTimersNow(ha, [], T0 + 15 * 60_000 - 1).ringing).toHaveLength(1);
+    expect(echoTimersNow(ha, [], T0 + 15 * 60_000).ringing).toEqual([]);
+    markWallAlarm('kitchen', T0 - 1_000);
+    expect(echoTimersNow(ha, [], T0 + 5_000).ringing).toEqual([]);
+  });
+
+  test('STOP on the wall says "stop" to that Echo and the card goes', async () => {
+    const { app } = house();
+    const states: HAState[] = [kitchen(10_000)];
+    const { ha, sent } = fakeHouse(states);
+    expect(wallTimers(app.db, T0, ha).echo_ringing).toEqual([]);
+    expect(wallTimers(app.db, T0 + 11_000, ha).echo_ringing.map((r) => r.id)).toEqual(['echo:kitchen']);
+    // The Echo has not dropped it yet when STOP is tapped: the wall leaves it out all the same.
+    const api = createTimersPanelApi({ wallAllowed: () => true, now: () => T0 + 12_000, homeAssistant: async () => ha });
+    const body = { id: 'req_echo_stop_0001', timer_ids: ['echo:kitchen'] };
+    const answer = await api({ db: app.db, req: new Request('http://burrow.local/x', { method: 'POST' }), ip: '127.0.0.1', method: 'POST', subPath: '/timer-stop', body: (async () => body) as never });
+    expect(await answer!.json()).toEqual({ ok: true, stopped: 1 });
+    expect(sent).toEqual(['stop sensor.kitchen_next_timer']);
+    expect(wallTimers(app.db, T0 + 13_000, ha).echo_ringing).toEqual([]);
+    const bad = { id: 'req_echo_stop_0002', timer_ids: ['echo:Kitchen!'] };
+    await expect(api({ db: app.db, req: new Request('http://burrow.local/x', { method: 'POST' }), ip: '127.0.0.1', method: 'POST', subPath: '/timer-stop', body: (async () => bad) as never })).rejects.toThrow();
+  });
+
+  test('the card on the wall: STOP, and the Echo named', () => {
+    const now = 1_000_000;
+    const s = timersStep(initialTimersState(now), { kind: 'sync', timers: [], ringSeconds: 120, echo: [], echoRinging: [{ id: 'echo:kitchen', name: 'Kitchen' }] }, now).state;
+    const card = renderToStaticMarkup(createElement(TimersLayerView, {
+      state: s, home: true, onStop: () => {}, onStopEcho: () => {}, onCloseList: () => {}, onPage: () => {}, onTouchList: () => {},
+    }));
+    expect(card).toContain('data-timers="echo-done"');
+    expect(card).toContain('Kitchen timer');
+    expect(card).toContain('data-timers="echo-stop"');
+    const gone = timersStep(s, { kind: 'echo-stop', ids: ['echo:kitchen'] }, now).state;
+    expect(gone.echoRinging).toEqual([]);
+    expect(timersHoldReload(s)).toBe(false);
   });
 });
 
