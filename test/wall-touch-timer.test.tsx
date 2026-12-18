@@ -198,7 +198,7 @@ describe('Wall settings → Timers', () => {
     const { app, parent } = house();
     const page = await (await ask(app, '/api/m/map/timers', { cookie: parent })).json() as { quick: QuickTimer[]; settings: unknown; max: number };
     expect(page.quick).toHaveLength(9);
-    expect(page.settings).toEqual({ announce_entity: null, ring_seconds: 120 });
+    expect(page.settings).toEqual({ announce_entity: null, ring_seconds: 120, echo_hidden: [] });
     expect(page.max).toBe(9);
     expect(exportTimers(app.db)).toEqual([]);
   });
@@ -229,7 +229,7 @@ describe('Wall settings → Timers', () => {
     expect((await ask(app, '/api/m/map/timers/settings', { method: 'PUT', cookie: parent, body: { ring_seconds: 45 } })).status).toBe(400);
     expect((await ask(app, '/api/m/map/timers/settings', { method: 'PUT', cookie: parent, body: { announce_entity: ECHO } })).status).toBe(400);
     expect((await ask(app, '/api/m/map/timers/settings', { method: 'PUT', cookie: parent, body: { ring_seconds: 300 } })).status).toBe(200);
-    expect(readTimerSettings(app.db)).toEqual({ announce_entity: null, ring_seconds: 300 });
+    expect(readTimerSettings(app.db)).toEqual({ announce_entity: null, ring_seconds: 300, echo_hidden: [] });
     expect(readQuickTimers(app.db)).toHaveLength(9);
   });
 
@@ -242,7 +242,7 @@ describe('Wall settings → Timers', () => {
     const other = house().app;
     restoreTimers(other.db, files);
     expect(readQuickTimers(other.db)).toEqual([{ id: 'tea', name: 'Tea', picture: 'mark/timer', seconds: 240 }]);
-    expect(readTimerSettings(other.db)).toEqual({ announce_entity: null, ring_seconds: 60 });
+    expect(readTimerSettings(other.db)).toEqual({ announce_entity: null, ring_seconds: 60, echo_hidden: [] });
     expect(exportTimers(other.db)).toEqual(files);
     expect(NOT_IN_THE_EXPORT.map_timers).toBeDefined();
     expect(() => restoreTimers(other.db, [{ path: TIMERS_EXPORT_PATH, content: '{"quick":[]}' }])).toThrow();

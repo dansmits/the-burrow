@@ -15,6 +15,7 @@ import {
   timerShare,
   timerShortName,
   timerSoon,
+  shownTimers,
   type TimersState,
 } from './model.ts';
 
@@ -53,7 +54,7 @@ export interface TimersFront {
 /** The timers as a reader outside this folder may see them, at the state's own clock. */
 export function timersFront(state: TimersState): TimersFront {
   return {
-    running: state.timers.map((timer) => {
+    running: shownTimers(state).map((timer) => {
       const secondsLeft = timerSecondsLeft(timer, state.now);
       return {
         id: timer.id,

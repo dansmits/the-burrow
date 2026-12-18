@@ -156,6 +156,11 @@ export interface TimersState {
   ringLimitMs: number;
   /** The Burrow's timers this page stopped or dismissed, so a server read a moment old never brings one back. */
   stoppedIds: string[];
+  /**
+   * Alexa's own timers, one per Echo, soonest first (server/modules/map/echo-timers.ts): shown with the
+   * wall's in the pills and the list, never rung here. Each Echo rings its own.
+   */
+  echoTimers: WallTimer[];
 }
 
 /** A timer the Burrow keeps (server/modules/map/timers.ts), as the wall reads it. */
@@ -169,6 +174,17 @@ export interface ServerTimer {
 /** True for a timer the Burrow keeps, started on a wall; false for one the voice service's feed told the page of. */
 export function isBurrowTimer(id: string): boolean {
   return id.startsWith('t_');
+}
+
+/** True for one of Alexa's timers, which its Echo counts and rings (`echo:<echo>`). */
+export function isEchoTimer(id: string): boolean {
+  return id.startsWith('echo:');
+}
+
+/** Every timer the wall shows running, its own and the Echos', soonest first. */
+export function shownTimers(state: TimersState): WallTimer[] {
+  if (!state.echoTimers.length) return state.timers;
+  return [...state.timers, ...state.echoTimers].sort(byEnd);
 }
 
 /** How many stopped ids the page remembers: far more than run at once. */
@@ -192,8 +208,8 @@ export type TimersInput =
   | { kind: 'leave-home' }
   | { kind: 'cancel'; id: string }
   | { kind: 'dismiss' }
-  /** The Burrow's running timers and its ring length, read from the server. */
-  | { kind: 'sync'; timers: readonly ServerTimer[]; ringSeconds: number };
+  /** The Burrow's running timers, the Echos' own and the ring length, read from the server. */
+  | { kind: 'sync'; timers: readonly ServerTimer[]; ringSeconds: number; echo?: readonly ServerTimer[] };
 
 export type TimersCommand = 'stop_timer_ringing';
 
@@ -206,7 +222,7 @@ export interface TimersStep {
 const LIST_CLOSED: TimersState['list'] = { open: false, page: 0, until: 0 };
 
 export function initialTimersState(now: number): TimersState {
-  return { now, timers: [], due: [], pop: null, list: LIST_CLOSED, ringing: null, missed: null, replayUntil: null, lastEvent: '', cancelAt: null, ringLimitMs: TIMER_TIMING.ringLimitMs, stoppedIds: [] };
+  return { now, timers: [], due: [], pop: null, list: LIST_CLOSED, ringing: null, missed: null, replayUntil: null, lastEvent: '', cancelAt: null, ringLimitMs: TIMER_TIMING.ringLimitMs, stoppedIds: [], echoTimers: [] };
 }
 
 // ---------------------------------------------------------------- words
@@ -396,9 +412,10 @@ export function pillsFit(row: { width: number; paddingLeft: number; paddingRight
 
 /** The list's rows on its current page, soonest first. */
 export function timerListPage(state: TimersState): { rows: WallTimer[]; page: number; pages: number } {
-  const pages = Math.max(1, Math.ceil(state.timers.length / TIMER_LIST_PAGE));
+  const all = shownTimers(state);
+  const pages = Math.max(1, Math.ceil(all.length / TIMER_LIST_PAGE));
   const page = Math.min(state.list.page, pages - 1);
-  return { rows: state.timers.slice(page * TIMER_LIST_PAGE, (page + 1) * TIMER_LIST_PAGE), page, pages };
+  return { rows: all.slice(page * TIMER_LIST_PAGE, (page + 1) * TIMER_LIST_PAGE), page, pages };
 }
 
 /** True while the page is the only record of a timer: one runs, waits to ring, rings, or stands unanswered (ISC-124, ISC-141). */
@@ -545,6 +562,8 @@ function alarmEnded(state: TimersState, now: number): TimersState {
 
 function settle(input: TimersState, now: number): TimersState {
   let state: TimersState = { ...input, now };
+  // An Echo's timer at zero rings on its Echo; the wall just lets it go.
+  if (state.echoTimers.some((t) => t.endsAt <= now)) state = { ...state, echoTimers: state.echoTimers.filter((t) => t.endsAt > now) };
   if (state.pop && now >= state.pop.until) state = { ...state, pop: null };
   if (state.missed && now >= state.missed.until) state = { ...state, missed: null };
   // A Stop owed across a dropped link, and the new connection brought no replay in its window: the service named no
@@ -707,6 +726,20 @@ function synced(input: TimersState, server: readonly ServerTimer[], ringSeconds:
   return reachZero(state, (t) => t.endsAt <= now, now);
 }
 
+/** The Echos' timers as the server read them; one whose end moved by less than two seconds keeps the page's. */
+function echoSynced(state: TimersState, server: readonly ServerTimer[], now: number): TimersState {
+  const echo: WallTimer[] = [];
+  for (const t of server) {
+    if (typeof t.id !== 'string' || !isEchoTimer(t.id) || !Number.isFinite(t.total_seconds) || !Number.isFinite(t.seconds_left) || t.seconds_left <= 0) continue;
+    const endsAt = now + t.seconds_left * 1000;
+    const known = state.echoTimers.find((k) => k.id === t.id);
+    const name = typeof t.name === 'string' ? t.name.replace(/\s+/g, ' ').trim().slice(0, MAX_NAME) : '';
+    echo.push({ id: t.id, name, totalSeconds: Math.max(1, t.total_seconds), endsAt: known && Math.abs(known.endsAt - endsAt) <= 2_000 ? known.endsAt : endsAt });
+  }
+  if (!echo.length && !state.echoTimers.length) return state;
+  return { ...state, echoTimers: echo.sort(byEnd) };
+}
+
 /** The one transition function. Every time in it comes from `now`. */
 export function timersStep(input: TimersState, step: TimersInput, now: number): TimersStep {
   const state = settle(input, now);
@@ -747,6 +780,11 @@ export function timersStep(input: TimersState, step: TimersInput, now: number): 
       if (!state.list.open) return { state, command: null };
       return { state: { ...state, list: { ...state.list, until: now + WALL_IDLE_MS } }, command: null };
     case 'cancel': {
+      if (isEchoTimer(step.id)) {
+        // Asked of the Echo: the next read brings it back if the Echo kept it.
+        const next = { ...state, echoTimers: state.echoTimers.filter((t) => t.id !== step.id) };
+        return { state: next.list.open ? { ...next, list: { ...next.list, page: timerListPage(next).page } } : next, command: null };
+      }
       const next = without(state, step.id);
       const list = next.list.open ? { ...next.list, page: timerListPage(next).page } : next.list;
       return { state: { ...offTheAlarms({ ...next, list }, step.id), stoppedIds: remember(next.stoppedIds, [step.id]) }, command: null };
@@ -754,7 +792,7 @@ export function timersStep(input: TimersState, step: TimersInput, now: number): 
     case 'dismiss':
       return { state: { ...state, missed: null }, command: null };
     case 'sync':
-      return { state: synced(state, step.timers, step.ringSeconds, now), command: null };
+      return { state: echoSynced(synced(state, step.timers, step.ringSeconds, now), step.echo ?? [], now), command: null };
   }
 }
 
@@ -766,7 +804,7 @@ export function timersStep(input: TimersState, step: TimersInput, now: number): 
  */
 export function timersNextDeadline(state: TimersState): number | null {
   const times: number[] = [];
-  for (const timer of state.timers) {
+  for (const timer of shownTimers(state)) {
     const left = timer.endsAt - state.now;
     times.push(left <= 0 ? state.now : timer.endsAt - (Math.ceil(left / 1000) - 1) * 1000);
   }

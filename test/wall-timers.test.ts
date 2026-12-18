@@ -1483,7 +1483,7 @@ describe('ISC-188: the pills refit as they narrow', () => {
     for (const s of [1, 2, 5, 7, 8, 20, 40, 42, 60]) expect(draws[s], `second ${s}`).toBe(1);
     // The page runs this same rule in its layout effect, measuring its own row.
     const view = source('client/src/wall/timers/Timers.tsx');
-    expect(view).toMatch(/nextPillFit\(fit, \{ key, most, shape: pillShape\(state\.timers, state\.now, row\.clientWidth\), fits: measureRow\(row\) \}\)/);
+    expect(view).toMatch(/nextPillFit\(fit, \{ key, most, shape: pillShape\(running, state\.now, row\.clientWidth\), fits: measureRow\(row\) \}\)/);
   });
 });
 

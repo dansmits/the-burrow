@@ -14,7 +14,7 @@ import {
   sharedMapHomeAssistant as homeAssistant,
 } from '../../demo/index.ts';
 import { withLaneFields } from '../../lib/lane-seams.ts';
-import { createTimersPanelApi, exportTimers, restoreTimers, startTimerAnnouncer, TIMERS_MIGRATION, timersRoutes } from './timers.ts';
+import { createTimersPanelApi, ECHO_TIMERS_MIGRATION, exportTimers, restoreTimers, startTimerAnnouncer, TIMERS_MIGRATION, timersRoutes } from './timers.ts';
 import * as weather from './weather.ts';
 import { exportHouse, HOUSE_MIGRATION, housePanelApi, houseRoutes, restoreHouse } from './house.ts';
 import { dinnerControl, dinnerRoute } from './dinner.ts';
@@ -107,6 +107,7 @@ async function panelApi(ctx: PanelApiCtx): Promise<Response | null> {
 const timersPanelApi = createTimersPanelApi({
   wallAllowed: (c) => inNets(c.ip || '127.0.0.1', wallNets() ?? '127.0.0.1,::1'),
   now: () => Date.now(),
+  homeAssistant,
 });
 
 export const map: BurrowModule = {
@@ -133,6 +134,7 @@ export const map: BurrowModule = {
       sql: readFileSync(join(import.meta.dir, 'migrations', '019_family_name.sql'), 'utf8'),
     },
     TIMERS_MIGRATION,
+    ECHO_TIMERS_MIGRATION,
   ],
 
   // The house's look (Settings › The screen › Theme) is the season every surface wears.

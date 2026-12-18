@@ -168,6 +168,11 @@ export const HA_ANNOUNCE_MAX = 150;
 /** The most rooms one announcement reaches. */
 export const HA_ANNOUNCE_MAX_ROOMS = 12;
 
+/** The sound a done wall timer plays on the parents' Echo, between its spoken lines (server/modules/map/timers.ts). */
+export const HA_ALEXA_ALARM_SOUND = 'bell_02';
+/** What the wall's Dismiss says to an Echo for its timer. */
+export const HA_ALEXA_CANCEL_TIMER = 'cancel the timer';
+
 /** A to-do list entity (Alexa lists, server/modules/alexa): `todo.<slug>`. */
 export const HA_TODO_ENTITY = /^todo\.[a-z0-9_]+$/;
 /** The longest item text the Burrow sends a to-do list, and the most items one remove names. */
@@ -358,6 +363,7 @@ export class HomeAssistantClient {
   private stopped = true;
   private readonly registryRequests = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }>();
   private musicPairing: { expires: number; pairs: Map<string, string> } | undefined;
+  private alexaDevices: { expires: number; devices: Map<string, string> } | undefined;
   private pairingRead: Promise<Map<string, string>> | undefined;
 
   constructor(baseUrl: string, token: string, options: HAClientOptions = {}) {
@@ -584,6 +590,48 @@ export class HomeAssistantClient {
     const response = await this.request('/api/services/notify/send_message', {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ entity_id: entityIds, message }), signal: AbortSignal.timeout(8_000),
+    });
+    if (!response.ok) throw new Error(`Home Assistant service call failed (${response.status})`);
+    return { ok: true };
+  }
+
+  /**
+   * The Alexa Devices device an entity belongs to (its next-timer sensor, its announce entity), read
+   * from the entity registry over the house socket and kept a minute. Null when the entity is not
+   * one of Alexa Devices', or belongs to no single device (an announce group such as "Everywhere").
+   */
+  async alexaDeviceOf(entityId: string): Promise<string | null> {
+    if (!/^(sensor|notify)\.[a-z0-9_]+$/.test(entityId)) return null;
+    if (!this.alexaDevices || this.alexaDevices.expires <= this.now()) {
+      const raw = await this.registryRequest('config/entity_registry/list_for_display');
+      const entries = Array.isArray(raw) ? raw : (raw as { entities?: unknown })?.entities;
+      if (!Array.isArray(entries)) throw new Error('House registries were refused or malformed.');
+      const devices = new Map<string, string>();
+      for (const entry of entries) {
+        if (!entry || typeof entry !== 'object') continue;
+        const { ei, pl, di } = entry as { ei?: unknown; pl?: unknown; di?: unknown };
+        if (pl === 'alexa_devices' && typeof ei === 'string' && typeof di === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(di)) devices.set(ei, di);
+      }
+      this.alexaDevices = { expires: this.now() + 60_000, devices };
+    }
+    return this.alexaDevices.devices.get(entityId) ?? null;
+  }
+
+  /**
+   * One of two things on an Echo, through Alexa Devices: play the timer alarm sound, or say "cancel
+   * the timer" to it as if someone had. Nothing else passes this door: the Burrow never sends an
+   * Echo free text. `entityId` names the Echo by one of its own entities.
+   */
+  async alexaCommand(actor: string, entityId: string, command: 'alarm' | 'cancel_timer'): Promise<HACommandResult> {
+    const deviceId = await this.alexaDeviceOf(entityId);
+    if (!deviceId || (command !== 'alarm' && command !== 'cancel_timer')) return { ok: false, reason: 'not_allowed', message: 'That command is not available.' };
+    const refused = this.reserveCommands(actor, [`alexa:${deviceId}`], true);
+    if (refused) return refused;
+    const [service, data] = command === 'alarm'
+      ? ['send_sound', { device_id: deviceId, sound: HA_ALEXA_ALARM_SOUND }]
+      : ['send_text_command', { device_id: deviceId, text_command: HA_ALEXA_CANCEL_TIMER }];
+    const response = await this.request(`/api/services/alexa_devices/${service}`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data), signal: AbortSignal.timeout(8_000),
     });
     if (!response.ok) throw new Error(`Home Assistant service call failed (${response.status})`);
     return { ok: true };
