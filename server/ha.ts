@@ -168,6 +168,44 @@ export const HA_ANNOUNCE_MAX = 150;
 /** The most rooms one announcement reaches. */
 export const HA_ANNOUNCE_MAX_ROOMS = 12;
 
+/** A to-do list entity (Alexa lists, server/modules/alexa): `todo.<slug>`. */
+export const HA_TODO_ENTITY = /^todo\.[a-z0-9_]+$/;
+/** The longest item text the Burrow sends a to-do list, and the most items one remove names. */
+export const HA_TODO_TEXT_MAX = 255;
+export const HA_TODO_REMOVE_MAX = 50;
+
+/** One to-do list Home Assistant has, and the name it shows for it. */
+export type HATodoList = { entity_id: string; name: string };
+/** One item on a to-do list: Home Assistant's id for it, its text, and whether it is checked off. */
+export type HATodoItem = { uid: string; summary: string; status: 'needs_action' | 'completed' };
+/** What the Burrow may change on a to-do list: add a line, rename or (un)check one by its uid, or delete some by uid. */
+export type HATodoChange =
+  | { service: 'add_item'; item: string }
+  | { service: 'update_item'; item: string; rename?: string; status?: HATodoItem['status'] }
+  | { service: 'remove_item'; item: string[] };
+
+const todoText = (value: unknown): value is string =>
+  typeof value === 'string' && value.trim() !== '' && value === value.trim() && [...value].length <= HA_TODO_TEXT_MAX
+  && !/[\p{Cc}\p{Cf}]/u.test(value);
+
+/** The items a `todo.get_items` answer holds for one list, or null when the answer is not that shape. */
+export function todoItems(entityId: string, answer: unknown): HATodoItem[] | null {
+  if (!answer || typeof answer !== 'object' || Array.isArray(answer)) return null;
+  const response = (answer as { service_response?: unknown }).service_response;
+  if (!response || typeof response !== 'object' || Array.isArray(response)) return null;
+  const entry = (response as Record<string, unknown>)[entityId];
+  const list = entry && typeof entry === 'object' && !Array.isArray(entry) ? (entry as { items?: unknown }).items : undefined;
+  if (!Array.isArray(list)) return null;
+  const items: HATodoItem[] = [];
+  for (const raw of list) {
+    if (!raw || typeof raw !== 'object') continue;
+    const { uid, summary, status } = raw as Record<string, unknown>;
+    if (typeof uid !== 'string' || !uid || typeof summary !== 'string' || (status !== 'needs_action' && status !== 'completed')) continue;
+    items.push({ uid, summary, status });
+  }
+  return items;
+}
+
 /** The heating and cooling modes the House dashboard may set. */
 export const HA_HVAC_MODES = ['off', 'heat', 'cool', 'heat_cool', 'auto', 'dry', 'fan_only'] as const;
 
@@ -549,6 +587,66 @@ export class HomeAssistantClient {
     });
     if (!response.ok) throw new Error(`Home Assistant service call failed (${response.status})`);
     return { ok: true };
+  }
+
+  /**
+   * The to-do lists one integration gives Home Assistant (Alexa lists: `alexa_devices`), with the
+   * names Home Assistant shows for them. Read from the entity registry over the house socket, as
+   * the music pairing is; a list's name is its entity name ("Shopping list"), not the account in
+   * front of it.
+   */
+  async todoLists(platform: string): Promise<HATodoList[]> {
+    const raw = await this.registryRequest('config/entity_registry/list_for_display');
+    const entries = Array.isArray(raw) ? raw : (raw as { entities?: unknown })?.entities;
+    if (!Array.isArray(entries)) throw new Error('House registries were refused or malformed.');
+    const lists: HATodoList[] = [];
+    for (const entry of entries) {
+      if (!entry || typeof entry !== 'object') continue;
+      const id = (entry as { ei?: unknown }).ei, pl = (entry as { pl?: unknown }).pl, en = (entry as { en?: unknown }).en;
+      if (pl !== platform || typeof id !== 'string' || !HA_TODO_ENTITY.test(id)) continue;
+      const shown = typeof en === 'string' && en.trim() ? en.trim()
+        : String(this.cache.get(id)?.attributes.friendly_name ?? id.slice('todo.'.length).replace(/_/g, ' '));
+      lists.push({ entity_id: id, name: shown.charAt(0).toUpperCase() + shown.slice(1) });
+    }
+    return lists;
+  }
+
+  /** Every item on one to-do list, checked or not (`todo.get_items`). */
+  async todoListItems(entityId: string, signal?: AbortSignal): Promise<HATodoItem[]> {
+    if (!HA_TODO_ENTITY.test(entityId)) throw new Error('Invalid to-do list');
+    const response = await this.request('/api/services/todo/get_items?return_response', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ entity_id: entityId, status: ['needs_action', 'completed'] }),
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(10_000)]) : AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) throw new Error(`Home Assistant to-do read failed (${response.status})`);
+    const items = todoItems(entityId, JSON.parse(new TextDecoder().decode(await boundedHABytes(response, 1_048_576))));
+    if (!items) throw new Error('Home Assistant to-do list was malformed');
+    return items;
+  }
+
+  /**
+   * Change one to-do list (Alexa lists): add a line, rename or check one by its uid, or delete some.
+   * A separate, narrow door, as `announce` is: the generic validator stays closed to `todo`, and
+   * only these three services, on a `todo.<slug>` entity, with bounded plain text, ever pass.
+   */
+  async todoChange(entityId: string, change: HATodoChange, signal?: AbortSignal): Promise<void> {
+    const ok = HA_TODO_ENTITY.test(entityId) && (
+      (change.service === 'add_item' && todoText(change.item))
+      || (change.service === 'update_item' && typeof change.item === 'string' && change.item !== ''
+        && (change.rename !== undefined || change.status !== undefined)
+        && (change.rename === undefined || todoText(change.rename))
+        && (change.status === undefined || change.status === 'needs_action' || change.status === 'completed'))
+      || (change.service === 'remove_item' && Array.isArray(change.item) && change.item.length > 0
+        && change.item.length <= HA_TODO_REMOVE_MAX && change.item.every((uid) => typeof uid === 'string' && uid !== '')));
+    if (!ok) throw new Error('That to-do change is not available.');
+    const { service, ...data } = change;
+    const response = await this.request(`/api/services/todo/${service}`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ...data, entity_id: entityId }),
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(10_000)]) : AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) throw new Error(`Home Assistant to-do change failed (${response.status})`);
   }
 
   /** Shared ledger: one deliberate multi-step music operation consumes one actor slot. */

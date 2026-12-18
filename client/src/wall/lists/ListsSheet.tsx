@@ -252,11 +252,11 @@ export function ListsSheet({ onClose, onChanged, dinners = 0, calls = HOUSE }: {
   // ── the rail ─────────────────────────────────────────────────────────────
   const rail = () => (
     <nav className="wall-lists-rail" aria-label="The lists">
-      <RailTab mark="🛒" name="Groceries" count={groceries ? String(groceries.needs) : ''} on={tab.kind === 'groceries'} onPick={() => pick({ kind: 'groceries' })} />
+      <RailTab mark="🛒" name="Groceries" by={lists?.groceries_owner} count={groceries ? String(groceries.needs) : ''} on={tab.kind === 'groceries'} onPick={() => pick({ kind: 'groceries' })} />
       <RailTab mark="🍽" name="Dinner this week" count={`${dinners} of 7`} on={tab.kind === 'dinner'} onPick={() => pick({ kind: 'dinner' })} />
       <p className="wall-lists-cap">OUR LISTS{lists?.hidden ? <span> · {lists.hidden} more on the phones</span> : null}</p>
       {lists?.lists.map((list) => (
-        <RailTab key={list.id} mark={list.mark} name={list.name} count={railCount(list)} on={tab.kind === 'list' && tab.id === list.id} onPick={() => pick({ kind: 'list', id: list.id })} />
+        <RailTab key={list.id} mark={list.mark} name={list.name} by={list.owner} count={railCount(list)} on={tab.kind === 'list' && tab.id === list.id} onPick={() => pick({ kind: 'list', id: list.id })} />
       ))}
       <button type="button" className="wall-lists-tab" data-lists="new" data-new="true" onClick={() => { setMark(lists?.marks[0] ?? '📝'); openKeyboard({ kind: 'new' }); }}>
         <span className="wall-lists-tab-mark" aria-hidden="true">+</span>
@@ -304,7 +304,13 @@ export function ListsSheet({ onClose, onChanged, dinners = 0, calls = HOUSE }: {
     };
     return (
       <>
-        <PaneHead mark="🛒" name="Groceries" sub={`The family’s list · ${groceries.needs} to get · on every phone too`}>
+        <PaneHead
+          mark="🛒"
+          name="Groceries"
+          sub={lists?.groceries_owner
+            ? <>The family’s list · {groceries.needs} to get · on every phone and <b className="wall-lists-by">in {lists.groceries_owner}</b></>
+            : `The family’s list · ${groceries.needs} to get · on every phone too`}
+        >
           <button type="button" className="wall-lists-btn is-go" data-lists="add" onClick={() => openKeyboard({ kind: 'add' })}>+ Add</button>
         </PaneHead>
         {problem ? <p className="wall-lists-problem" role="alert">{problem}</p> : null}
@@ -323,7 +329,7 @@ export function ListsSheet({ onClose, onChanged, dinners = 0, calls = HOUSE }: {
     if (mode?.kind === 'menu' || mode?.kind === 'delete') {
       return (
         <>
-          <PaneHead mark={list.mark} name={list.name} sub={listSub(list)}>
+          <PaneHead mark={list.mark} name={list.name} sub={ownedSub(list)}>
             <button type="button" className="wall-lists-btn" data-lists="menu-back" onClick={() => setMode(null)}>‹ Back</button>
           </PaneHead>
           {problem ? <p className="wall-lists-problem" role="alert">{problem}</p> : null}
@@ -338,11 +344,20 @@ export function ListsSheet({ onClose, onChanged, dinners = 0, calls = HOUSE }: {
           ) : (
             <div className="wall-lists-menu">
               <p className="wall-lists-label">Its name</p>
-              <button type="button" className="wall-lists-btn" data-lists="rename" onClick={() => openKeyboard({ kind: 'rename' }, list.name)}>⌨ Rename</button>
+              {list.owner ? (
+                <p className="wall-lists-say" data-lists="owned">
+                  <b>{list.name}</b> is one of {list.owner}’s lists. Rename it or delete it in the {list.owner} app, and the wall follows within a minute.
+                  Everything on it is the family’s to add, check off and clear, here or by asking {list.owner}.
+                </p>
+              ) : <button type="button" className="wall-lists-btn" data-lists="rename" onClick={() => openKeyboard({ kind: 'rename' }, list.name)}>⌨ Rename</button>}
               <p className="wall-lists-label">Its mark <span>one tap changes it</span></p>
               <Marks marks={lists?.marks ?? []} chosen={list.mark} onPick={(next) => { if (next !== list.mark) send(() => calls.change(list.id, { mark: next }), setLists); }} label="The list's mark" busy={busy} />
-              <p className="wall-lists-label">The list</p>
-              <button type="button" className="wall-lists-btn" data-lists="delete" onClick={() => setMode({ kind: 'delete' })}>Delete this list</button>
+              {list.owner ? null : (
+                <>
+                  <p className="wall-lists-label">The list</p>
+                  <button type="button" className="wall-lists-btn" data-lists="delete" onClick={() => setMode({ kind: 'delete' })}>Delete this list</button>
+                </>
+              )}
             </div>
           )}
         </>
@@ -351,7 +366,7 @@ export function ListsSheet({ onClose, onChanged, dinners = 0, calls = HOUSE }: {
     const tap = (id: string, done: boolean) => send(() => calls.check(id, !done), setLists);
     return (
       <>
-        <PaneHead mark={list.mark} name={list.name} sub={listSub(list)}>
+        <PaneHead mark={list.mark} name={list.name} sub={ownedSub(list)}>
           <button type="button" className="wall-lists-btn is-quiet" data-lists="menu" onClick={() => setMode({ kind: 'menu' })}>⋯ List</button>
           <button type="button" className="wall-lists-btn is-go" data-lists="add" onClick={() => openKeyboard({ kind: 'add' })}>+ Add</button>
         </PaneHead>
@@ -365,7 +380,7 @@ export function ListsSheet({ onClose, onChanged, dinners = 0, calls = HOUSE }: {
             </div>
           )}
         <div className="wall-lists-foot">
-          <span className="wall-lists-foot-words">Checked things stay until cleared.</span>
+          <span className="wall-lists-foot-words">{list.owner ? `Checked here or in ${list.owner}: checked in both.` : 'Checked things stay until cleared.'}</span>
           <button type="button" className="wall-lists-btn" data-lists="uncheck" disabled={busy || !list.done} onClick={() => send(() => calls.uncheck(list.id), setLists)}>Uncheck all</button>
           <button type="button" className="wall-lists-btn" data-lists="clear" disabled={busy || !list.done} onClick={() => send(() => calls.clear(list.id), setLists)}>Clear checked</button>
         </div>
@@ -403,17 +418,24 @@ export function ListsSheet({ onClose, onChanged, dinners = 0, calls = HOUSE }: {
   );
 }
 
-function RailTab({ mark, name, count, on, onPick }: { mark: string; name: string; count: string; on: boolean; onPick: () => void }) {
+/** A list's line under its name, led by who else keeps it (approved mockup var/mockup-alexa-lists.html). */
+function ownedSub(list: ListView): ReactNode {
+  return list.owner ? <><b className="wall-lists-by">{list.owner}’s list</b> · {listSub(list)}</> : listSub(list);
+}
+
+function RailTab({ mark, name, by, count, on, onPick }: { mark: string; name: string; by?: string | null; count: string; on: boolean; onPick: () => void }) {
   return (
     <button type="button" className="wall-lists-tab" aria-current={on ? 'true' : undefined} onClick={onPick}>
       <span className="wall-lists-tab-mark" aria-hidden="true">{mark}</span>
-      <span className="wall-lists-tab-name">{name}</span>
+      {by
+        ? <span className="wall-lists-tab-words"><span className="wall-lists-tab-name">{name}</span><span className="wall-lists-tab-by">{by}</span></span>
+        : <span className="wall-lists-tab-name">{name}</span>}
       {count ? <span className="wall-lists-tab-count">{count}</span> : null}
     </button>
   );
 }
 
-function PaneHead({ mark, name, sub, children }: { mark: string; name: string; sub: string; children?: ReactNode }) {
+function PaneHead({ mark, name, sub, children }: { mark: string; name: string; sub: ReactNode; children?: ReactNode }) {
   return (
     <div className="wall-lists-pane-head">
       <span className="wall-lists-pane-mark" aria-hidden="true">{mark}</span>

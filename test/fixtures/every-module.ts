@@ -24,6 +24,7 @@ export function populateEveryModule(db: DB, exportDir: string): void {
   populateMap(db, media.picture);
   populateCalendarWall(db);
   populateLists(db);
+  populateAlexa(db);
 }
 
 const AT = '2026-09-01T10:00:00.000Z';
@@ -33,6 +34,12 @@ const sam = () => userId('Sam');
 const maya = () => userId('Maya');
 const leo = () => userId('Leo');
 const nora = () => userId('Nora');
+
+/** Alexa lists' settings: synced, with a parent's pick for the Groceries. The links rebuild by name, so none are kept. */
+function populateAlexa(db: DB): void {
+  db.query('INSERT INTO alexa_settings (id, enabled, grocery_entity, updated_at) VALUES (1, 1, ?, ?)')
+    .run('todo.fixture_account_grocery', AT);
+}
 
 /** Two of the family's lists: one from a phone with a checked thing, and an empty one made at the wall. */
 function populateLists(db: DB): void {

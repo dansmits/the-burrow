@@ -22,6 +22,9 @@
   text-decoration: underline; cursor: pointer;
 }
 .lists-link:disabled { opacity: .55; cursor: default; }
+/* A list Alexa keeps: its keeper on the chip, and where to rename it, on the ground. */
+.lists-by { font-size: .85em; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.lists-owned { flex-basis: 100%; margin: 0; font-style: italic; color: var(--on-bg); }
 .lists-rename { display: flex; flex: 1; gap: var(--sp-2); align-items: center; }
 .lists-rename .grocery-action { width: auto; }
 
