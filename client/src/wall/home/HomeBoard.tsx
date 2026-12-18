@@ -40,7 +40,6 @@ export function HomeBoard({
   onMemories,
   onNote,
   under = false,
-  pat,
   places = wallPlacesOn(),
   onChanged,
 }: {
@@ -55,7 +54,6 @@ export function HomeBoard({
   onNote?: () => void;
   /** True while the memories viewer covers the board: it stays mounted, hidden and inert. */
   under?: boolean;
-  pat: ReactNode;
   /** The places that are on: every lane's switch, unless a test names them. */
   places?: readonly WallPlaceId[];
   /** Something on the board wrote to the house (a dinner): read the panel again now. */
@@ -79,7 +77,7 @@ export function HomeBoard({
       <TasksCard board={blocks?.tasks} onRing={onRing} places={shown} />
       {shown.includes('note') ? <div className="wall-place" data-place="note"><NoteSlip note={blocks?.owlery?.note} onOpen={() => onNote?.()} /></div> : null}
       <PhotoCard block={blocks?.pensieve} index={turn} onOpen={onMemories} />
-      <Dock onDoor={onDoor} pat={pat} />
+      <Dock onDoor={onDoor} />
     </div>
     </WallPlacesShown.Provider>
   );

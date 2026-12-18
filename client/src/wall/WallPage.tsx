@@ -16,7 +16,7 @@ import { CLOCK_TICK_MS, houseDay, houseLostLine } from './home/header.ts';
 import { createPanelReader, todaysPanel } from './home/reader.ts';
 import { buildMark, createFreshWatch, documentBuildMark, FRESH_REQUEST_MS, type FreshReloaded } from './home/fresh.ts';
 import { WallViewHost, useWallAutoView } from './views/WallViewHost.tsx';
-import { PatButton, PatLayer, PatProvider, usePat, usePatNow } from './pat/Pat.tsx';
+import { PatLayer, PatProvider, usePat, usePatNow } from './pat/Pat.tsx';
 import { createFeedBridge } from './timers/bridge.ts';
 import { TimersLayer, TimersProvider, useTimersNow } from './timers/Timers.tsx';
 import { wallMayReload } from './reload-rule.ts';
@@ -310,7 +310,6 @@ function WallStage() {
               onMemories={openMemories}
               onNote={() => setView('note')}
               under={memories !== null}
-              pat={<PatButton />}
               places={placesOn}
               onChanged={reload}
             />
