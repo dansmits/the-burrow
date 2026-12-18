@@ -38,7 +38,7 @@ export interface WallTimers {
   /** The wall stopped showing the home board: an open list closes, so coming home shows the board. */
   leaveHome: () => void;
   /** The Burrow's running timers, read from the server. */
-  sync: (timers: readonly ServerTimer[], ringSeconds: number) => void;
+  sync: (timers: readonly ServerTimer[], ringSeconds: number, echo?: readonly ServerTimer[]) => void;
   /** Stop the clock; nothing happens after this. */
   dispose: () => void;
 }
@@ -96,7 +96,7 @@ export function createWallTimers(deps: WallTimersDeps): WallTimers {
     dismiss: () => apply({ kind: 'dismiss' }),
     cancel: (id) => apply({ kind: 'cancel', id }),
     leaveHome: () => apply({ kind: 'leave-home' }),
-    sync: (timers, ringSeconds) => apply({ kind: 'sync', timers, ringSeconds }),
+    sync: (timers, ringSeconds, echo) => apply({ kind: 'sync', timers, ringSeconds, echo }),
     dispose: () => {
       disposed = true;
       if (timer !== null) deps.clearTimer(timer);

@@ -13,8 +13,8 @@ export const TIMER_START_URL = '/api/panel/m/map/timer-start';
 export const TIMER_CANCEL_URL = '/api/panel/m/map/timer-cancel';
 export const TIMER_STOP_URL = '/api/panel/m/map/timer-stop';
 
-/** What the wall reads: the running timers, the quick timers and how long a done one rings. */
-export type WallTimersRead = { timers: ServerTimer[]; quick: QuickTimer[]; ring_seconds: number };
+/** What the wall reads: the running timers, the Echos' own (`echo_timers`), the quick timers and how long a done one rings. */
+export type WallTimersRead = { timers: ServerTimer[]; echo_timers?: ServerTimer[]; quick: QuickTimer[]; ring_seconds: number };
 
 /** A fresh request id: 16 random bytes as hex. */
 export function requestId(): string {

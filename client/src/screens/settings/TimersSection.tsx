@@ -13,6 +13,7 @@ import { lengthWords, NAME_MAX, pictureOf, type QuickTimer } from '../../wall/ti
 import type { WallSettingsSectionProps } from './sections.tsx';
 import './night-hours.css';
 import './house-section.css';
+import './tap-sounds-section.css';
 import './timers-section.css';
 
 export const READY: boolean = true;
@@ -20,15 +21,22 @@ export const READY: boolean = true;
 export const TIMERS_PATH = '/api/m/map/timers';
 const HUB = '/settings';
 
-export type TimerSettings = { announce_entity: string | null; ring_seconds: number };
+export type TimerSettings = { announce_entity: string | null; ring_seconds: number; echo_hidden: string[] };
 export type TimersPage = {
   quick: QuickTimer[];
   settings: TimerSettings;
   echos: { entity_id: string; name: string }[];
+  /** Every Echo with a timer sensor; `on` while its own timers show on the wall. */
+  echo_timers: { echo: string; name: string; on: boolean }[];
   pictures: string[];
   max: number;
   ring_choices: number[];
 };
+
+/** The Echos to keep off the wall once `echo` is ticked on or off. */
+export function hiddenAfter(page: Pick<TimersPage, 'echo_timers'>, echo: string, on: boolean): string[] {
+  return page.echo_timers.filter((one) => (one.echo === echo ? !on : !one.on)).map((one) => one.echo).sort();
+}
 
 /** The length chips under −/+ in the editor, in minutes. */
 export const EDIT_LENGTHS = [2, 5, 10, 15, 20, 25, 30, 45, 60] as const;
@@ -85,7 +93,11 @@ export function TimersSection({ go }: WallSettingsSectionProps) {
   async function changeSettings(next: Partial<TimerSettings>) {
     if (!page) return;
     setProblem('');
-    setPage({ ...page, settings: { ...page.settings, ...next } });
+    const hidden = next.echo_hidden;
+    setPage({
+      ...page, settings: { ...page.settings, ...next },
+      echo_timers: hidden ? page.echo_timers.map((one) => ({ ...one, on: !hidden.includes(one.echo) })) : page.echo_timers,
+    });
     try {
       setPage(await call<TimersPage>(`${TIMERS_PATH}/settings`, { method: 'PUT', body: JSON.stringify(next) }));
     } catch (error) {
@@ -185,6 +197,30 @@ export function TimersSection({ go }: WallSettingsSectionProps) {
     <section className="wall-settings house-set" aria-label="Timers">
       {bar}
       {problem ? <p className="night-problem" role="alert">{problem}</p> : null}
+      <div className="night-card house-set-card" data-timers-admin="alexa">
+        <h2 className="house-set-h">Alexa timers</h2>
+        <p className="house-set-note">Timers set by asking an Echo show on the wall beside the wall's own, named for the Echo's room. Its Dismiss asks that Echo to cancel. Untick an Echo to keep its timers off the wall.</p>
+        {page.echo_timers.length === 0
+          ? <p className="house-set-note">No Echos found. Once Home Assistant has an Echo, its timers can show here.</p>
+          : (
+            <ul className="house-set-list">
+              {page.echo_timers.map((one) => (
+                <li className="tmr-echo" key={one.echo}>
+                  <b>{one.name}</b>
+                  <button
+                    type="button"
+                    className="snd-toggle"
+                    role="switch"
+                    aria-checked={one.on}
+                    aria-label={`Show ${one.name}'s timers on the wall`}
+                    onClick={() => void changeSettings({ echo_hidden: hiddenAfter(page, one.echo, !one.on) })}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        {page.echo_timers.length ? <p className="house-set-note">Each Echo tells Home Assistant only its soonest timer, so a second timer on the same Echo shows once the first is done.</p> : null}
+      </div>
       <div className="night-card house-set-card">
         <h2 className="house-set-h">Quick timers</h2>
         <p className="house-set-note">Each one is a button on the wall's timer sheet; one tap starts it for its length. A Custom button is always there too.</p>
@@ -226,7 +262,7 @@ export function TimersSection({ go }: WallSettingsSectionProps) {
           </select>
         </label>
         <p className="house-set-note">{page.echos.length
-          ? 'The Echo says “The pizza timer is done.” Speakers come from Home Assistant, as the Intercom finds them.'
+          ? 'The Echo rings and says “The pizza timer is done,” again every 20 seconds until someone taps Stop on the wall or the ringing stops. Speakers come from Home Assistant, as the Intercom finds them.'
           : 'No Echos found. Once Home Assistant has an Echo, it can say when a timer is done.'}</p>
       </div>
     </section>

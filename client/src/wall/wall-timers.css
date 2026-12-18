@@ -221,3 +221,9 @@
 @keyframes wall-timer-nudge { 50% { transform: scale(1.05); } }
 @keyframes wall-timer-swing { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
 @keyframes wall-timer-throb { to { opacity: .25; } }
+
+/* ---------- Alexa's own timers (approved mockup var/mockup-alexa-timers.html) ---------- */
+/* A pill for an Echo's timer stacks its room over a small ALEXA, so the pill keeps its height. */
+.wall-timer-words { display: flex; flex-direction: column; justify-content: center; min-width: 0; line-height: 1.05; }
+.wall-timer-alexa { font-size: 20px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: var(--on-accent); }
+.wall-timer-row-alexa { font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--accent-ink); }

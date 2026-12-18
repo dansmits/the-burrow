@@ -46,6 +46,8 @@ import {
   type TimerMissed,
   type TimersState,
   isBurrowTimer,
+  isEchoTimer,
+  shownTimers,
   type WallTimer,
 } from './model.ts';
 import { readWallTimers, sendTimerCancel, sendTimerStop } from '../timer-start/calls.ts';
@@ -130,7 +132,7 @@ export function TimersProvider({ bridge, children }: { bridge: FeedBridge; child
       waiting = null;
       readWallTimers().then((answer) => {
         if (!live) return;
-        timers.sync(answer.timers, answer.ring_seconds);
+        timers.sync(answer.timers, answer.ring_seconds, answer.echo_timers ?? []);
         setQuick(answer.quick);
       }, () => undefined).finally(() => {
         if (live) waiting = window.setTimeout(read, TIMERS_READ_MS);
@@ -200,7 +202,7 @@ export function timersNowOf(state: TimersState): TimersNow {
 /** True while the header row carries anything of the timers' (a running timer or the quiet notice): the date shortens to make room. */
 export function useTimersInHeader(): boolean {
   const state = useContext(TimersStateContext);
-  return state.timers.length > 0 || state.missed !== null;
+  return shownTimers(state).length > 0 || state.missed !== null;
 }
 
 export function useTimersStartLocal(): (ask: { seconds: number; name: string | null }) => void {
@@ -214,7 +216,7 @@ export function useQuickTimers(): readonly QuickTimer[] {
 
 /** How many timers run now: the sheet's "Running timers" count. */
 export function useRunningCount(): number {
-  return useContext(TimersStateContext).timers.length;
+  return shownTimers(useContext(TimersStateContext)).length;
 }
 
 /** The sheet's own hooks into the list: open it, and let the list open the sheet. */
@@ -259,24 +261,25 @@ function measureRow(row: HTMLElement): boolean {
  * timers, or the notice coming or going, starts again from two.
  */
 export function TimerPillsView({ state, onOpen, onDismiss }: { state: TimersState; onOpen: () => void; onDismiss: () => void }) {
-  const most = Math.min(TIMER_PILLS_MAX, state.timers.length);
+  const running = shownTimers(state);
+  const most = Math.min(TIMER_PILLS_MAX, running.length);
   const notice = state.missed ? missedWords(state.missed).name : '';
-  const key = `${notice}\u0002${state.timers.map((t) => `${t.id}\u0000${timerShortName(t)}`).join('\u0001')}`;
+  const key = `${notice}\u0002${running.map((t) => `${t.id}\u0000${timerShortName(t)}`).join('\u0001')}`;
   const [fit, setFit] = useState<PillFit>({ key, shown: most, failed: null });
   const shown = pillsShown(fit, key, most);
   const [row, setRow] = useState<HTMLDivElement | null>(null);
 
   useLayoutEffect(() => {
     if (!row) return;
-    const next = nextPillFit(fit, { key, most, shape: pillShape(state.timers, state.now, row.clientWidth), fits: measureRow(row) });
+    const next = nextPillFit(fit, { key, most, shape: pillShape(running, state.now, row.clientWidth), fits: measureRow(row) });
     if (next !== fit) setFit(next);
   });
 
-  if (state.timers.length === 0 && !state.missed) return null;
+  if (running.length === 0 && !state.missed) return null;
   return (
     <div className="wall-timer-pills" data-timers="pills" ref={setRow}>
       {state.missed ? missedButton(state.missed, onDismiss) : null}
-      {pillButtons(pillPlan(state.timers, shown), state.now, onOpen)}
+      {pillButtons(pillPlan(running, shown), state.now, onOpen)}
     </div>
   );
 }
@@ -313,11 +316,17 @@ export function pillButtons(plan: PillPlan, now: number, onOpen: () => void): Re
         className="wall-timer-pill"
         data-timers="pill"
         data-soon={soon ? 'true' : undefined}
-        aria-label={`${timerLabel(timer)}, ${timerClock(left)} left${soon ? ', soon' : ''}. Tap to see every timer.`}
+        data-echo={isEchoTimer(timer.id) ? 'true' : undefined}
+        aria-label={`${isEchoTimer(timer.id) ? 'Alexa ' : ''}${timerLabel(timer)}, ${timerClock(left)} left${soon ? ', soon' : ''}. Tap to see every timer.`}
         onClick={onOpen}
       >
         <span className="wall-timer-ring" style={{ '--p': timerShare(timer, now) } as CSSProperties} aria-hidden="true" />
-        <span className="wall-timer-name">{timerShortName(timer)}</span>
+        {isEchoTimer(timer.id) ? (
+          <span className="wall-timer-words">
+            <span className="wall-timer-name">{timerShortName(timer)}</span>
+            <span className="wall-timer-alexa" aria-hidden="true">Alexa</span>
+          </span>
+        ) : <span className="wall-timer-name">{timerShortName(timer)}</span>}
         {soon ? <span className="wall-timer-soon">soon</span> : null}
         <span className="wall-timer-left">{timerClock(left)}</span>
       </button>
@@ -355,7 +364,7 @@ export function TimersLayer({ home }: { home: boolean }) {
     if (!home) actions.leaveHome();
   }, [home, actions]);
   const handleCancel = (timer: WallTimer) => {
-    if (cancellingId === timer.id || !isBurrowTimer(timer.id)) return;
+    if (cancellingId === timer.id || !(isBurrowTimer(timer.id) || isEchoTimer(timer.id))) return;
     setCancellingId(timer.id);
     void sendTimerCancel(timer.id).then((ok) => {
       setCancellingId((cur) => (cur === timer.id ? null : cur));
@@ -453,7 +462,8 @@ function listView(
   cancellingId?: string | null,
 ): ReactNode {
   const { rows, page, pages } = timerListPage(state);
-  const count = state.timers.length;
+  const count = shownTimers(state).length;
+  const anyEcho = state.echoTimers.length > 0;
   return (
     <div className="wall-timer-list" data-timers="list" role="dialog" aria-modal="true" aria-label="Running timers">
       <button type="button" className="wall-timer-backdrop" data-timers="backdrop" data-no-press="" aria-label="Close the timers" onClick={onClose} />
@@ -483,17 +493,21 @@ function listView(
             {rows.map((timer) => {
               const left = timerSecondsLeft(timer, state.now);
               const soon = timerSoon(timer, state.now);
-              const ours = isBurrowTimer(timer.id);
+              const echo = isEchoTimer(timer.id);
+              const ours = isBurrowTimer(timer.id) || echo;
               return (
                 <div key={timer.id} className="wall-timer-row" data-timers="row" data-soon={soon ? 'true' : undefined}>
                   <span className="wall-timer-ring wall-timer-ring-big" style={{ '--p': timerShare(timer, state.now) } as CSSProperties} aria-hidden="true" />
                   <span className="wall-timer-row-name">
                     <ListName label={timerLabel(timer)} />
-                    <small>{ours ? `started ${startedWords(timer)}` : 'set by voice'}</small>
+                    {echo
+                      ? <small><span className="wall-timer-row-alexa">Alexa</span>{` · on the ${timer.name} Echo · set ${startedWords(timer)}`}</small>
+                      : <small>{ours ? `started ${startedWords(timer)}` : 'set by voice'}</small>}
                   </span>
                   <span className="wall-timer-row-time">
                     <i>{timerClock(left)}</i>
-                    {soon ? <span className="wall-timer-row-soon">soon</span> : <em>{`of ${timerClock(timer.totalSeconds)}`}</em>}
+                    {/* Alexa does not say an Echo timer's length: no "of". */}
+                    {soon ? <span className="wall-timer-row-soon">soon</span> : echo ? null : <em>{`of ${timerClock(timer.totalSeconds)}`}</em>}
                   </span>
                   {ours ? (
                     <button
@@ -504,7 +518,7 @@ function listView(
                       aria-label={`Dismiss ${timerLabel(timer)}`}
                       onClick={() => onCancel?.(timer)}
                     >
-                      {cancellingId === timer.id ? 'Stopping…' : 'Dismiss'}
+                      {cancellingId === timer.id ? (echo ? 'Asking…' : 'Stopping…') : 'Dismiss'}
                     </button>
                   ) : null}
                 </div>
@@ -512,7 +526,9 @@ function listView(
             })}
           </div>
         )}
-        <p className="wall-timer-hint">{count ? 'Dismiss stops a timer early.' : 'Timers started here or on another wall show in this list.'}</p>
+        <p className="wall-timer-hint">{count
+          ? (anyEcho ? 'Dismiss stops a timer early. An Alexa timer is asked to cancel on its own Echo.' : 'Dismiss stops a timer early.')
+          : 'Timers started here, on another wall or by asking Alexa show in this list.'}</p>
       </div>
     </div>
   );

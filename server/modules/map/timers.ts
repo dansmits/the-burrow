@@ -31,6 +31,7 @@ import { now as nowIso } from '../../lib/ids.ts';
 import { exactKeys, fileText, validIso } from '../../lib/restore.ts';
 import type { ExportFile, PanelApiCtx, Route } from '../../module.ts';
 import { ECHO_ANNOUNCE, intercomPage } from './intercom.ts';
+import { ECHO_TIMER_ID, echoTimers, echoTimerSources, markEchoCancelled, type EchoTimer } from './echo-timers.ts';
 
 export const TIMERS_MIGRATION = {
   name: 'map/020_timers.sql',
@@ -60,6 +61,12 @@ CREATE TABLE IF NOT EXISTS map_timer_settings (
 );`,
 };
 
+/** Which Echos' own timers a parent keeps off the wall (echo-timers.ts): none at first. */
+export const ECHO_TIMERS_MIGRATION = {
+  name: 'map/021_echo_timers.sql',
+  sql: `ALTER TABLE map_timer_settings ADD COLUMN echo_hidden TEXT NOT NULL DEFAULT '[]';`,
+};
+
 export const TIMERS_EXPORT_PATH = 'map/timers.json';
 
 // ---------------------------------------------------------------- the fixed parts
@@ -82,6 +89,10 @@ export const TIMER_BURST_MS = 60_000;
 export const TIMERS_RUNNING_MAX = 12;
 /** An announcement is made only this soon after a timer's zero, so a restart never announces an old one. */
 export const ANNOUNCE_WINDOW_MS = 60_000;
+/** While a done timer rings on the wall, its Echo rings again this often: the alarm sound, then its line. */
+export const ANNOUNCE_REPEAT_MS = 20_000;
+/** The most Echos a parent can keep off the wall: far more than a house has. */
+export const ECHO_HIDDEN_MAX = 50;
 
 /**
  * The pictures a quick timer may wear: kit files (client/public/wall/kit/),
@@ -95,7 +106,8 @@ export const TIMER_PICTURES = [
 export type TimerPicture = (typeof TIMER_PICTURES)[number];
 
 export type QuickTimer = { id: string; name: string; picture: TimerPicture; seconds: number };
-export type TimerSettings = { announce_entity: string | null; ring_seconds: number };
+/** `echo_hidden`: the Echos (`sensor.<echo>_next_timer`'s `<echo>`) whose own timers stay off the wall. */
+export type TimerSettings = { announce_entity: string | null; ring_seconds: number; echo_hidden: string[] };
 
 /** What a house that never set its quick timers gets. */
 export const DEFAULT_QUICK_TIMERS: readonly QuickTimer[] = [
@@ -109,7 +121,7 @@ export const DEFAULT_QUICK_TIMERS: readonly QuickTimer[] = [
   { id: 'teeth', name: 'Teeth', picture: 'task/teeth', seconds: 2 * 60 },
   { id: 'bedtime', name: 'Bedtime', picture: 'task/bed', seconds: 15 * 60 },
 ];
-export const DEFAULT_TIMER_SETTINGS: TimerSettings = { announce_entity: null, ring_seconds: DEFAULT_RING_SECONDS };
+export const DEFAULT_TIMER_SETTINGS: TimerSettings = { announce_entity: null, ring_seconds: DEFAULT_RING_SECONDS, echo_hidden: [] };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -119,6 +131,15 @@ const isPicture = (value: unknown): value is TimerPicture => typeof value === 's
 const QUICK_ID = /^[a-z0-9-]{1,40}$/;
 const REQUEST_ID = /^[A-Za-z0-9_-]{8,64}$/;
 const TIMER_ID = /^t_[A-Za-z0-9_-]{8,64}$/;
+const ECHO_NAME = /^[a-z0-9_]{1,64}$/;
+
+/** A list of Echos to keep off the wall, checked: each named as its sensor names it, none twice. Null when it is not that. */
+function echoList(value: unknown): string[] | null {
+  if (!Array.isArray(value) || value.length > ECHO_HIDDEN_MAX) return null;
+  if (value.some((one) => typeof one !== 'string' || !ECHO_NAME.test(one))) return null;
+  const list = [...new Set(value as string[])].sort();
+  return list.length === value.length ? list : null;
+}
 /** Letters, digits, spaces and a little punctuation: what a family types for a timer. No pictures, nothing invisible. */
 const NAME_LETTERS = /^[\p{L}\p{M}\p{N} '’&.,!?-]+$/u;
 
@@ -137,10 +158,10 @@ export function cleanName(value: unknown): string | null {
 // ---------------------------------------------------------------- the house's choices
 
 type QuickRow = { id: string; sort: number; name: string; picture: string; seconds: number; updated_at: string };
-type SettingsRow = { announce_entity: string | null; ring_seconds: number; updated_at: string };
+type SettingsRow = { announce_entity: string | null; ring_seconds: number; echo_hidden: string; updated_at: string };
 
 function settingsRow(db: DB): SettingsRow | null {
-  return db.query<SettingsRow, []>('SELECT announce_entity, ring_seconds, updated_at FROM map_timer_settings WHERE id = 1').get();
+  return db.query<SettingsRow, []>('SELECT announce_entity, ring_seconds, echo_hidden, updated_at FROM map_timer_settings WHERE id = 1').get();
 }
 
 export function readTimerSettings(db: DB): TimerSettings {
@@ -149,7 +170,16 @@ export function readTimerSettings(db: DB): TimerSettings {
   return {
     announce_entity: row.announce_entity && ECHO_ANNOUNCE.test(row.announce_entity) ? row.announce_entity : null,
     ring_seconds: (RING_SECONDS as readonly number[]).includes(row.ring_seconds) ? row.ring_seconds : DEFAULT_RING_SECONDS,
+    echo_hidden: hiddenOf(row.echo_hidden),
   };
+}
+
+function hiddenOf(raw: string): string[] {
+  try {
+    return echoList(JSON.parse(raw)) ?? [];
+  } catch {
+    return [];
+  }
 }
 
 /** The quick timers: the parent's list once one is saved (an empty list too), the defaults before. */
@@ -162,9 +192,10 @@ export function readQuickTimers(db: DB): QuickTimer[] {
 
 function writeSettings(db: DB, settings: TimerSettings, at: string): void {
   db.run(
-    `INSERT INTO map_timer_settings (id, announce_entity, ring_seconds, updated_at) VALUES (1, ?, ?, ?)
-     ON CONFLICT(id) DO UPDATE SET announce_entity = excluded.announce_entity, ring_seconds = excluded.ring_seconds, updated_at = excluded.updated_at`,
-    [settings.announce_entity, settings.ring_seconds, at],
+    `INSERT INTO map_timer_settings (id, announce_entity, ring_seconds, echo_hidden, updated_at) VALUES (1, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET announce_entity = excluded.announce_entity, ring_seconds = excluded.ring_seconds,
+       echo_hidden = excluded.echo_hidden, updated_at = excluded.updated_at`,
+    [settings.announce_entity, settings.ring_seconds, JSON.stringify(settings.echo_hidden), at],
   );
 }
 
@@ -193,12 +224,12 @@ export function checkedQuickTimers(raw: unknown): QuickTimer[] {
   });
 }
 
-/** A settings change: either of the two, the other kept. */
+/** A settings change: any of the three, the others kept. */
 export function changedTimerSettings(old: TimerSettings, raw: unknown, echos: ReadonlySet<string>): TimerSettings {
   if (!isRecord(raw)) throw badRequest('timer settings must be an object');
-  const extra = Object.keys(raw).find((key) => key !== 'announce_entity' && key !== 'ring_seconds');
+  const extra = Object.keys(raw).find((key) => key !== 'announce_entity' && key !== 'ring_seconds' && key !== 'echo_hidden');
   if (extra) throw badRequest(`timer settings do not have ${extra}`);
-  if (!Object.keys(raw).length) throw badRequest('say what changes: announce_entity or ring_seconds');
+  if (!Object.keys(raw).length) throw badRequest('say what changes: announce_entity, ring_seconds or echo_hidden');
   let announce = old.announce_entity;
   if ('announce_entity' in raw) {
     if (raw.announce_entity === null) announce = null;
@@ -210,7 +241,13 @@ export function changedTimerSettings(old: TimerSettings, raw: unknown, echos: Re
     if (!(RING_SECONDS as readonly unknown[]).includes(raw.ring_seconds)) throw badRequest(`ringing stops after ${RING_SECONDS.join(', ')} seconds`);
     ring = raw.ring_seconds as number;
   }
-  return { announce_entity: announce, ring_seconds: ring };
+  let hidden = old.echo_hidden;
+  if ('echo_hidden' in raw) {
+    const list = echoList(raw.echo_hidden);
+    if (!list) throw badRequest(`echo_hidden is a list of at most ${ECHO_HIDDEN_MAX} Echos, each once`);
+    hidden = list;
+  }
+  return { announce_entity: announce, ring_seconds: ring, echo_hidden: hidden };
 }
 
 // ---------------------------------------------------------------- running timers
@@ -265,18 +302,43 @@ export function doneLine(name: string | null): string {
 const PANEL: Actor = { kind: 'agent', id: 'panel', name: 'Kitchen panel', scopes: [] };
 
 /**
- * One pass of the announcer: every timer that reached zero inside the last
- * minute and has not been announced is marked, and said on the parent's Echo
- * if one is picked. Marked first, so two passes never say it twice.
+ * The wall timers to ring on the parents' Echo now: each that reached zero inside the last minute and
+ * was never rung there, and each still ringing on the wall (not stopped, inside its ring length) that
+ * was last rung ANNOUNCE_REPEAT_MS ago or more.
  */
-export async function announceDone(db: DB, ha: HomeAssistantClient | undefined, at: number): Promise<number> {
-  const due = db.query<{ id: string; name: string | null }, [number, number]>(
-    'SELECT id, name FROM map_timers WHERE stopped_at IS NULL AND announced_at IS NULL AND ends_at <= ? AND ends_at > ? ORDER BY ends_at',
-  ).all(at, at - ANNOUNCE_WINDOW_MS);
+function dueOnEcho(db: DB, at: number): { id: string; name: string | null; first: boolean }[] {
+  const ringMs = readTimerSettings(db).ring_seconds * 1000;
+  return db.query<{ id: string; name: string | null; announced_at: number | null }, [number, number, number, number]>(
+    `SELECT id, name, announced_at FROM map_timers WHERE stopped_at IS NULL AND ends_at <= ?1
+       AND ((announced_at IS NULL AND ends_at > ?2) OR (announced_at IS NOT NULL AND announced_at <= ?3 AND ends_at > ?4))
+     ORDER BY ends_at, id`,
+  ).all(at, at - ANNOUNCE_WINDOW_MS, at - ANNOUNCE_REPEAT_MS, at - ringMs)
+    .map((row) => ({ id: row.id, name: row.name, first: row.announced_at === null }));
+}
+
+/** How long the alarm sound is given before the line is said over it. */
+const SOUND_GAP_MS = 2_500;
+
+/**
+ * One pass of the announcer: every timer due on the Echo (`dueOnEcho`) is marked, then rung on the
+ * parent's Echo if one is picked: Alexa's alarm sound, then "<name> timer is done". Marked first, so
+ * two passes never ring it twice. It rings again every ANNOUNCE_REPEAT_MS until someone taps Stop or
+ * Dismiss on the wall, or the wall's ring length runs out. Answers how many lines were said.
+ */
+export async function announceDone(db: DB, ha: HomeAssistantClient | undefined, at: number, wait = (ms: number) => Bun.sleep(ms)): Promise<number> {
+  const due = dueOnEcho(db, at);
   if (!due.length) return 0;
   for (const timer of due) db.query('UPDATE map_timers SET announced_at = ? WHERE id = ?').run(at, timer.id);
   const echo = readTimerSettings(db).announce_entity;
   if (!echo || !ha) return 0;
+  // An announce group ("Everywhere") is no one device, so it has no sound: its line alone.
+  let sound = false;
+  try {
+    sound = (await ha.alexaCommand('panel', echo, 'alarm')).ok;
+  } catch {
+    sound = false;
+  }
+  if (sound) await wait(SOUND_GAP_MS);
   let said = 0;
   for (const timer of due) {
     let ok = false;
@@ -286,7 +348,8 @@ export async function announceDone(db: DB, ha: HomeAssistantClient | undefined, 
       ok = false;
     }
     if (ok) said += 1;
-    audit(db, PANEL, 'map.timer.announce', echo, { ok, named: timer.name !== null });
+    // The first ring is audited; its repeats are the same alarm.
+    if (timer.first) audit(db, PANEL, 'map.timer.announce', echo, { ok, sound, named: timer.name !== null });
   }
   return said;
 }
@@ -305,10 +368,7 @@ export function startTimerAnnouncer(db: DB, homeAssistant: () => Promise<HomeAss
           pruneTimers(db, at);
           pruned = at;
         }
-        const pending = db.query<{ n: number }, [number, number]>(
-          'SELECT COUNT(*) AS n FROM map_timers WHERE stopped_at IS NULL AND announced_at IS NULL AND ends_at <= ? AND ends_at > ?',
-        ).get(at, at - ANNOUNCE_WINDOW_MS)?.n ?? 0;
-        if (pending) await announceDone(db, await homeAssistant().catch(() => undefined), at);
+        if (dueOnEcho(db, at).length) await announceDone(db, await homeAssistant().catch(() => undefined), at);
       } catch {
         // A closed database at shutdown, or the house away: the next pass tries again.
       } finally {
@@ -325,11 +385,20 @@ export function startTimerAnnouncer(db: DB, homeAssistant: () => Promise<HomeAss
 export type TimersPanelDeps = {
   wallAllowed: (ctx: PanelApiCtx) => boolean;
   now: () => number;
+  /** The house, for Alexa's own timers (echo-timers.ts); none in a test or a house without one. */
+  homeAssistant?: () => Promise<HomeAssistantClient | undefined>;
 };
 
-/** What the wall reads: the running timers, the quick timers and how long a done one rings. */
-export function wallTimers(db: DB, at: number) {
-  return { timers: runningTimers(db, at), quick: readQuickTimers(db), ring_seconds: readTimerSettings(db).ring_seconds, now: at };
+/**
+ * What the wall reads: the running timers, the Echos' own (`echo_timers`, which the wall shows and
+ * never rings), the quick timers and how long a done one rings.
+ */
+export function wallTimers(db: DB, at: number, ha?: Pick<HomeAssistantClient, 'getStates'>) {
+  const settings = readTimerSettings(db);
+  return {
+    timers: runningTimers(db, at), echo_timers: echoTimers(ha, settings.echo_hidden, at) satisfies EchoTimer[],
+    quick: readQuickTimers(db), ring_seconds: settings.ring_seconds, now: at,
+  };
 }
 
 /** The wall's timer routes; null passes the request on. */
@@ -343,7 +412,8 @@ export function createTimersPanelApi(deps: TimersPanelDeps): (ctx: PanelApiCtx) 
     if (ctx.req.headers.has('cf-connecting-ip')) throw notFound();
     if (!deps.wallAllowed(ctx)) throw notFound();
     const at = deps.now();
-    if (ctx.method === 'GET') return json(wallTimers(ctx.db, at));
+    const house = async () => deps.homeAssistant?.().catch(() => undefined);
+    if (ctx.method === 'GET') return json(wallTimers(ctx.db, at, await house()));
 
     const body = await ctx.body<unknown>();
     if (!isRecord(body) || typeof body.id !== 'string' || !REQUEST_ID.test(body.id)) throw badRequest('expected a request id');
@@ -366,6 +436,27 @@ export function createTimersPanelApi(deps: TimersPanelDeps): (ctx: PanelApiCtx) 
       return started.ok ? json({ ok: true, timer: started.timer }) : json({ ok: false, reason: started.reason }, { status: 429 });
     }
 
+    // An Echo's timer: Dismiss says "cancel the timer" to that Echo. With two timers on it Alexa asks which, out loud.
+    if (ctx.subPath === '/timer-cancel' && typeof body.timer_id === 'string' && body.timer_id.startsWith('echo:')) {
+      const echo = exactKeys(body, ['id', 'timer_id']) ? ECHO_TIMER_ID.exec(body.timer_id)?.[1] : undefined;
+      if (!echo) throw badRequest('expected { id, timer_id }');
+      const ha = await house();
+      const timer = echoTimers(ha, [], at).find((one) => one.id === body.timer_id);
+      if (!ha || !timer) {
+        audit(ctx.db, PANEL, 'map.panel.timer.cancel', 'echo', { stopped: 0, echo: true });
+        return json({ ok: true, stopped: 0 });
+      }
+      let ok = false;
+      try {
+        ok = (await ha.alexaCommand('panel', `sensor.${echo}_next_timer`, 'cancel_timer')).ok;
+      } catch {
+        ok = false;
+      }
+      if (ok) markEchoCancelled(echo, timer.ends_at, at);
+      audit(ctx.db, PANEL, 'map.panel.timer.cancel', 'echo', { stopped: ok ? 1 : 0, echo: true });
+      return ok ? json({ ok: true, stopped: 1 }) : json({ ok: false, reason: 'echo_unreachable' }, { status: 502 });
+    }
+
     const ids = ctx.subPath === '/timer-cancel'
       ? (exactKeys(body, ['id', 'timer_id']) && typeof body.timer_id === 'string' ? [body.timer_id] : null)
       : (exactKeys(body, ['id', 'timer_ids']) && Array.isArray(body.timer_ids) && body.timer_ids.length <= TIMERS_RUNNING_MAX ? body.timer_ids : null);
@@ -384,6 +475,8 @@ export type TimersAdminPage = {
   settings: TimerSettings;
   /** The Echos the house has, for "Also announce on". */
   echos: { entity_id: string; name: string }[];
+  /** Every Echo with a timer sensor, for "Alexa timers": `on` while its timers show on the wall. */
+  echo_timers: { echo: string; name: string; on: boolean }[];
   pictures: readonly TimerPicture[];
   max: number;
   ring_choices: readonly number[];
@@ -394,8 +487,16 @@ export function timersRoutes(deps: { homeAssistant: () => Promise<HomeAssistantC
     const ha = await deps.homeAssistant().catch(() => undefined);
     return intercomPage(db, ha).echos.filter((echo) => !echo.gone).map((echo) => ({ entity_id: echo.entity_id, name: echo.name }));
   };
+  const echoTimersOf = async (db: DB) => {
+    const hidden = readTimerSettings(db).echo_hidden;
+    const found = echoTimerSources(await deps.homeAssistant().catch(() => undefined));
+    const known = new Set(found.map((one) => one.echo));
+    // An unticked Echo Home Assistant no longer has stays listed, so a parent can tick it back.
+    const gone = hidden.filter((echo) => !known.has(echo)).map((echo) => ({ echo, name: echo.replace(/_/g, ' ') }));
+    return [...found, ...gone].map((one) => ({ echo: one.echo, name: one.name, on: !hidden.includes(one.echo) }));
+  };
   const page = async (db: DB): Promise<TimersAdminPage> => ({
-    quick: readQuickTimers(db), settings: readTimerSettings(db), echos: await echosOf(db),
+    quick: readQuickTimers(db), settings: readTimerSettings(db), echos: await echosOf(db), echo_timers: await echoTimersOf(db),
     pictures: TIMER_PICTURES, max: QUICK_TIMERS_MAX, ring_choices: RING_SECONDS,
   });
   return [
@@ -435,7 +536,7 @@ export function timersRoutes(deps: { homeAssistant: () => Promise<HomeAssistantC
           // The first save of anything keeps the list the wall showed, so the defaults do not vanish.
           if (first) writeQuick(ctx.db, quick, at);
         })();
-        audit(ctx.db, ctx.actor, 'map.timers.settings', next.announce_entity, { ring_seconds: next.ring_seconds });
+        audit(ctx.db, ctx.actor, 'map.timers.settings', next.announce_entity, { ring_seconds: next.ring_seconds, echo_hidden: next.echo_hidden.length });
         return page(ctx.db);
       },
     },
@@ -450,7 +551,7 @@ export function exportTimers(db: DB): ExportFile[] {
   if (!row) return [];
   const quick = db.query<QuickRow, []>('SELECT id, sort, name, picture, seconds, updated_at FROM map_quick_timers ORDER BY sort, id').all()
     .map((one) => ({ id: one.id, name: one.name, picture: one.picture, seconds: one.seconds, updated_at: one.updated_at }));
-  const content = { announce_entity: row.announce_entity, ring_seconds: row.ring_seconds, updated_at: row.updated_at, quick };
+  const content = { announce_entity: row.announce_entity, ring_seconds: row.ring_seconds, echo_hidden: hiddenOf(row.echo_hidden), updated_at: row.updated_at, quick };
   return [{ path: TIMERS_EXPORT_PATH, content: JSON.stringify(content, null, 2) + '\n' }];
 }
 
@@ -460,9 +561,13 @@ export function restoreTimers(db: DB, files: readonly ExportFile[]): void {
   if (content === undefined) throw new Error(`${TIMERS_EXPORT_PATH} is not a plain file`);
   let data: unknown;
   try { data = JSON.parse(content); } catch { throw new Error(`${TIMERS_EXPORT_PATH} is not JSON`); }
-  if (!isRecord(data) || !exactKeys(data, ['announce_entity', 'ring_seconds', 'updated_at', 'quick'])) {
-    throw new Error(`${TIMERS_EXPORT_PATH} must hold exactly announce_entity, ring_seconds, updated_at and quick`);
+  // An export from before Alexa's timers has no echo_hidden: every Echo shows.
+  if (!isRecord(data) || !(exactKeys(data, ['announce_entity', 'ring_seconds', 'updated_at', 'quick'])
+    || exactKeys(data, ['announce_entity', 'ring_seconds', 'echo_hidden', 'updated_at', 'quick']))) {
+    throw new Error(`${TIMERS_EXPORT_PATH} must hold exactly announce_entity, ring_seconds, echo_hidden, updated_at and quick`);
   }
+  const hidden = 'echo_hidden' in data ? echoList(data.echo_hidden) : [];
+  if (!hidden) throw new Error(`${TIMERS_EXPORT_PATH}: echo_hidden is not a list of Echos`);
   if (!(data.announce_entity === null || (typeof data.announce_entity === 'string' && ECHO_ANNOUNCE.test(data.announce_entity)))) throw new Error(`${TIMERS_EXPORT_PATH}: announce_entity is not an Echo`);
   if (!(RING_SECONDS as readonly unknown[]).includes(data.ring_seconds)) throw new Error(`${TIMERS_EXPORT_PATH}: ring_seconds is not a choice`);
   if (!validIso(data.updated_at)) throw new Error(`${TIMERS_EXPORT_PATH}: updated_at is not a time`);
@@ -479,7 +584,7 @@ export function restoreTimers(db: DB, files: readonly ExportFile[]): void {
     }
   });
   if (rows.length > QUICK_TIMERS_MAX || new Set(rows.map((row) => row.quick.id)).size !== rows.length) throw new Error(`${TIMERS_EXPORT_PATH}: quick timers repeat or overflow`);
-  writeSettings(db, { announce_entity: data.announce_entity as string | null, ring_seconds: data.ring_seconds as number }, data.updated_at as string);
+  writeSettings(db, { announce_entity: data.announce_entity as string | null, ring_seconds: data.ring_seconds as number, echo_hidden: hidden }, data.updated_at as string);
   db.run('DELETE FROM map_quick_timers');
   rows.forEach((row, sort) => {
     db.query('INSERT INTO map_quick_timers (id, sort, name, picture, seconds, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
