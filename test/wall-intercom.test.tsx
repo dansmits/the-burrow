@@ -13,7 +13,7 @@ import { COOKIE } from '../server/auth.ts';
 import { HA_ANNOUNCE_MAX, HomeAssistantClient, type HAClientOptions, type HAState } from '../server/ha.ts';
 import { sha256 } from '../server/lib/ids.ts';
 import { configureMapHomeAssistant } from '../server/modules/map/index.ts';
-import { announcement, exportIntercom, haName, INTERCOM_TEST_LINE, restoreIntercom, roomFromHaName } from '../server/modules/map/intercom.ts';
+import { announcement, exportIntercom, offlineWords, haName, INTERCOM_TEST_LINE, restoreIntercom, roomFromHaName } from '../server/modules/map/intercom.ts';
 import { seedUsers, userId } from '../server/seed.ts';
 import { IntercomSheet } from '../client/src/wall/intercom/Intercom.tsx';
 import { INTERCOM_LINES, forgetIntercomRooms, intercomRooms as readRooms, lineDraft, roomColumns, roomWords } from '../client/src/wall/intercom/intercom.ts';
@@ -235,6 +235,32 @@ describe('the wall routes', () => {
     const audits = app.db.query<{ action: string; target: string; meta: string }, []>("SELECT action, target, meta FROM audit_log WHERE action = 'map.panel.intercom'").all();
     expect(audits.map((row) => [row.target, JSON.parse(row.meta)])).toEqual([['notify.upstairs_echo_show_announce', { rooms: 1, ok: true }]]);
     expect(JSON.stringify(audits)).not.toContain('Bedtime');
+  });
+
+  test('an Echo Home Assistant reports offline: refused before the house hears it, naming the room, and audited', async () => {
+    delete process.env.BURROW_WALL_NETS;
+    const app = createApp(':memory:');
+    seedUsers(app.db);
+    const offline = { ...echo('notify.upstairs_echo_show_announce', 'Upstairs Echo Show Announce'), state: 'unavailable' };
+    const house = await houseWith([ECHOS[0]!, offline]);
+    const say = (body: unknown) => ask(app, '/api/panel/m/map/intercom', { method: 'POST', body });
+    const refused = await say({ rooms: ['notify.kitchen_echo_announce', 'notify.upstairs_echo_show_announce'], message: 'Dinner' });
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toEqual({ ok: false, reason: 'offline', message: 'Upstairs is offline. Nothing was said.' });
+    expect(house.posts).toHaveLength(0);
+    expect((await say({ rooms: ['notify.kitchen_echo_announce'], message: 'Dinner' })).status).toBe(200);
+    expect(house.posts).toHaveLength(1);
+    const audits = app.db.query<{ meta: string }, []>("SELECT meta FROM audit_log WHERE action = 'map.panel.intercom' ORDER BY id").all();
+    expect(audits.map((row) => JSON.parse(row.meta))).toEqual([{ rooms: 2, ok: false, offline: 1 }, { rooms: 1, ok: true }]);
+
+    const parent = cookieFor(app, 'Alex');
+    const tested = await ask(app, '/api/m/map/intercom/test', { method: 'POST', cookie: parent, body: { entity_id: 'notify.upstairs_echo_show_announce' } });
+    expect(tested.status).toBe(409);
+    expect(house.posts).toHaveLength(1);
+  });
+
+  test('the words name every offline room', () => {
+    expect(offlineWords([{ id: 'a', name: 'Kitchen' }, { id: 'b', name: 'Den' }, { id: 'c', name: "Amelia's Dot!" }])).toBe("Kitchen, Den and Amelia's Dot! are offline. Nothing was said.");
   });
 
   test('with no Echo found the intercom does not exist', async () => {

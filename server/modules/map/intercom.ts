@@ -192,6 +192,25 @@ export function putEcho(db: DB, page: IntercomPage, entityId: string, change: Re
   return { ...echo, on, new: false, name: name ?? roomFromHaName(echo.ha_name) };
 }
 
+/**
+ * The rooms whose Echo Home Assistant reports offline (`unavailable`). Home
+ * Assistant still answers a call to one with a success while saying nothing
+ * (a call to Amelia's Dot while it was offline, 2026-12-19), so the Burrow
+ * refuses it first and says which room. An Echo the Burrow has not read
+ * stays callable: only an Echo reported offline is refused.
+ */
+export function offlineRooms(ha: HomeAssistantClient | undefined, rooms: readonly IntercomRoom[]): IntercomRoom[] {
+  if (!ha || ha.getSync().last_success === null) return [];
+  return rooms.filter((room) => ha.getState(room.id)?.state === 'unavailable');
+}
+
+/** What the wall says when a picked room's Echo is offline. */
+export function offlineWords(rooms: readonly IntercomRoom[]): string {
+  const names = rooms.map((room) => room.name);
+  const list = names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+  return `${list} ${names.length === 1 ? 'is' : 'are'} offline. Nothing was said.`;
+}
+
 const PICTURE = /[\p{Extended_Pictographic}\u{FE0F}\u{1F1E6}-\u{1F1FF}]/u;
 const INVISIBLE = /[\p{Cc}\p{Cf}]/u;
 
@@ -294,6 +313,11 @@ export function intercomRoutes(deps: Pick<IntercomDeps, 'homeAssistant'>): Route
         const page = intercomPage(ctx.db, ha);
         const echo = page.echos.find((one) => one.entity_id === body?.entity_id && !one.gone);
         if (!ha || !echo) throw notFound('That Echo is not on the intercom.');
+        const offline = offlineRooms(ha, [{ id: echo.entity_id, name: echo.name }]);
+        if (offline.length) {
+          audit(ctx.db, ctx.actor, 'map.intercom.test', echo.entity_id, { ok: false, offline: true });
+          return json({ ok: false, reason: 'offline', message: offlineWords(offline) }, { status: 409 });
+        }
         let ok = false;
         let words = '';
         try {
@@ -328,6 +352,11 @@ export async function intercomPanelApi(ctx: PanelApiCtx, deps: IntercomDeps): Pr
   const ids = [...new Set(asked)];
   if (ids.some((id) => typeof id !== 'string' || !known.has(id))) throw badRequest('that room is not on the intercom');
   const line = announcement(message);
+  const offline = offlineRooms(ha, rooms.filter((room) => ids.includes(room.id)));
+  if (offline.length) {
+    audit(ctx.db, deps.panelActor, 'map.panel.intercom', (ids as string[]).join(','), { rooms: ids.length, ok: false, offline: offline.length });
+    return json({ ok: false, reason: 'offline', message: offlineWords(offline) }, { status: 409 });
+  }
   let ok = false;
   let words = 'The house is not connected.';
   if (ha) {

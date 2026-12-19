@@ -18,6 +18,12 @@ import { WALL_IDLE_MS } from '../views/auto-view.ts';
 import { INTERCOM_LINES, INTERCOM_MAX, INTERCOM_REREAD_MS, forgetIntercomRooms, intercomRooms, lineDraft, roomColumns, roomWords } from './intercom.ts';
 import './wall-intercom.css';
 
+/** The server's words when a picked room's Echo is offline (a 409 with reason `offline`), so the wall names the room. */
+function offlineMessage(error: unknown): string | null {
+  const { status, body } = (error ?? {}) as { status?: unknown; body?: { reason?: unknown; message?: unknown } };
+  return status === 409 && body?.reason === 'offline' && typeof body.message === 'string' ? body.message : null;
+}
+
 /** The intercom's rooms, read again every INTERCOM_REREAD_MS; null until read, and while it is off. */
 export function useIntercom(read?: () => Promise<WallIntercom>): WallIntercom | null {
   const [found, setFound] = useState<WallIntercom | null>(null);
@@ -85,7 +91,7 @@ export function IntercomSheet({ intercom, onClose, say = api.panelIntercomSay }:
     setSaid(null);
     say(rooms, line)
       .then(() => setSaid({ ok: true, words: `Said in ${where}.` }))
-      .catch(() => setSaid({ ok: false, words: 'The house did not say that. Try again in a moment.' }))
+      .catch((error: unknown) => setSaid({ ok: false, words: offlineMessage(error) ?? 'The house did not say that. Try again in a moment.' }))
       .finally(() => setBusy(false));
   };
 
