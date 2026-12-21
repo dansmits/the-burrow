@@ -90,12 +90,12 @@ describe('the note board: its table and its name', () => {
   test('owlery/004_note.sql is the name the foundation held for lane E', () => {
     expect(Object.keys(RESERVED_MIGRATIONS)).toContain('owlery/004_note.sql');
     expect(owlery.migrations.map((m) => m.name)).toContain('owlery/004_note.sql');
-    expect(owlery.migrations.at(-1)!.name).toBe('owlery/005_retire_letters.sql');
+    expect(owlery.migrations.at(-1)!.name).toBe('owlery/006_saved_drawings.sql');
     const db = freshDb();
     const tables = db.query<{ name: string }, []>("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'owlery_note%' ORDER BY name").all();
-    expect(tables.map((t) => t.name)).toEqual(['owlery_note_sheets', 'owlery_note_strokes']);
+    expect(tables.map((t) => t.name)).toEqual(['owlery_note_saved', 'owlery_note_sheets', 'owlery_note_strokes']);
     // No column names a person: the note is the house's.
-    const columns = ['owlery_note_sheets', 'owlery_note_strokes'].flatMap((table) =>
+    const columns = ['owlery_note_saved', 'owlery_note_sheets', 'owlery_note_strokes'].flatMap((table) =>
       db.query<{ name: string }, [string]>('SELECT name FROM pragma_table_info(?)').all(table).map((c) => c.name));
     expect(columns.length).toBeGreaterThan(8);
     for (const column of columns) expect(column).not.toMatch(/user|by|person|author|who/);
@@ -222,7 +222,11 @@ describe('the wall writes the note (ISC-54, ISC-115)', () => {
       line('short'),
       line('has space 1'),
       line('lineAAAA1', 'purple'),
-      line('lineAAAA1', 'blue', 4),
+      line('lineAAAA1', '#123'),
+      line('lineAAAA1', '#AABBCC'),
+      line('lineAAAA1', 'blue', 5),
+      { ...line('lineAAAA1'), t: 'spray' },
+      { ...line('lineAAAA1'), t: 'fill' },
       line('lineAAAA1', 'blue', 2, [[1.5, 2]]),
       line('lineAAAA1', 'blue', 2, [[1001, 2]]),
       line('lineAAAA1', 'blue', 2, []),

@@ -1624,7 +1624,9 @@ export type OwleryPanelBlock = {
   note?: OwleryNote | null;
 };
 /** The family's one shared note on the wall (F6, ISC-52 to ISC-56): its strokes and when it last changed. */
-export type OwleryNote = { ink: LetterInk; updated_at: string };
+export type OwleryNote = { ink: LetterInk; updated_at: string; rev?: number };
+/** One saved drawing in the note board's gallery. */
+export type SavedNoteDrawing = { id: string; title: string; strokes: InkStroke[]; created_at: string; updated_at: string };
 
 export type DayLoad = 0 | 1 | 2;
 
@@ -2981,6 +2983,22 @@ export const api = {
     call<{ ok: boolean; message: string; now: AlexaNow | null }>('/api/panel/m/music/alexa/control', { method: 'POST', body: JSON.stringify({ echo, action }) }),
   panelMusicGroup: (room: string, rooms: string[], confirmation?: string) =>
     call<WallMusicResult>('/api/panel/m/music/group', { method: 'POST', body: JSON.stringify({ room, rooms, confirmation }) }),
+  panelNoteSavedList: () => call<{ drawings: SavedNoteDrawing[] }>('/api/panel/m/owlery/note/saved'),
+  panelNoteSavedSave: (title: string, id?: string | null) =>
+    call<{ drawing: SavedNoteDrawing; drawings: SavedNoteDrawing[] }>('/api/panel/m/owlery/note/saved', {
+      method: 'POST',
+      body: JSON.stringify(id ? { title, id } : { title }),
+    }),
+  panelNoteSavedLoad: (id: string) =>
+    call<{ note: OwleryNote; drawing: SavedNoteDrawing }>('/api/panel/m/owlery/note/saved/load', {
+      method: 'POST',
+      body: JSON.stringify({ id }),
+    }),
+  panelNoteSavedDelete: (id: string) =>
+    call<{ drawings: SavedNoteDrawing[] }>('/api/panel/m/owlery/note/saved/delete', {
+      method: 'POST',
+      body: JSON.stringify({ id }),
+    }),
   panel: () =>
     call<{
       today: string;

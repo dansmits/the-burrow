@@ -90,6 +90,8 @@ export type NoteBoard = {
   clear: () => void;
   /** The note as the panel or a read carried it. */
   adopt: (note: OwleryNote | null | undefined) => void;
+  /** Replace the board with a freshly loaded saved drawing from the house. */
+  replace: (note: OwleryNote | null | undefined) => void;
   /** Read the house's note now. */
   refresh: () => Promise<void>;
   stop: () => void;
@@ -299,6 +301,15 @@ export function createNoteBoard(deps: NoteBoardDeps): NoteBoard {
     adopt(note) {
       if (!stopped && take(note)) changed();
     },
+    replace(note) {
+      if (stopped) return;
+      endClearOffer();
+      owed = [];
+      deps.keep(owed);
+      saving = 'saved';
+      if (take(note)) changed();
+      else changed();
+    },
     refresh,
     stop() {
       stopped = true;
@@ -321,7 +332,12 @@ const OWED_KEY = 'burrow.wall.note.owed';
 export function opRequest(op: NoteOp): { path: string; body: Record<string, unknown> } {
   switch (op.kind) {
     case 'stroke':
-      return { path: `${NOTE_ROUTE}/strokes`, body: { id: op.stroke.id, p: op.stroke.p, c: op.stroke.c, w: op.stroke.w } };
+      return {
+        path: `${NOTE_ROUTE}/strokes`,
+        body: op.stroke.t && op.stroke.t !== 'pen'
+          ? { id: op.stroke.id, p: op.stroke.p, c: op.stroke.c, w: op.stroke.w, t: op.stroke.t }
+          : { id: op.stroke.id, p: op.stroke.p, c: op.stroke.c, w: op.stroke.w },
+      };
     case 'undo':
       return { path: `${NOTE_ROUTE}/undo`, body: { stroke: op.stroke } };
     case 'clear':

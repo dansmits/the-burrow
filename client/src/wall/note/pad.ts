@@ -20,12 +20,14 @@ import type { NoteBoard } from './board.ts';
 import {
   growLine,
   MAX_NOTE_BYTES,
+  NOTE_ERASER,
   noteBytes,
   noteHasRoom,
   startLine,
   type LiveLine,
   type NotePen,
   type NoteStroke,
+  type NoteTool,
   type NoteWidth,
 } from './ink.ts';
 
@@ -33,8 +35,8 @@ import {
 type Live = { pointer: number; id: string; line: LiveLine; bounds: InkBounds; room: number };
 
 export type NotePad = {
-  /** A finger lands: 'started', or 'full' when the note has no room for another line. A line already under a finger is finished first. */
-  down: (pointer: number, bounds: InkBounds, at: PointerPosition, pen: NotePen, width: NoteWidth) => 'started' | 'full';
+  /** A finger lands: 'started', 'filled' (paint bucket tap), or 'full' when the note has no room for another line. A line already under a finger is finished first. */
+  down: (pointer: number, bounds: InkBounds, at: PointerPosition, pen: NotePen, width: NoteWidth, tool?: NoteTool) => 'started' | 'filled' | 'full';
   /** The finger moves through these places: 'grew', 'still' (nothing new), or 'full' (the line can grow no more). */
   move: (pointer: number, at: readonly PointerPosition[]) => 'grew' | 'still' | 'full';
   /** The finger lifts (or the browser lost it): the finished line, handed to the store, or null when it was not this finger's. */
@@ -54,7 +56,10 @@ export type NotePadDeps = {
   paint: (line: NoteStroke, from: number) => void;
 };
 
-const asStroke = (live: Live): NoteStroke => ({ id: live.id, p: live.line.p, c: live.line.pen, w: live.line.width });
+const asStroke = (live: Live): NoteStroke =>
+  live.line.tool && live.line.tool !== 'pen' && live.line.pen !== NOTE_ERASER
+    ? { id: live.id, p: live.line.p, c: live.line.pen, w: live.line.width, t: live.line.tool }
+    : { id: live.id, p: live.line.p, c: live.line.pen, w: live.line.width };
 
 export function createNotePad(deps: NotePadDeps): NotePad {
   let live: Live | null = null;
@@ -69,12 +74,18 @@ export function createNotePad(deps: NotePadDeps): NotePad {
   };
 
   return {
-    down(pointer, bounds, at, pen, width) {
+    down(pointer, bounds, at, pen, width, tool = 'pen') {
       finish();
       const strokes = deps.board.state().strokes;
       if (!noteHasRoom(strokes)) return 'full';
       const point = normalizeInkPoint(bounds, at);
-      live = { pointer, id: deps.newId(), line: startLine(pen, width, point), bounds, room: MAX_NOTE_BYTES - noteBytes(strokes) };
+      if (tool === 'fill' && pen !== NOTE_ERASER) {
+        const stroke: NoteStroke = { id: deps.newId(), p: [point], c: pen, w: width, t: 'fill' };
+        deps.paint(stroke, 0);
+        deps.board.draw(stroke);
+        return 'filled';
+      }
+      live = { pointer, id: deps.newId(), line: startLine(pen, width, point, tool), bounds, room: MAX_NOTE_BYTES - noteBytes(strokes) };
       deps.paint(asStroke(live), 0);
       return 'started';
     },

@@ -32,7 +32,7 @@ export function fitCanvas(canvas: HTMLCanvasElement): InkSize | null {
 
 /** The canvas's context as the note's painter uses it, or null where there is none. */
 export function inkContext(canvas: HTMLCanvasElement | null): InkContext | null {
-  return (canvas?.getContext('2d') as InkContext | null | undefined) ?? null;
+  return (canvas?.getContext('2d', { willReadFrequently: true }) as InkContext | null | undefined) ?? null;
 }
 
 /** Repaint on every change of the note and of the stage's size. */

@@ -41,6 +41,7 @@ export const owlery: BurrowModule = {
     // The family's note board on the kitchen wall (note.ts; the name lane E holds in reserved-migrations.ts).
     { name: 'owlery/004_note.sql', sql: readFileSync(join(import.meta.dir, '004_note.sql'), 'utf8') },
     RETIRE_LETTERS_MIGRATION,
+    { name: 'owlery/006_saved_drawings.sql', sql: readFileSync(join(import.meta.dir, '006_saved_drawings.sql'), 'utf8') },
   ],
 
   // A parent's phone: the note board's last cleared note, brought back for a day (note.ts).

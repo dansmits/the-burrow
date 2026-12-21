@@ -1,34 +1,13 @@
 /**
  * The family's note board, full screen (run ISA wall-kit F6,
- * ISC-52 to ISC-58, ISC-115, ISC-116; approved mockup beats-4-note): lane E's.
+ * ISC-52 to ISC-58, ISC-115, ISC-116; redesigned per approved mockup
+ * var/mockup-note-redesign.html with 6 drawing tools, 4 sizes, 12-swatch +
+ * full Color Picker sheet, and Save / Reload Saved Drawings gallery).
  *
  * The shell's `note` view, opened from the note on the home board
- * (NoteSlip.tsx). A finger writes on the sheet in one of five inks, each named
- * on its pen, at one of three widths, or rubs ink out with the eraser. Close,
- * Undo and Clear sit in the bar and the pens in their own panel, all outside
- * the sheet, so nothing drawn can cover a control (ISC-58).
- *
- * How it writes with no lag (ISC-53): the line under the finger is painted
- * straight onto the canvas from each pointer event, every coalesced point
- * included, with no React render in between (pad.ts); React hears of the line
- * once, when the finger lifts. The pad is an HTML element and the canvas under
- * it only shows (repo CLAUDE.md: touch surfaces are HTML). Everything a
- * handler needs from its event (the sheet's box, the places) is read at event
- * time into locals; no state updater reads an event or a ref (the Owlery ink
- * pad's trap).
- *
- * Each line is handed to the wall's note store the moment the finger lifts
- * (board.ts), which owes it to the house until the house has it; a line still
- * under a finger when the board closes (the idle return, Zone Mode) is
- * finished and handed over the same way (ISC-115). While a finger is down, for
- * HOLD_AFTER_LINE after the last line, while a clear can be undone and while a
- * change is owed, the board holds the wall (hold.ts, ISC-116). It tells the
- * wall's note-in-use (use.ts) as a finger lands and a line is finished: the
- * idle return reads that before it leaves the board, and its renewals touch the
- * hold, which would otherwise lapse four minutes into a long sitting.
- *
- * Its name mark is the look's graphic (LookGlyph, approved icons v3 2026-12-15)
- * for the jewel ground, in its 64 px box, and THE NOTE says what the page is.
+ * (NoteSlip.tsx). Every control sits outside the 1296 by 792 drawing sheet so
+ * nothing drawn can cover a control (ISC-58). The pad is an HTML element and
+ * the canvas under it only shows (touch surfaces are HTML).
  */
 import { LookGlyph } from '../look/LookGlyph.tsx';
 import {
@@ -40,22 +19,27 @@ import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
+import { api, type SavedNoteDrawing } from '../../api.ts';
 import type { WallPanel } from '../contract.ts';
 import { useWallHold } from '../hold.ts';
 import { wallNoteBoard, type NoteBoard } from './board.ts';
 import {
   newNoteId,
   NOTE_ERASER,
-  NOTE_INKS,
+  NOTE_TOOLS,
   NOTE_WIDTHS,
   paintLine,
   paintNote,
   type InkColour,
   type InkSize,
   type NotePen,
+  type NoteTool,
   type NoteWidth,
 } from './ink.ts';
-import { NoteMark } from './marks.tsx';
+import { NOTE_QUICK_SWATCHES, penColorInfo } from './palette.ts';
+import { NoteMark, type NoteMarkKind } from './marks.tsx';
+import { NoteColorSheet } from './NoteColorSheet.tsx';
+import { defaultDrawingTitle, NoteGallerySheet, NoteReplaceSheet, NoteSaveSheet } from './NoteSavedSheets.tsx';
 import { fitCanvas, inkContext, tokenColours } from './NoteSheet.tsx';
 import { createNotePad, type NotePad } from './pad.ts';
 import { clearWords, HOLD_AFTER_LINE, noteHolds, savingWords, undoLeftWords, undoWords } from './words.ts';
@@ -76,11 +60,21 @@ export type WallNoteProps = {
   use?: NoteUse;
 };
 
+type ActiveTool = NoteTool | 'eraser';
+type ActiveSheet = null | 'colors' | 'gallery' | 'save' | 'confirm';
+
+const TOOL_BUTTONS: readonly { id: ActiveTool; label: string; hint: string; mark: NoteMarkKind }[] = [
+  ...NOTE_TOOLS.map((t) => ({ id: t.id as ActiveTool, label: t.label, hint: t.hint, mark: t.id as NoteMarkKind })),
+  { id: 'eraser', label: 'Eraser', hint: 'rubs out ink', mark: 'eraser' },
+];
+
 export function WallNote({ panel, onHome, board: given, use: givenUse }: WallNoteProps) {
   const board = given ?? wallNoteBoard();
   const use = givenUse ?? wallNoteUse();
   const state = useSyncExternalStore(board.subscribe, board.state, board.state);
-  const [pen, setPen] = useState<NotePen>('blue');
+
+  const [tool, setTool] = useState<ActiveTool>('pen');
+  const [color, setColor] = useState<Exclude<NotePen, 'erase'>>('blue');
   const [width, setWidth] = useState<NoteWidth>(2);
   const [fingerDown, setFingerDown] = useState(false);
   const [lastLineAt, setLastLineAt] = useState<number | null>(null);
@@ -88,6 +82,16 @@ export function WallNote({ panel, onHome, board: given, use: givenUse }: WallNot
   const [now, setNow] = useState(() => Date.now());
   /** The note-in-use's renewal count (use.ts): each new one touches the hold. */
   const [renewal, setRenewal] = useState(0);
+
+  // Saved drawings gallery & overlay sheets state
+  const [sheet, setSheet] = useState<ActiveSheet>(null);
+  const [savedDrawings, setSavedDrawings] = useState<SavedNoteDrawing[]>([]);
+  const [galleryLoading, setGalleryLoading] = useState(false);
+  const [galleryBusy, setGalleryBusy] = useState(false);
+  const [galleryError, setGalleryError] = useState('');
+  const [activeDoc, setActiveDoc] = useState<{ id: string; title: string } | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const [pendingLoad, setPendingLoad] = useState<SavedNoteDrawing | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   /** The ids of the lines on the canvas now, in order, so a line just lifted is not painted twice. */
@@ -112,8 +116,17 @@ export function WallNote({ panel, onHome, board: given, use: givenUse }: WallNot
   useEffect(() => { board.adopt(panelNote); }, [board, panelNote]);
   useEffect(() => { void board.refresh(); }, [board]);
 
-  // ISC-116: the board holds the wall while it is being written on.
-  const holding = noteHolds({ fingerDown, lastLineAt, now: Date.now(), offered: state.cleared !== null, owed: state.owed });
+  // Load saved drawings count once on open so the SAVED button shows how many are kept.
+  useEffect(() => {
+    let alive = true;
+    api.panelNoteSavedList()
+      .then((res) => { if (alive) setSavedDrawings(res.drawings); })
+      .catch(() => { /* Gallery retries when opened */ });
+    return () => { alive = false; };
+  }, []);
+
+  // ISC-116: the board holds the wall while it is being written on or while a sheet is open.
+  const holding = sheet !== null || noteHolds({ fingerDown, lastLineAt, now: Date.now(), offered: state.cleared !== null, owed: state.owed });
   useWallHold(holding, 'the note board is being written on', renewal);
   // A finger landing, a line finished, and every half minute a finger stays down touch the hold (use.ts).
   useEffect(() => use.onRenew(setRenewal), [use]);
@@ -173,7 +186,11 @@ export function WallNote({ panel, onHome, board: given, use: givenUse }: WallNot
     use.lifted();
     setFingerDown(false);
     setLastLineAt(Date.now());
+    setDirty(true);
   };
+
+  const activePen: NotePen = tool === 'eraser' ? NOTE_ERASER : color;
+  const activeTool: NoteTool = tool === 'eraser' ? 'pen' : tool;
 
   const down = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
@@ -185,7 +202,7 @@ export function WallNote({ panel, onHome, board: given, use: givenUse }: WallNot
     const at = { clientX: event.clientX, clientY: event.clientY };
     const pointer = event.pointerId;
     const before = pad.pointer();
-    const started = pad.down(pointer, bounds, at, pen, width);
+    const started = pad.down(pointer, bounds, at, activePen, width, activeTool);
     if (before !== null) {
       use.lifted();
       setLastLineAt(Date.now());
@@ -195,6 +212,13 @@ export function WallNote({ panel, onHome, board: given, use: givenUse }: WallNot
       return;
     }
     event.preventDefault();
+    if (started === 'filled') {
+      use.lifted();
+      setNoRoom(false);
+      setLastLineAt(Date.now());
+      setDirty(true);
+      return;
+    }
     try {
       target.setPointerCapture(pointer);
     } catch {
@@ -230,11 +254,111 @@ export function WallNote({ panel, onHome, board: given, use: givenUse }: WallNot
     if (line) finished(line.id);
   };
 
+  // Saved Drawings actions
+  const refreshGallery = async () => {
+    setGalleryLoading(true);
+    setGalleryError('');
+    try {
+      const res = await api.panelNoteSavedList();
+      setSavedDrawings(res.drawings);
+    } catch (err) {
+      setGalleryError(err instanceof Error && err.message ? err.message : 'Could not load saved drawings.');
+    } finally {
+      setGalleryLoading(false);
+    }
+  };
+
+  const openGallery = () => {
+    setSheet('gallery');
+    void refreshGallery();
+  };
+
+  const openSave = () => {
+    setGalleryError('');
+    setSheet('save');
+  };
+
+  const executeLoad = async (drawing: SavedNoteDrawing) => {
+    setGalleryBusy(true);
+    setGalleryError('');
+    try {
+      const res = await api.panelNoteSavedLoad(drawing.id);
+      board.replace(res.note);
+      setActiveDoc({ id: res.drawing.id, title: res.drawing.title });
+      setDirty(false);
+      setPendingLoad(null);
+      setSheet(null);
+    } catch (err) {
+      setGalleryError(err instanceof Error && err.message ? err.message : 'Could not load that drawing.');
+    } finally {
+      setGalleryBusy(false);
+    }
+  };
+
+  const requestLoad = (drawing: SavedNoteDrawing) => {
+    if (dirty && state.strokes.length > 0) {
+      setPendingLoad(drawing);
+      setSheet('confirm');
+      return;
+    }
+    void executeLoad(drawing);
+  };
+
+  const handleSave = async (title: string, asNew: boolean) => {
+    setGalleryBusy(true);
+    setGalleryError('');
+    try {
+      const targetId = !asNew && activeDoc ? activeDoc.id : null;
+      const res = await api.panelNoteSavedSave(title, targetId);
+      setSavedDrawings(res.drawings);
+      setActiveDoc({ id: res.drawing.id, title: res.drawing.title });
+      setDirty(false);
+      if (pendingLoad) {
+        const next = pendingLoad;
+        setPendingLoad(null);
+        await executeLoad(next);
+        return;
+      }
+      setSheet(null);
+    } catch (err) {
+      setGalleryError(err instanceof Error && err.message ? err.message : 'Could not save the drawing.');
+    } finally {
+      setGalleryBusy(false);
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    setGalleryBusy(true);
+    setGalleryError('');
+    try {
+      const res = await api.panelNoteSavedDelete(id);
+      setSavedDrawings(res.drawings);
+      if (activeDoc?.id === id) setActiveDoc(null);
+    } catch (err) {
+      setGalleryError(err instanceof Error && err.message ? err.message : 'Could not delete that drawing.');
+    } finally {
+      setGalleryBusy(false);
+    }
+  };
+
+  const pickColor = (next: Exclude<NotePen, 'erase'>) => {
+    setColor(next);
+    if (tool === 'eraser') setTool('pen');
+  };
+
   const undo = undoWords(state);
   const clear = clearWords(state);
   const saving = savingWords(state);
   const empty = state.strokes.length === 0 && !fingerDown;
-  const choose = (next: NotePen) => setPen(next);
+  const colorInfo = penColorInfo(color);
+  const toolMeta = TOOL_BUTTONS.find((t) => t.id === tool) ?? TOOL_BUTTONS[0]!;
+  const widthMeta = NOTE_WIDTHS.find((w) => w.id === width) ?? NOTE_WIDTHS[1]!;
+  const canSave = state.strokes.length > 0 && state.owed === 0;
+  const savedSub = savedDrawings.length === 0
+    ? 'gallery'
+    : savedDrawings.length === 1
+      ? '1 drawing'
+      : `${savedDrawings.length} drawings`;
 
   return (
     <div className="wall-note" data-wall-note="">
@@ -245,16 +369,39 @@ export function WallNote({ panel, onHome, board: given, use: givenUse }: WallNot
         </button>
         <div className="wall-note-name">
           <span className="wall-note-name-mark" aria-hidden="true"><LookGlyph name="note" on="ground" size={64} /></span>
-          <div>
-            <h1>THE NOTE</h1>
-            <p>THE FAMILY&rsquo;S OWN · IT STAYS UNTIL IT IS CLEARED</p>
+          <div className="wall-note-name-words">
+            <div className="wall-note-name-row">
+              <h1>THE NOTE</h1>
+              {activeDoc ? <span className="wall-note-doc-pill">{activeDoc.title}</span> : null}
+            </div>
+            <p>DRAW WITH A FINGER · SAVE FAVORITES TO THE GALLERY</p>
           </div>
         </div>
-        <button type="button" className="wall-note-act" data-note-undo="" disabled={!undo.can} onClick={() => board.undo()}>
+        <button type="button" className="wall-note-act wall-note-act-compact" data-note-saved="" onClick={openGallery}>
+          <NoteMark kind="gallery" />
+          <span><b>SAVED</b><small>{savedSub}</small></span>
+        </button>
+        <button type="button" className="wall-note-act wall-note-act-compact wall-note-act-save" data-note-save="" disabled={!canSave} onClick={openSave}>
+          <NoteMark kind="save" />
+          <span><b>SAVE</b><small>{canSave ? 'keep drawing' : 'draw first'}</small></span>
+        </button>
+        <button
+          type="button"
+          className="wall-note-act"
+          data-note-undo=""
+          disabled={!undo.can}
+          onClick={() => { board.undo(); setDirty(true); }}
+        >
           <NoteMark kind="undo" />
           <span><b>UNDO</b><small>{undo.sub}</small></span>
         </button>
-        <button type="button" className="wall-note-act" data-note-clear="" disabled={!clear.can} onClick={() => board.clear()}>
+        <button
+          type="button"
+          className="wall-note-act"
+          data-note-clear=""
+          disabled={!clear.can}
+          onClick={() => { board.clear(); setActiveDoc(null); setDirty(false); }}
+        >
           <NoteMark kind="clear" />
           <span><b>CLEAR</b><small>{clear.sub}</small></span>
         </button>
@@ -264,7 +411,7 @@ export function WallNote({ panel, onHome, board: given, use: givenUse }: WallNot
         <section className="wall-note-paper" aria-label="The note">
           <span className="wall-note-pin wall-note-pin-l" aria-hidden="true" />
           <span className="wall-note-pin wall-note-pin-r" aria-hidden="true" />
-          <p className="wall-note-head" aria-hidden="true">THE FAMILY&rsquo;S NOTE</p>
+          <p className="wall-note-head" aria-hidden="true">{activeDoc ? activeDoc.title.toUpperCase() : "THE FAMILY'S NOTE"}</p>
           <div
             className="wall-note-pad"
             data-note-pad=""
@@ -273,6 +420,7 @@ export function WallNote({ panel, onHome, board: given, use: givenUse }: WallNot
             onPointerUp={up}
             onPointerCancel={up}
             onLostPointerCapture={lost}
+            data-tool={tool}
           >
             <canvas ref={canvasRef} className="wall-note-ink" aria-hidden="true" />
             {empty && !state.cleared ? (
@@ -299,26 +447,26 @@ export function WallNote({ panel, onHome, board: given, use: givenUse }: WallNot
           ) : null}
         </section>
 
-        <aside className="wall-note-tools" aria-label="Pens" style={{ '--pen-now': `var(${NOTE_INKS.find((ink) => ink.id === pen)?.token ?? '--ink-2'})` } as CSSProperties}>
-          <p className="wall-note-tools-label"><span>INK</span><em>pick a pen</em></p>
-          <div className="wall-note-inks">
-            {NOTE_INKS.map((ink) => (
+        <aside className="wall-note-tools" aria-label="Drawing tools" style={{ '--pen-now': colorInfo.hex } as CSSProperties}>
+          <p className="wall-note-tools-label"><span>TOOLS</span><em>{toolMeta.hint}</em></p>
+          <div className="wall-note-tool-grid">
+            {TOOL_BUTTONS.map((one) => (
               <button
-                key={ink.id}
+                key={one.id}
                 type="button"
-                className="wall-note-pen"
-                data-note-pen={ink.id}
-                aria-pressed={pen === ink.id}
-                style={{ '--pen': `var(${ink.token})` } as CSSProperties}
-                onClick={() => choose(ink.id)}
+                className="wall-note-tool"
+                data-note-tool={one.id}
+                aria-pressed={tool === one.id}
+                onClick={() => setTool(one.id)}
               >
-                <NoteMark kind="pen" />
-                <span className="wall-note-pen-name"><b>{ink.label}</b>{pen === ink.id ? <small>in hand</small> : null}</span>
-                {pen === ink.id ? <NoteMark kind="tick" /> : null}
+                <NoteMark kind={one.mark} />
+                <b>{one.label}</b>
+                {tool === one.id ? <NoteMark kind="tick" /> : null}
               </button>
             ))}
           </div>
-          <p className="wall-note-tools-label"><span>PEN SIZE</span></p>
+
+          <p className="wall-note-tools-label"><span>SIZE</span><em>{widthMeta.label.toLowerCase()}</em></p>
           <div className="wall-note-widths">
             {NOTE_WIDTHS.map((one) => (
               <button
@@ -329,25 +477,108 @@ export function WallNote({ panel, onHome, board: given, use: givenUse }: WallNot
                 aria-pressed={width === one.id}
                 onClick={() => setWidth(one.id)}
               >
-                <svg className="wall-note-sample" viewBox="0 0 80 24" aria-hidden="true" focusable="false">
-                  <path d="M6 15c10-9 18 3 28-3s18-6 26 0 10 2 14-2" style={{ strokeWidth: [0, 3, 6, 11][one.id] }} />
-                </svg>
-                <b>{one.label}</b>
+                <span
+                  className="wall-note-size-dot"
+                  aria-hidden="true"
+                  style={{ width: `${one.dot}px`, height: `${one.dot}px`, backgroundColor: tool === 'eraser' ? undefined : colorInfo.hex }}
+                />
+                <b>{one.label === 'Medium' ? 'Med' : one.label}</b>
                 {width === one.id ? <NoteMark kind="tick" /> : null}
               </button>
             ))}
           </div>
-          <button type="button" className="wall-note-pen wall-note-eraser" data-note-pen={NOTE_ERASER} aria-pressed={pen === NOTE_ERASER} onClick={() => choose(NOTE_ERASER)}>
-            <NoteMark kind="eraser" />
-            <span className="wall-note-pen-name"><b>Eraser</b><small>{pen === NOTE_ERASER ? 'in hand · rubs out ink' : 'rubs out ink'}</small></span>
-            {pen === NOTE_ERASER ? <NoteMark kind="tick" /> : null}
-          </button>
+
+          <p className="wall-note-tools-label"><span>COLOR</span><em>12 quick + custom</em></p>
+          <div className="wall-note-color-now">
+            <span className="wall-note-color-orb" style={{ backgroundColor: colorInfo.hex }} aria-hidden="true" />
+            <div className="wall-note-color-meta">
+              <b>{colorInfo.label}</b>
+              <small>{colorInfo.hex.toUpperCase()}</small>
+            </div>
+            <button
+              type="button"
+              className="wall-note-more-colors"
+              data-note-more-colors=""
+              onClick={() => setSheet('colors')}
+            >
+              More ›
+            </button>
+          </div>
+          <div className="wall-note-swatches">
+            {NOTE_QUICK_SWATCHES.map((swatch) => {
+              const selected = tool !== 'eraser' && (color === swatch.id || colorInfo.hex.toLowerCase() === swatch.hex.toLowerCase());
+              return (
+                <button
+                  key={swatch.id}
+                  type="button"
+                  className="wall-note-swatch"
+                  data-note-pen={swatch.id}
+                  aria-label={swatch.label}
+                  aria-pressed={selected}
+                  onClick={() => pickColor(swatch.id)}
+                >
+                  <span className="wall-note-swatch-chip" style={{ backgroundColor: swatch.hex }} aria-hidden="true" />
+                  {selected ? <NoteMark kind="tick" /> : null}
+                </button>
+              );
+            })}
+          </div>
+
           <div className="wall-note-saving" role="status" data-note-saving={state.saving}>
             <NoteMark kind={saving.saved ? 'saved' : 'owed'} />
-            <p><b>{noRoom && state.strokes.length > 0 && state.saving !== 'full' ? 'The note is full' : saving.line}</b><span>{noRoom && state.strokes.length > 0 && state.saving !== 'full' ? 'clear it to write more' : saving.sub}</span></p>
+            <p>
+              <b>{noRoom && state.strokes.length > 0 && state.saving !== 'full' ? 'The note is full' : saving.line}</b>
+              <span>{noRoom && state.strokes.length > 0 && state.saving !== 'full' ? 'clear it to write more' : saving.sub}</span>
+            </p>
           </div>
         </aside>
       </div>
+
+      {sheet === 'colors' ? (
+        <NoteColorSheet
+          initial={color}
+          onPick={(hex) => {
+            pickColor(hex);
+            setSheet(null);
+          }}
+          onClose={() => setSheet(null)}
+        />
+      ) : null}
+
+      {sheet === 'gallery' ? (
+        <NoteGallerySheet
+          drawings={savedDrawings}
+          activeId={activeDoc?.id ?? null}
+          loading={galleryLoading}
+          error={galleryError}
+          canSaveCurrent={canSave}
+          onSaveCurrent={openSave}
+          onLoad={requestLoad}
+          onDelete={(id) => { void handleDelete(id); }}
+          onClose={() => setSheet(null)}
+        />
+      ) : null}
+
+      {sheet === 'save' ? (
+        <NoteSaveSheet
+          initialTitle={activeDoc?.title ?? defaultDrawingTitle()}
+          canUpdateExisting={activeDoc !== null}
+          busy={galleryBusy}
+          error={galleryError}
+          onSave={(title, asNew) => { void handleSave(title, asNew); }}
+          onClose={() => { setPendingLoad(null); setSheet(null); }}
+        />
+      ) : null}
+
+      {sheet === 'confirm' && pendingLoad ? (
+        <NoteReplaceSheet
+          targetTitle={pendingLoad.title}
+          busy={galleryBusy}
+          onCancel={() => { setPendingLoad(null); setSheet('gallery'); }}
+          onSaveFirst={() => { setGalleryError(''); setSheet('save'); }}
+          onLoadAnyway={() => { void executeLoad(pendingLoad); }}
+        />
+      ) : null}
     </div>
   );
 }
